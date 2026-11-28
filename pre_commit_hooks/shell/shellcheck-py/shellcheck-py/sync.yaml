@@ -1,0 +1,14 @@
+# Managed by `harness-catalog`. Edit `license`, `pins`, `drop` and `overrides`
+# by hand; `files`, `synced` and `commit` are rewritten by `harness-catalog sync`.
+upstream: https://github.com/shellcheck-py/shellcheck-py
+ref: v0.11.0.1
+commit: 745eface02aef23e168a8afb6b5737818efbea95
+synced: 2026-11-28
+license: MIT
+files:
+  .pre-commit-hooks.yaml: 7a77ab1d0822e6e65563110786bfd1197b92678ac9618a9deb3c82bbe6736aae
+  LICENSE: 82b08bbd2d37382c5e95b021f79cbea878d3f15e8ddc2e98ff0e0ac0a155310b
+pins:
+  shellcheck: shellcheck-py==0.11.0.1
+drop: []
+overrides: {}

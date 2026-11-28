@@ -1,0 +1,19 @@
+# Hooks authored in this repository for infrastructure as code.
+#
+# Portable counterparts of antonbabenko/pre-commit-terraform, whose hooks are
+# bash scripts that only run inside the upstream repository.
+
+- id: terraform-fmt
+  name: terraform fmt
+  description: Reformat Terraform (and OpenTofu) files with `terraform fmt -recursive`, rewriting them in place.
+  entry: terraform fmt -recursive
+  language: system
+  files: (\.tf|\.tfvars)$
+  pass_filenames: false
+
+- id: terraform-validate
+  name: terraform validate
+  description: Validate the Terraform (and OpenTofu) modules whose files changed, running `terraform init -backend=false` first when providers or modules are missing.
+  entry: harness-terraform-validate
+  language: python
+  files: \.tf$

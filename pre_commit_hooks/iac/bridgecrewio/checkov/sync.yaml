@@ -1,0 +1,16 @@
+# Managed by `harness-catalog`. Edit `license`, `pins`, `drop` and `overrides`
+# by hand; `files`, `synced` and `commit` are rewritten by `harness-catalog sync`.
+upstream: https://github.com/bridgecrewio/checkov
+ref: 3.4.11
+commit: a8ee1c49faec5e324ddf27afb1a7d37a33d109e1
+synced: 2026-11-28
+license: Apache-2.0
+files:
+  .pre-commit-hooks.yaml: 002a561893c67042546c1dfc57c98cf3365dac03fa352bbaf91becea9b7252af
+  LICENSE: ea45084c567928ec4116df7172beba374bbf67bc96c06a38171fafcb49a37510
+pins:
+  checkov: checkov==3.4.11
+  checkov_diff: checkov==3.4.11
+  checkov_secrets: checkov==3.4.11
+drop: []
+overrides: {}

@@ -1,0 +1,35 @@
+# Hooks authored in this repository for configuration and data files
+# (JSON, YAML, TOML, XML, INI, Java properties, CI workflows).
+
+- id: yamllint
+  name: yamllint
+  description: Checks YAML files for syntax validity, duplicate keys and questionable practices. Equivalent to the upstream `yamllint` hook, authored here because that repository is GPL-3.0 licensed.
+  entry: yamllint
+  language: python
+  additional_dependencies: [yamllint==1.38.0]
+  types: [file, yaml]
+
+- id: taplo-format
+  name: taplo-format
+  description: Format TOML files with Taplo, rewriting them in place.
+  entry: taplo format
+  language: python
+  additional_dependencies: [taplo==0.9.3]
+  types: [toml]
+
+- id: taplo-lint
+  name: taplo-lint
+  description: Lint TOML files against the JSON Schemas of SchemaStore (`--default-schema-catalogs`, which downloads the catalog).
+  entry: taplo lint
+  args: [--default-schema-catalogs]
+  language: python
+  additional_dependencies: [taplo==0.9.3]
+  types: [toml]
+
+- id: check-properties
+  name: check-properties
+  description: Validate Java .properties files (malformed unicode escapes, duplicate keys). The properties counterpart of `check-yaml` and `check-json`.
+  entry: harness-check-properties
+  language: python
+  files: \.properties$
+  types: [text]

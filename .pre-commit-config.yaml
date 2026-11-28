@@ -1,0 +1,117 @@
+# pre-commit configuration of this repository (dogfood).
+#
+# The catalog under `pre_commit_hooks/` serves *other* repositories; this file
+# only guards this repository's own development. Hook definitions are mirrored
+# here because a `.pre-commit-config.yaml` cannot reference a subdirectory of
+# the same repository; once this repository has its internal URL, the blocks
+# marked REPO may be replaced by `repo: <repository_url>` entries from the
+# generated catalog (see docs/HOOKS.md).
+#
+# The fixers exclude `pre_commit_hooks/` entirely: those directories hold
+# verbatim upstream copies, and rewriting them would break the checksums
+# recorded in every `sync.yaml`.
+
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+default_language_version:
+  python: python3
+minimum_pre_commit_version: "3.2.0"
+
+repos:
+  # ---------------------------------------------------------------- meta
+  - repo: meta
+    hooks:
+      - id: check-hooks-apply
+      - id: check-useless-excludes
+
+  # ------------------------------------------------- this repository (local)
+  - repo: local
+    hooks:
+      # Catalog consistency: the generated outputs must match the sources.
+      # `python -m` because local hooks do not install this repository as a
+      # package; runners/ is stdlib-only and resolves from the repo root.
+      - id: catalog-build-check
+        name: catalog build --check
+        entry: python -m runners.catalog
+        args: [build, --check]
+        language: python
+        additional_dependencies: [ruamel.yaml==0.19.1]
+        pass_filenames: false
+        always_run: true
+
+      # The tool's own test suite.
+      - id: pytest
+        name: pytest
+        entry: pytest
+        args: [tests]
+        language: python
+        additional_dependencies: [pytest==9.2.0]
+        pass_filenames: false
+        stages: [pre-push]
+        always_run: true
+
+      # REPO: replace with the catalog's `trailing-whitespace`.
+      # Generated outputs (THIRD_PARTY_NOTICES.md embeds verbatim license
+      # texts) are excluded: the tool owns their bytes.
+      - id: trailing-whitespace
+        name: trailing-whitespace (own files)
+        entry: trailing-whitespace-fixer
+        language: python
+        additional_dependencies: [pre-commit-hooks==6.0.0]
+        types: [text]
+        exclude: ^(pre_commit_hooks/|THIRD_PARTY_NOTICES\.md)
+
+      # REPO: replace with the catalog's `end-of-file-fixer`.
+      - id: end-of-file-fixer
+        name: end-of-file-fixer (own files)
+        entry: end-of-file-fixer
+        language: python
+        additional_dependencies: [pre-commit-hooks==6.0.0]
+        types: [text]
+        exclude: ^(pre_commit_hooks/|THIRD_PARTY_NOTICES\.md)
+
+      # REPO: replace with the catalog's `yamllint`.
+      # `.pre-commit-hooks.yaml` is excluded: it is generated and mirrors long
+      # upstream lines verbatim.
+      - id: yamllint
+        name: yamllint (own files)
+        entry: yamllint
+        language: python
+        additional_dependencies: [yamllint==1.38.0]
+        types: [file, yaml]
+        exclude: ^(pre_commit_hooks/|\.pre-commit-hooks\.yaml)
+
+      # REPO: replace with the catalog's `ruff-check`.
+      - id: ruff-check
+        name: ruff-check
+        entry: ruff check --force-exclude
+        language: python
+        additional_dependencies: [ruff==0.17.6]
+        types_or: [python, pyi]   # no python files exist under pre_commit_hooks/
+
+      # REPO: replace with the catalog's `ruff-format`.
+      - id: ruff-format
+        name: ruff-format
+        entry: ruff format --force-exclude
+        language: python
+        additional_dependencies: [ruff==0.17.6]
+        types_or: [python, pyi]
+
+      # REPO: replace with the catalog's `commitizen`.
+      - id: commitizen
+        name: commitizen check
+        entry: cz check
+        args: [--allow-abort, --commit-msg-file]
+        language: python
+        additional_dependencies: [commitizen==4.20.1]
+        stages: [commit-msg]
+
+      # REPO: replace with the catalog's `commitizen-branch`.
+      - id: commitizen-branch
+        name: commitizen check (commits being pushed)
+        entry: cz check
+        args: [--rev-range, "$PRE_COMMIT_FROM_REF..$PRE_COMMIT_TO_REF"]
+        language: python
+        additional_dependencies: [commitizen==4.20.1]
+        pass_filenames: false
+        stages: [pre-push]
+        always_run: true

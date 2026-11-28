@@ -1,0 +1,10 @@
+{
+  "name": "git-hooks",
+  "version": "0.1.0",
+  "description": "Placeholder npm package: exposes helper CLIs to pre-commit `language: node` hooks.",
+  "license": "UNLICENSED",
+  "files": ["runners/commitlint_range.js"],
+  "bin": {
+    "harness-commitlint-range": "runners/commitlint_range.js"
+  }
+}

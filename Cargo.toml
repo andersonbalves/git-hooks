@@ -1,0 +1,16 @@
+# Placeholder crate, not published.
+#
+# pre-commit's `language: rust` always runs `cargo install --bins --path .` against the
+# hook repository before installing `additional_dependencies`, which requires a Cargo.toml
+# producing at least one binary. This no-op crate exists only to satisfy that requirement
+# so that Rust hooks (e.g. cargo-deny) can pin their version through crates.io.
+[package]
+name = "git-hooks"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Placeholder binary that enables pre-commit `language: rust` hooks in this repository."
+
+[[bin]]
+name = "git-hooks"
+path = "src/main.rs"

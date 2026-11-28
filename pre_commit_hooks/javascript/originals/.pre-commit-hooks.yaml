@@ -1,0 +1,49 @@
+# Hooks authored in this repository for JavaScript, TypeScript and their
+# variants (JSX, TSX, Vue, Svelte, Astro). Formatters and linters of the
+# ecosystem come from the mirrors; these cover what no mirror provides.
+
+- id: oxlint
+  name: oxlint
+  description: Lint JavaScript and TypeScript with oxlint. Equivalent to the `oxlint` hook of oxc-project/mirrors-oxlint, authored here because that repository declares no license.
+  entry: oxlint
+  language: node
+  additional_dependencies: [oxlint@1.95.0]
+  types_or: [javascript, jsx, ts, tsx]
+
+- id: typescript
+  name: tsc (type check)
+  description: Type-check the project with the TypeScript compiler without emitting files. The JS/TS counterpart of `mypy`; add `-p <dir>/tsconfig.json` to check a sub-project.
+  entry: tsc --noEmit
+  language: node
+  additional_dependencies: [typescript@7.0.2]
+  files: \.(ts|tsx|cts|mts)$
+  pass_filenames: false
+  require_serial: true
+
+- id: sort-package-json
+  name: sort-package-json
+  description: Sort the keys of package.json files, rewriting them in place.
+  entry: sort-package-json
+  language: node
+  additional_dependencies: [sort-package-json@4.1.0]
+  files: (^|/)package\.json$
+
+- id: lockfile-lint
+  name: lockfile-lint
+  description: Lint a package lockfile for errors and security policies (https registry URLs, integrity hashes). Checks package-lock.json by default; pass `-p <file>` and `-t <type>` for another lockfile.
+  entry: lockfile-lint
+  language: node
+  additional_dependencies: [lockfile-lint@5.1.1]
+  files: (^|/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$
+  pass_filenames: false
+  require_serial: true
+
+- id: knip
+  name: knip
+  description: Find unused files, dependencies and exports in the JavaScript/TypeScript project.
+  entry: knip
+  language: node
+  additional_dependencies: [knip@6.49.0]
+  files: (\.(c|m)?[jt]sx?|(^|/)package\.json)$
+  pass_filenames: false
+  stages: [pre-push, manual]

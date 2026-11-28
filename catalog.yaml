@@ -1,0 +1,33 @@
+# Configuration for `harness-catalog` (the tool that consolidates
+# `pre_commit_hooks/` into the root `.pre-commit-hooks.yaml`).
+#
+# Every value with a placeholder must be adjusted when this repository is
+# replicated to another GitHub Enterprise organization.
+
+# Shown in the header of the generated manifest, in the generated catalog and
+# in the examples consumed by the skill.
+owner: "<Your Company Name>"
+
+# Git URL that consumer repositories put under `repo:` in their
+# `.pre-commit-config.yaml`. Used only in generated documentation.
+repository_url: https://github.example.com/<your-org>/git-hooks
+
+# Layout of this repository (relative to its root).
+source_root: pre_commit_hooks
+output: .pre-commit-hooks.yaml
+docs_output: docs/HOOKS.md
+notices_output: THIRD_PARTY_NOTICES.md
+skill_catalog_output: .agents/skills/pre-commit-harness/references/catalog.md
+
+# Where `harness-catalog sync` downloads upstream repositories from. It must
+# serve GitHub archive URLs with the same path layout as github.com:
+#   https://github.com/<owner>/<repo>/archive/<ref>.zip
+# Use `https://github.com` where direct access is allowed.
+github_mirror: https://github.com
+archive_url: "{github_mirror}/{owner}/{repo}/archive/{ref}.zip"
+
+# Optional GitHub REST API compatible endpoint, used only to resolve a `ref`
+# into the commit SHA recorded in each `sync.yaml`. Leave unset to fall back to
+# api.github.com when `github_mirror` is github.com; set to an internal API
+# proxy, or to an empty string, when the mirror does not expose an API.
+github_api: null

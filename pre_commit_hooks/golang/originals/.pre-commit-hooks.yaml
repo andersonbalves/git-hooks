@@ -1,0 +1,110 @@
+# Hooks authored in this repository for Go.
+#
+# `golangci-lint` reproduces the definitions of golangci/golangci-lint, a
+# GPL-3.0 licensed repository that cannot be mirrored; the command lines are
+# trivial invocations of the tool's own CLI. The `go-*` hooks are portable
+# counterparts of the bash wrappers of tekwizely/pre-commit-golang and run at
+# the module of the repository root (use `task-run --cwd` for sub-modules).
+
+- id: golangci-lint
+  name: golangci-lint
+  description: Run the golangci-lint linters, fixing what they can, and report only problems introduced since HEAD.
+  entry: golangci-lint run --new-from-rev HEAD --fix
+  language: golang
+  additional_dependencies: [github.com/golangci/golangci-lint/v2@v2.15.0]
+  types: [go]
+  pass_filenames: false
+
+- id: golangci-lint-full
+  name: golangci-lint (whole project)
+  description: Run the golangci-lint linters on the whole project, fixing what they can.
+  entry: golangci-lint run --fix
+  language: golang
+  additional_dependencies: [github.com/golangci/golangci-lint/v2@v2.15.0]
+  types: [go]
+  pass_filenames: false
+
+- id: golangci-lint-fmt
+  name: golangci-lint-fmt
+  description: Format Go files with the formatters configured in golangci-lint.
+  entry: golangci-lint fmt
+  language: golang
+  additional_dependencies: [github.com/golangci/golangci-lint/v2@v2.15.0]
+  types: [go]
+  pass_filenames: false
+
+- id: golangci-lint-config-verify
+  name: golangci-lint-config-verify
+  description: Verify that the golangci-lint configuration file is valid.
+  entry: golangci-lint config verify
+  language: golang
+  additional_dependencies: [github.com/golangci/golangci-lint/v2@v2.15.0]
+  files: \.golangci\.(yml|yaml|toml|json)$
+  pass_filenames: false
+
+- id: go-fmt
+  name: go-fmt (gofmt)
+  description: Format Go files with gofmt, rewriting them in place.
+  entry: gofmt -w
+  language: system
+  types: [go]
+
+- id: go-imports
+  name: go-imports (goimports)
+  description: Format Go files and manage their imports with goimports, rewriting them in place. Needs golang.org/x/tools/cmd/goimports.
+  entry: goimports -w
+  language: system
+  types: [go]
+
+- id: go-mod-tidy
+  name: go mod tidy
+  description: Fail when `go mod tidy` would change go.mod or go.sum.
+  entry: go mod tidy -diff
+  language: system
+  files: (\.go|go\.mod|go\.sum)$
+  pass_filenames: false
+
+- id: go-vet
+  name: go vet
+  description: Report suspicious constructs in Go packages with `go vet`.
+  entry: go vet ./...
+  language: system
+  types: [go]
+  pass_filenames: false
+
+- id: go-build
+  name: go build
+  description: Compile the Go packages without keeping the results, to catch what only the compiler sees.
+  entry: go build ./...
+  language: system
+  types: [go]
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: go-test
+  name: go test
+  description: Run the Go test suite.
+  entry: go test ./...
+  language: system
+  types: [go]
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: go-test-coverage
+  name: go-test-coverage
+  description: Enforce the coverage thresholds of `.testcoverage.yml` (total, per package, per file and for the diff) on the profile written by `go test -coverprofile`.
+  entry: go-test-coverage --config=.testcoverage.yml
+  language: golang
+  additional_dependencies: [github.com/vladopajic/go-test-coverage/v2@v2.23.0]
+  files: \.testcoverage\.ya?ml$
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: govulncheck
+  name: govulncheck
+  description: Report vulnerabilities in Go dependencies that the code actually calls. Needs golang.org/x/vuln/cmd/govulncheck and access to the vulnerability database.
+  entry: govulncheck ./...
+  language: system
+  types: [go]
+  pass_filenames: false
+  stages: [pre-push, manual]

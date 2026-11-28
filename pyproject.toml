@@ -1,0 +1,46 @@
+[build-system]
+requires = ["poetry-core>=2.0"]
+build-backend = "poetry.core.masonry.api"
+
+[project]
+name = "git-hooks"
+version = "0.1.0"
+description = "Internal pre-commit hooks catalog: consolidated manifest, runners and mirror tooling."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Anderson Baratella Alves", email = "baratella.anderson@gmail.com" }]
+# Runtime dependencies are intentionally empty: every hook runner is pure stdlib, so the
+# environment pre-commit builds for `language: python` hooks only needs this package.
+dependencies = []
+
+# Dev tooling lives in an extra (PEP 621) instead of a tool-specific group so that both
+# Poetry (`poetry install --extras dev`) and uv (`uv sync --extra dev`) resolve it.
+[project.optional-dependencies]
+dev = [
+    "pre-commit==4.7.0",
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "ruamel.yaml==0.19.1",
+]
+
+[project.scripts]
+harness-catalog = "runners.catalog:main"
+harness-check-properties = "runners.check_properties:main"
+harness-diff-coverage = "runners.diff_coverage:main"
+harness-no-push-to-branch = "runners.no_push_to_branch:main"
+harness-run = "runners.run:main"
+harness-terraform-validate = "runners.terraform_validate:main"
+
+[tool.poetry]
+packages = [{ include = "runners" }]
+requires-poetry = ">=2.0"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "SIM", "UP"]

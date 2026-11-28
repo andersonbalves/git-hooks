@@ -1,0 +1,18 @@
+# Agent / IDE session state
+.zcode/
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Rust build output of the placeholder crate
+/target/

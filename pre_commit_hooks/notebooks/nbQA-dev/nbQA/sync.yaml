@@ -1,0 +1,27 @@
+# Managed by `harness-catalog`. Edit `license`, `pins`, `drop` and `overrides`
+# by hand; `files`, `synced` and `commit` are rewritten by `harness-catalog sync`.
+upstream: https://github.com/nbQA-dev/nbQA
+ref: 1.10.0
+commit: 32aa5f28a7ce8a5b386159581d99798c6b87c5e3
+synced: 2026-11-28
+license: MIT
+files:
+  .pre-commit-hooks.yaml: aecdb2e79c66fd606573ab24eaacf6557b18d1ba215af0fdace033a732fa873d
+  LICENSE: a14aa8df13b0e7c66ae9fab04742f8f44793c3a3b03a0b43ff978012a12913d7
+pins:
+  nbqa: nbqa==1.10.0
+  nbqa-black: [nbqa==1.10.0, black==26.10.1]
+  nbqa-check-ast: [nbqa==1.10.0, pre-commit-hooks==6.0.0]
+  nbqa-flake8: [nbqa==1.10.0, flake8==7.5.0]
+  nbqa-isort: [nbqa==1.10.0, isort==9.0.2]
+  nbqa-mypy: [nbqa==1.10.0, mypy==2.4.1]
+  nbqa-pylint: [nbqa==1.10.0, pylint==4.1.4]
+  nbqa-pyupgrade: [nbqa==1.10.0, pyupgrade==3.22.0]
+  nbqa-yapf: [nbqa==1.10.0, yapf==0.43.0]
+  nbqa-autopep8: [nbqa==1.10.0, autopep8==2.3.2]
+  nbqa-pydocstyle: [nbqa==1.10.0, pydocstyle==6.3.0]
+  nbqa-ruff: [nbqa==1.10.0, ruff==0.17.6]
+  nbqa-ruff-check: [nbqa==1.10.0, ruff==0.17.6]
+  nbqa-ruff-format: [nbqa==1.10.0, ruff==0.17.6]
+drop: []
+overrides: {}

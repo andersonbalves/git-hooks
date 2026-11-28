@@ -1,0 +1,15 @@
+# Hooks authored in this repository for Dockerfiles.
+#
+# `hadolint` reproduces the upstream definition of hadolint/hadolint, a
+# GPL-3.0 licensed repository that cannot be mirrored. Only the hook
+# definition is replicated: hadolint itself is consumed through the
+# `hadolint-py` wheel, which ships the binary and therefore installs from a
+# package mirror (Linux glibc >= 2.17, macOS and Windows).
+
+- id: hadolint
+  name: hadolint
+  description: Lint Dockerfiles with hadolint.
+  entry: hadolint
+  language: python
+  additional_dependencies: [hadolint-py==2.15.1.3]
+  types: [dockerfile]
