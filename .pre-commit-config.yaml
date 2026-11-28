@@ -44,7 +44,7 @@ repos:
         entry: python -m pytest
         args: [tests]
         language: python
-        additional_dependencies: [pytest==9.2.0, ruamel.yaml==0.19.1]
+        additional_dependencies: [pytest==9.2.0, ruamel.yaml==0.19.1, pre-commit==4.7.0]
         pass_filenames: false
         stages: [pre-push]
         always_run: true
