@@ -4,10 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 import textwrap
 from pathlib import Path
 
 import pytest
+
+# Importable `runners` even when the package is not installed in the current
+# interpreter (e.g. the pre-commit hook environment, which only installs pytest).
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 CATALOG_CONFIG = """\
 owner: "ACME"
