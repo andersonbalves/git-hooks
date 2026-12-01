@@ -102,11 +102,9 @@ pub(crate) fn newest_stable_tag(tags: &[&str]) -> Option<String> {
             if !version.pre.is_empty() {
                 continue;
             }
-            let better = best
-                .as_ref()
-                .is_none_or(|(_, current)| {
-                    super::version::compare(&version, current) == std::cmp::Ordering::Greater
-                });
+            let better = best.as_ref().is_none_or(|(_, current)| {
+                super::version::compare(&version, current) == std::cmp::Ordering::Greater
+            });
             if better {
                 best = Some((tag, version));
             }
@@ -148,7 +146,11 @@ fn latest_tag_any(current: &str, target: &str, tags: &[&str]) -> bool {
 mod tests {
     use super::*;
 
-    fn inputs<'a>(tags: &'a [&'a str], head: Option<&'a str>, locked: Option<&'a str>) -> Inputs<'a> {
+    fn inputs<'a>(
+        tags: &'a [&'a str],
+        head: Option<&'a str>,
+        locked: Option<&'a str>,
+    ) -> Inputs<'a> {
         Inputs {
             tags,
             head,
@@ -167,12 +169,15 @@ mod tests {
                 date: None
             }
         );
-        assert_eq!(evaluate("v0.18.0", &inputs(&tags, None, None)), Decision::UpToDate);
+        assert_eq!(
+            evaluate("v0.18.0", &inputs(&tags, None, None)),
+            Decision::UpToDate
+        );
     }
 
     #[test]
     fn branch_mirrors_compare_the_head_with_the_locked_commit() {
-        let tags = [&"v1.0.0" as &str];
+        let tags = ["v1.0.0"];
         assert_eq!(
             evaluate("main", &inputs(&tags, Some("abc"), Some("abc"))),
             Decision::UpToDate
@@ -195,7 +200,10 @@ mod tests {
     fn commit_pinned_mirrors_hear_about_the_newest_stable_release() {
         let tags = ["v1.0.0", "v1.2.0", "v2.0.0-rc.1", "release-9"];
         assert_eq!(
-            evaluate("f10ac2774dac100dfdbf014647487520a8ffe08d", &inputs(&tags, None, None)),
+            evaluate(
+                "f10ac2774dac100dfdbf014647487520a8ffe08d",
+                &inputs(&tags, None, None)
+            ),
             Decision::UpdateAvailable {
                 target: "v1.2.0".into(),
                 commit: None,
@@ -204,7 +212,10 @@ mod tests {
         );
         // A repository without parseable versions stays quiet.
         assert_eq!(
-            evaluate("f10ac2774dac100dfdbf014647487520a8ffe08d", &inputs(&["latest"], None, None)),
+            evaluate(
+                "f10ac2774dac100dfdbf014647487520a8ffe08d",
+                &inputs(&["latest"], None, None)
+            ),
             Decision::UpToDate
         );
     }
@@ -213,7 +224,10 @@ mod tests {
     fn classification_and_family_follow_the_tag_list() {
         assert_eq!(classify("v1.0.0", &["v1.0.0"]), RefKind::Tag);
         assert_eq!(classify("main", &[]), RefKind::Branch);
-        assert_eq!(classify("f10ac2774dac100dfdbf014647487520a8ffe08d", &[]), RefKind::Commit);
+        assert_eq!(
+            classify("f10ac2774dac100dfdbf014647487520a8ffe08d", &[]),
+            RefKind::Commit
+        );
         assert_eq!(family("v1.2.3"), Some("v".to_string()));
         assert_eq!(family("main"), None);
     }
@@ -224,6 +238,10 @@ mod tests {
         assert!(accepts("v1.0.0", "v2.0.0", &tags));
         assert!(!accepts("v2.0.0", "v1.1.0", &tags), "backwards is refused");
         assert!(accepts("main", "main", &tags), "branches re-sync at will");
-        assert!(accepts("f10ac2774dac100dfdbf014647487520a8ffe08d", "v2.0.0", &tags));
+        assert!(accepts(
+            "f10ac2774dac100dfdbf014647487520a8ffe08d",
+            "v2.0.0",
+            &tags
+        ));
     }
 }

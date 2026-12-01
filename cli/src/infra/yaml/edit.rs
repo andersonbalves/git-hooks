@@ -89,7 +89,8 @@ impl Editor {
 
     /// Whether every key of `path` exists.
     pub fn has(&self, path: &[&str]) -> bool {
-        self.find(path).is_ok_and(|found| matches!(found, Found::Key { .. }))
+        self.find(path)
+            .is_ok_and(|found| matches!(found, Found::Key { .. }))
     }
 
     /// Sets `path` to a single-line value, creating the key if needed.
@@ -234,8 +235,8 @@ impl Editor {
     /// Indentation of the mapping children inside `block`, when the first
     /// thing under the key is itself a key.
     fn child_indent(&self, block: Block) -> Option<usize> {
-        let index = (block.start + 1..block.end)
-            .find(|&index| !is_ignorable(&self.lines[index]))?;
+        let index =
+            (block.start + 1..block.end).find(|&index| !is_ignorable(&self.lines[index]))?;
         key_line(&self.lines[index], index).map(|line| line.indent)
     }
 
@@ -252,12 +253,13 @@ impl Editor {
     }
 
     fn insert<I: IntoIterator<Item = String>>(&mut self, placement: Placement, lines: I) {
-        if let Some(index) = placement.bare {
-            if let Some(parent) = key_line(&self.lines[index], index) {
-                self.lines[index] = format!("{}{}:", pad(parent.indent), parent.key);
-            }
+        if let Some(index) = placement.bare
+            && let Some(parent) = key_line(&self.lines[index], index)
+        {
+            self.lines[index] = format!("{}{}:", pad(parent.indent), parent.key);
         }
-        self.lines.splice(placement.insert_at..placement.insert_at, lines);
+        self.lines
+            .splice(placement.insert_at..placement.insert_at, lines);
     }
 }
 
@@ -278,7 +280,9 @@ fn mapping(key: &str, indent: usize, child_indent: usize, children: &[String]) -
 }
 
 fn key_text<'a>(path: &'a [&'a str]) -> Result<&'a str, EditError> {
-    path.last().copied().ok_or_else(|| EditError::new("cannot edit an empty path"))
+    path.last()
+        .copied()
+        .ok_or_else(|| EditError::new("cannot edit an empty path"))
 }
 
 fn pad(indent: usize) -> String {
@@ -286,7 +290,9 @@ fn pad(indent: usize) -> String {
 }
 
 fn indent_of(line: &str) -> usize {
-    line.chars().take_while(|character| *character == ' ').count()
+    line.chars()
+        .take_while(|character| *character == ' ')
+        .count()
 }
 
 fn is_blank(line: &str) -> bool {
@@ -400,19 +406,27 @@ mirrors:
         assert!(out.contains("# Ruff ships its hook in its own repository."));
         assert!(out.contains("ref: v0.18.0"));
         assert!(out.contains("ref: v0.18.0") && !out.contains("ref: v0.17.6"));
-        assert_eq!(out.matches("0.17.6").count(), 2, "only the pins still mention it");
+        assert_eq!(
+            out.matches("0.17.6").count(),
+            2,
+            "only the pins still mention it"
+        );
     }
 
     #[test]
     fn a_missing_scalar_is_added_after_the_last_child() {
         let out = edited(MANIFEST, |e| {
-            e.set_scalar(&["mirrors", "crate-ci/typos", "license"], "MIT").unwrap();
+            e.set_scalar(&["mirrors", "crate-ci/typos", "license"], "MIT")
+                .unwrap();
             e.set_scalar(&["default_ref"], "develop").unwrap();
         });
         let parsed = crate::infra::yaml::parse_manifest(&out).expect("parses back");
         let typos = Slug::parse("crate-ci/typos").unwrap();
         assert_eq!(parsed.mirrors[&typos].license.as_deref(), Some("MIT"));
-        assert_eq!(parsed.effective_ref(&Slug::parse("astral-sh/ruff-pre-commit").unwrap()), "v0.17.6");
+        assert_eq!(
+            parsed.effective_ref(&Slug::parse("astral-sh/ruff-pre-commit").unwrap()),
+            "v0.17.6"
+        );
         assert!(out.contains("    license: MIT\ndefault_ref: develop\n"));
     }
 
@@ -453,7 +467,12 @@ mirrors:
         let out = edited(MANIFEST, |e| {
             e.set_mapping(
                 &["mirrors", "acme/tool"],
-                &children(&["category: rust", "ref: v1.0.0", "pins:", "  check: x==1.0.0"]),
+                &children(&[
+                    "category: rust",
+                    "ref: v1.0.0",
+                    "pins:",
+                    "  check: x==1.0.0",
+                ]),
             )
             .unwrap();
         });
@@ -468,7 +487,8 @@ mirrors:
     #[test]
     fn the_first_mirror_replaces_an_empty_mirrors_mapping() {
         let out = edited("mirrors: {}\n", |e| {
-            e.set_mapping(&["mirrors", "acme/tool"], &children(&["category: rust"])).unwrap();
+            e.set_mapping(&["mirrors", "acme/tool"], &children(&["category: rust"]))
+                .unwrap();
         });
         assert_eq!(out, "mirrors:\n  acme/tool:\n    category: rust\n");
     }
@@ -497,7 +517,10 @@ mirrors:
         let not_a_mapping = editor
             .set_scalar(&["mirrors", "astral-sh/ruff-pre-commit", "ref", "x"], "1")
             .unwrap_err();
-        assert!(not_a_mapping.to_string().contains("rather than a mapping"), "{not_a_mapping}");
+        assert!(
+            not_a_mapping.to_string().contains("rather than a mapping"),
+            "{not_a_mapping}"
+        );
         assert_eq!(editor, Editor::new(MANIFEST));
         assert!(Editor::new("").set_scalar(&["a"], "1").is_ok());
     }
@@ -505,7 +528,8 @@ mirrors:
     #[test]
     fn values_keep_quoted_keys_and_trailing_newline_style() {
         let out = edited("\"mirrors\":\n  'acme/tool':\n    category: rust", |e| {
-            e.set_scalar(&["mirrors", "acme/tool", "category"], "golang").unwrap();
+            e.set_scalar(&["mirrors", "acme/tool", "category"], "golang")
+                .unwrap();
         });
         assert_eq!(out, "\"mirrors\":\n  'acme/tool':\n    category: golang");
     }
@@ -550,6 +574,9 @@ mirrors:
             .unwrap();
         });
         let parsed: MirrorsFile = crate::infra::yaml::parse_manifest(&out).unwrap();
-        assert_eq!(parsed.mirrors[&Slug::parse("crate-ci/typos").unwrap()], entry);
+        assert_eq!(
+            parsed.mirrors[&Slug::parse("crate-ci/typos").unwrap()],
+            entry
+        );
     }
 }

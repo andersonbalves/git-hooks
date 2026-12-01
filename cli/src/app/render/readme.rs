@@ -62,7 +62,9 @@ pub fn render(input: &ReadmeInput) -> String {
         ),
         format!(
             "| **Last Synced Date** | {} |",
-            synced.map_or("unknown".to_string(), |date| date.format("%Y-%m-%d").to_string())
+            synced.map_or("unknown".to_string(), |date| date
+                .format("%Y-%m-%d")
+                .to_string())
         ),
         format!("| **License** | `{license}` (mirrored `LICENSE*` files below) |"),
         String::new(),
@@ -86,7 +88,9 @@ pub fn render(input: &ReadmeInput) -> String {
         ),
     ]);
     for name in mirrored.keys().filter(|name| name.as_str() != HOOKS_FILE) {
-        out.push(format!("- `{name}` — verbatim copy from upstream `{reference}`."));
+        out.push(format!(
+            "- `{name}` — verbatim copy from upstream `{reference}`."
+        ));
     }
     out.extend([
         "- `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` \
@@ -181,7 +185,11 @@ mod tests {
         Slug::parse("astral-sh/ruff-pre-commit").unwrap()
     }
 
-    fn base(pins: Pins, dropped: Vec<DropEntry>, overrides: IndexMap<HookId, Value>) -> ReadmeInput {
+    fn base(
+        pins: Pins,
+        dropped: Vec<DropEntry>,
+        overrides: IndexMap<HookId, Value>,
+    ) -> ReadmeInput {
         ReadmeInput {
             slug: slug(),
             upstream: "https://github.com/astral-sh/ruff-pre-commit".to_string(),

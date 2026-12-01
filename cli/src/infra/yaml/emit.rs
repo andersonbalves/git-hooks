@@ -64,8 +64,7 @@ pub fn pin(pin: &PinValue) -> String {
 
 /// The children of a `pins:` key.
 pub fn pins(pins: &Pins) -> Vec<String> {
-    pins
-        .iter()
+    pins.iter()
         .map(|(hook, value)| format!("{}: {}", scalar(hook.as_str()), pin(value)))
         .collect()
 }
@@ -100,7 +99,11 @@ pub fn manifest_entry(entry: &MirrorEntry) -> Vec<String> {
     if !entry.overrides.is_empty() {
         lines.push("overrides:".to_string());
         for (hook, value) in &entry.overrides {
-            lines.extend(key_value(&scalar(hook.as_str()), value).into_iter().map(indent));
+            lines.extend(
+                key_value(&scalar(hook.as_str()), value)
+                    .into_iter()
+                    .map(indent),
+            );
         }
     }
     if !entry.extra_files.is_empty() {
@@ -119,14 +122,20 @@ pub fn key_value(key: &str, value: &serde_json::Value) -> Vec<String> {
             }
             lines
         }
-        serde_json::Value::Array(items) if !items.is_empty() && items.iter().all(|i| string_of(i).is_some()) => {
+        serde_json::Value::Array(items)
+            if !items.is_empty() && items.iter().all(|i| string_of(i).is_some()) =>
+        {
             let items: Vec<String> = items.iter().filter_map(string_of).collect();
             vec![format!("{key}: {}", flow_list(&items))]
         }
         serde_json::Value::Array(items) => {
             let mut lines = vec![format!("{key}:")];
             for item in items {
-                lines.extend(value_lines(item).into_iter().map(|line| format!("  {line}")));
+                lines.extend(
+                    value_lines(item)
+                        .into_iter()
+                        .map(|line| format!("  {line}")),
+                );
             }
             lines
         }
@@ -224,7 +233,9 @@ mod tests {
 
     #[test]
     fn every_scalar_survives_a_yaml_round_trip() {
-        let values = ["v1.0", "1.0", "0644", "no", "NULL", "0x1f", "a b", "x:", "#c", "1e3", "é"];
+        let values = [
+            "v1.0", "1.0", "0644", "no", "NULL", "0x1f", "a b", "x:", "#c", "1e3", "é",
+        ];
         let text = values
             .iter()
             .map(|value| format!("- {}\n", scalar(value)))
@@ -237,7 +248,9 @@ mod tests {
     fn a_lock_round_trips_through_its_own_text() {
         let value = LockFile {
             reference: RefName::parse("v1.0.0").unwrap(),
-            commit: Some(crate::domain::ids::Sha::parse("9026c9127e153371d7a78dfcb0c45ae2046a3d10").unwrap()),
+            commit: Some(
+                crate::domain::ids::Sha::parse("9026c9127e153371d7a78dfcb0c45ae2046a3d10").unwrap(),
+            ),
             synced: Some(NaiveDate::from_ymd_opt(2026, 11, 30).unwrap()),
             branch: Some("main".into()),
             license: Some("MIT".into()),
@@ -273,7 +286,13 @@ mod tests {
             },
             extra_files: vec!["setup.py".into()],
         };
-        let text = format!("mirrors:\n  a/b:\n{}", manifest_entry(&entry).into_iter().map(|l| format!("    {l}\n")).collect::<String>());
+        let text = format!(
+            "mirrors:\n  a/b:\n{}",
+            manifest_entry(&entry)
+                .into_iter()
+                .map(|l| format!("    {l}\n"))
+                .collect::<String>()
+        );
         let back = crate::infra::yaml::parse_manifest(&text).expect("manifest parses back");
         assert_eq!(back.mirrors[&Slug::parse("a/b").unwrap()], entry);
         assert!(text.contains("nbqa: [a==1, b==2]\n"));

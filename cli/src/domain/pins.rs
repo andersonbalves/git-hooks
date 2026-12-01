@@ -24,8 +24,7 @@ impl PinBump {
         let Some(rewrite) = version_rewrite(old_ref, new_ref) else {
             return Vec::new();
         };
-        pins
-            .iter()
+        pins.iter()
             .filter_map(|(hook, from)| {
                 let to = from.try_map_each(&|item| rewrite(item))?;
                 Some(Self {
@@ -45,9 +44,12 @@ fn version_rewrite(old_ref: &str, new_ref: &str) -> Option<impl Fn(&str) -> Opti
     let old = version_text(old_ref)?;
     let new = version_text(new_ref)?;
     Some(move |text: &str| {
-        [(format!("v{old}"), format!("v{new}")), (old.to_string(), new.to_string())]
-            .into_iter()
-            .find_map(|(from, to)| text.contains(&from).then(|| text.replace(&from, &to)))
+        [
+            (format!("v{old}"), format!("v{new}")),
+            (old.to_string(), new.to_string()),
+        ]
+        .into_iter()
+        .find_map(|(from, to)| text.contains(&from).then(|| text.replace(&from, &to)))
     })
 }
 

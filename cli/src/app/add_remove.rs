@@ -40,7 +40,9 @@ pub fn resolve_ref(
     requested: Option<&str>,
 ) -> Result<RefName, String> {
     match requested {
-        Some(reference) if reference != "latest" => RefName::parse(reference).map_err(|e| e.to_string()),
+        Some(reference) if reference != "latest" => {
+            RefName::parse(reference).map_err(|e| e.to_string())
+        }
         _ => {
             let tags = github.tags(slug.owner(), slug.repo())?;
             let names: Vec<&str> = tags.iter().map(|tag| tag.name.as_str()).collect();
@@ -48,7 +50,7 @@ pub fn resolve_ref(
                 .iter()
                 .filter_map(|name| {
                     let (_, version) = crate::domain::version::split_version(name)?;
-                    version.pre.is_empty().then(|| (*name, version))
+                    version.pre.is_empty().then_some((*name, version))
                 })
                 .max_by(|(_, a), (_, b)| crate::domain::version::compare(a, b))
                 .map(|(name, _)| name);
@@ -79,9 +81,16 @@ pub fn add(
     }
     let entry = entry_of(new);
     let text = load_manifest(root)?;
-    let edit = ManifestEdit::plan(&text, &[Change::Add { slug: new.slug.clone(), entry }])
+    let edit = ManifestEdit::plan(
+        &text,
+        &[Change::Add {
+            slug: new.slug.clone(),
+            entry: Box::new(entry),
+        }],
+    )
+    .map_err(|error| error.to_string())?;
+    edit.write(&paths::manifest_path(root))
         .map_err(|error| error.to_string())?;
-    edit.write(&paths::manifest_path(root)).map_err(|error| error.to_string())?;
     progress("mirrors.yaml updated");
 
     let dir = crate::domain::catalog::posix(&new_dir(catalog, new));
@@ -93,8 +102,16 @@ pub fn add(
         dir: dir.clone(),
         source: None,
     };
-    match sync::run(root, &catalog.manifest, &mirror, downloader, github, sync_options, progress)
-        .map_err(|error| format!("{}: {error}", new.slug))
+    match sync::run(
+        root,
+        &catalog.manifest,
+        &mirror,
+        downloader,
+        github,
+        sync_options,
+        progress,
+    )
+    .map_err(|error| format!("{}: {error}", new.slug))
     {
         Ok(synced) => {
             let detected = detect_license_in(&root.join(&dir));
@@ -107,12 +124,15 @@ pub fn add(
         }
         Err(error) => {
             // A failed add leaves no trace: entry and directory go back out.
-            if let Ok(text) = load_manifest(root) {
-                if let Ok(edit) =
-                    ManifestEdit::plan(&text, &[Change::Remove { slug: new.slug.clone() }])
-                {
-                    let _ = edit.write(&paths::manifest_path(root));
-                }
+            if let Ok(text) = load_manifest(root)
+                && let Ok(edit) = ManifestEdit::plan(
+                    &text,
+                    &[Change::Remove {
+                        slug: new.slug.clone(),
+                    }],
+                )
+            {
+                let _ = edit.write(&paths::manifest_path(root));
             }
             let _ = files::remove_dir_and_empty_parent(&root.join(&dir));
             Err(error)
@@ -156,7 +176,11 @@ fn detect_license_in(dir: &std::path::Path) -> String {
             Some((name, std::fs::read_to_string(&path).ok()?))
         })
         .collect();
-    license::detect_in(files.iter().map(|(name, text)| (name.as_str(), text.as_str())))
+    license::detect_in(
+        files
+            .iter()
+            .map(|(name, text)| (name.as_str(), text.as_str())),
+    )
 }
 
 fn load_manifest(root: &std::path::Path) -> Result<String, String> {
@@ -166,7 +190,11 @@ fn load_manifest(root: &std::path::Path) -> Result<String, String> {
 /// Removing a mirror: its manifest entry, its directory (license files and
 /// all), and an empty parent org directory. Hand-authored hooks are never
 /// touched here: originals are not mirrors.
-pub fn remove(root: &std::path::Path, catalog: &Catalog, slug: &Slug) -> Result<Vec<String>, String> {
+pub fn remove(
+    root: &std::path::Path,
+    catalog: &Catalog,
+    slug: &Slug,
+) -> Result<Vec<String>, String> {
     let Some(mirror) = catalog.mirror(slug) else {
         return Err(format!("`{slug}` is not in mirrors.yaml"));
     };
@@ -174,9 +202,13 @@ pub fn remove(root: &std::path::Path, catalog: &Catalog, slug: &Slug) -> Result<
     let text = load_manifest(root)?;
     let edit = ManifestEdit::plan(&text, &[Change::Remove { slug: slug.clone() }])
         .map_err(|error| error.to_string())?;
-    edit.write(&paths::manifest_path(root)).map_err(|error| error.to_string())?;
+    edit.write(&paths::manifest_path(root))
+        .map_err(|error| error.to_string())?;
     files::remove_dir_and_empty_parent(&root.join(&dir)).map_err(|error| error.to_string())?;
-    Ok(vec!["mirrors.yaml: entry removed".to_string(), format!("{dir}/ removed")])
+    Ok(vec![
+        "mirrors.yaml: entry removed".to_string(),
+        format!("{dir}/ removed"),
+    ])
 }
 
 #[cfg(test)]
@@ -195,7 +227,9 @@ mod tests {
             "v1.2.0"
         );
         assert_eq!(
-            resolve_ref(&github, &slug, Some("v1.0.0")).expect("explicit").as_str(),
+            resolve_ref(&github, &slug, Some("v1.0.0"))
+                .expect("explicit")
+                .as_str(),
             "v1.0.0"
         );
         let none = FakeGitHub::default().tags("org/none", &["main"]);
@@ -220,7 +254,10 @@ mod tests {
         let downloader = FakeDownloader::serving(
             &archive_url("acme/tool", "v1.3.0"),
             &[
-                ("tool-v1.3.0/.pre-commit-hooks.yaml", &b"- id: check\n  language: python\n"[..]),
+                (
+                    "tool-v1.3.0/.pre-commit-hooks.yaml",
+                    &b"- id: check\n  language: python\n"[..],
+                ),
                 ("tool-v1.3.0/LICENSE", b"ISC License\n"),
             ],
         );
@@ -238,29 +275,44 @@ mod tests {
         assert_eq!(added.license, "ISC");
         let manifest = crate::infra::fs::read(&dir.path().join("mirrors.yaml")).expect("manifest");
         assert!(manifest.contains("acme/tool"));
-        assert!(dir.path().join("pre_commit_hooks/shell/acme/tool/sync.lock.yaml").is_file());
+        assert!(
+            dir.path()
+                .join("pre_commit_hooks/shell/acme/tool/sync.lock.yaml")
+                .is_file()
+        );
 
         // A second add is refused.
-        assert!(add(
-            dir.path(),
-            &crate::app::load::catalog(dir.path()).expect("reload"),
-            &new,
-            &downloader,
-            &github,
-            &sync::Overrides::default(),
-            &mut progress,
-        )
-        .is_err());
+        assert!(
+            add(
+                dir.path(),
+                &crate::app::load::catalog(dir.path()).expect("reload"),
+                &new,
+                &downloader,
+                &github,
+                &sync::Overrides::default(),
+                &mut progress,
+            )
+            .is_err()
+        );
 
         // And remove takes the entry and the directory away.
         let catalog = crate::app::load::catalog(dir.path()).expect("reload");
-        let removed = remove(dir.path(), &catalog, &Slug::parse("acme/tool").expect("slug"))
-            .expect("removed");
+        let removed = remove(
+            dir.path(),
+            &catalog,
+            &Slug::parse("acme/tool").expect("slug"),
+        )
+        .expect("removed");
         assert_eq!(removed.len(), 2);
-        assert!(!dir.path().join("pre_commit_hooks/shell/acme").exists(), "the empty org dir goes too");
-        assert!(!crate::infra::fs::read(&dir.path().join("mirrors.yaml"))
-            .expect("manifest")
-            .contains("acme/tool"));
+        assert!(
+            !dir.path().join("pre_commit_hooks/shell/acme").exists(),
+            "the empty org dir goes too"
+        );
+        assert!(
+            !crate::infra::fs::read(&dir.path().join("mirrors.yaml"))
+                .expect("manifest")
+                .contains("acme/tool")
+        );
     }
 
     #[test]
@@ -276,19 +328,23 @@ mod tests {
         };
         let downloader = FakeDownloader::failing(&archive_url("acme/bad", "v1.0.0"), "mirror down");
         let mut progress = |_message: &str| {};
-        assert!(add(
-            dir.path(),
-            &catalog,
-            &new,
-            &downloader,
-            &github,
-            &sync::Overrides::default(),
-            &mut progress,
-        )
-        .is_err());
+        assert!(
+            add(
+                dir.path(),
+                &catalog,
+                &new,
+                &downloader,
+                &github,
+                &sync::Overrides::default(),
+                &mut progress,
+            )
+            .is_err()
+        );
         let manifest = crate::infra::fs::read(&dir.path().join("mirrors.yaml")).expect("manifest");
         assert!(!manifest.contains("acme/bad"), "the entry was rolled back");
-        assert!(!dir.path().join("pre_commit_hooks/python/acme").exists(), "the directory was rolled back");
+        assert!(
+            !dir.path().join("pre_commit_hooks/python/acme").exists(),
+            "the directory was rolled back"
+        );
     }
-
 }

@@ -36,7 +36,11 @@ pub fn lines(before: &str, after: &str) -> Vec<DiffLine> {
     fn split(text: &str) -> Vec<&str> {
         match text.is_empty() {
             true => Vec::new(),
-            false => text.strip_suffix('\n').unwrap_or(text).split('\n').collect(),
+            false => text
+                .strip_suffix('\n')
+                .unwrap_or(text)
+                .split('\n')
+                .collect(),
         }
     }
     let a = split(before);
@@ -69,7 +73,12 @@ pub fn lines(before: &str, after: &str) -> Vec<DiffLine> {
     }
 
     let mut out = Vec::with_capacity(n.max(m));
-    let mut push = |kind, text: &str| out.push(DiffLine { kind, text: text.to_string() });
+    let mut push = |kind, text: &str| {
+        out.push(DiffLine {
+            kind,
+            text: text.to_string(),
+        })
+    };
     let (mut i, mut j) = (0, 0);
     while i < n && j < m {
         if a[i] == b[j] {
@@ -110,7 +119,10 @@ mod tests {
     #[test]
     fn a_changed_line_is_shown_as_removed_then_added() {
         let diff = lines("a\nb\nc\n", "a\nB\nc\n");
-        assert_eq!(kinds(&diff), [Kind::Keep, Kind::Remove, Kind::Add, Kind::Keep]);
+        assert_eq!(
+            kinds(&diff),
+            [Kind::Keep, Kind::Remove, Kind::Add, Kind::Keep]
+        );
         assert_eq!(diff[1].text, "b");
         assert_eq!(diff[2].text, "B");
         assert_eq!((diff[1].kind.marker(), diff[2].kind.marker()), ("-", "+"));

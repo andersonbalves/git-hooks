@@ -35,7 +35,7 @@ pub enum Change {
     },
     Add {
         slug: Slug,
-        entry: MirrorEntry,
+        entry: Box<MirrorEntry>,
     },
     Remove {
         slug: Slug,
@@ -114,18 +114,18 @@ pub fn apply(manifest: &MirrorsFile, changes: &[Change]) -> Result<MirrorsFile, 
             Change::SetPins { slug, pins } => {
                 entry(&mut next, slug)?.pins = pins.clone();
             }
-            Change::Add { slug, entry: new } => {
+            Change::Add { slug, entry } => {
                 if next.mirrors.contains_key(slug) {
                     return Err(EditError::Conflict(format!(
                         "`{slug}` is already in mirrors.yaml"
                     )));
                 }
-                next.mirrors.insert(slug.clone(), new.clone());
+                next.mirrors.insert(slug.clone(), (**entry).clone());
             }
             Change::Remove { slug } => {
-                next.mirrors
-                    .shift_remove(slug)
-                    .ok_or_else(|| EditError::Conflict(format!("`{slug}` is not in mirrors.yaml")))?;
+                next.mirrors.shift_remove(slug).ok_or_else(|| {
+                    EditError::Conflict(format!("`{slug}` is not in mirrors.yaml"))
+                })?;
             }
         }
     }
@@ -142,24 +142,21 @@ fn entry<'a>(manifest: &'a mut MirrorsFile, slug: &Slug) -> Result<&'a mut Mirro
 
 fn edit(editor: &mut Editor, change: &Change) -> Result<(), EditError> {
     let result = match change {
-        Change::SetRef { slug, reference } => editor.set_scalar(
-            &key(slug, "ref"),
-            &emit::scalar(reference.as_str()),
-        ),
+        Change::SetRef { slug, reference } => {
+            editor.set_scalar(&key(slug, "ref"), &emit::scalar(reference.as_str()))
+        }
         Change::SetLicense { slug, license } => match license {
             Some(license) => editor.set_scalar(&key(slug, "license"), &emit::scalar(license)),
             None => editor.remove(&key(slug, "license")),
         },
-        Change::SetPins { slug, pins } => {
-            editor.set_mapping(&key(slug, "pins"), &emit::pins(pins))
-        }
-        Change::Add { slug, entry: new } => {
+        Change::SetPins { slug, pins } => editor.set_mapping(&key(slug, "pins"), &emit::pins(pins)),
+        Change::Add { slug, entry } => {
             if editor.has(&mirror(slug)) {
                 return Err(EditError::Conflict(format!(
                     "`{slug}` is already in mirrors.yaml"
                 )));
             }
-            editor.set_mapping(&mirror(slug), &emit::manifest_entry(new))
+            editor.set_mapping(&mirror(slug), &emit::manifest_entry(entry))
         }
         Change::Remove { slug } => editor.remove(&mirror(slug)),
     };
@@ -167,7 +164,7 @@ fn edit(editor: &mut Editor, change: &Change) -> Result<(), EditError> {
 }
 
 /// The editor path of a mirror entry.
-fn mirror<'a>(slug: &'a Slug) -> [&'a str; 2] {
+fn mirror(slug: &Slug) -> [&str; 2] {
     ["mirrors", slug.as_str()]
 }
 
@@ -184,8 +181,8 @@ pub fn no_pins() -> Pins {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::ids::HookId;
     use crate::domain::ids::Category;
+    use crate::domain::ids::HookId;
     use crate::domain::manifest::{DropEntry, PinValue};
 
     const MANIFEST: &str = "\
@@ -215,11 +212,16 @@ mirrors:
             }],
         )
         .expect("plan");
-        assert!(edit.after.contains("# Ruff ships its hook in its own repository."));
+        assert!(
+            edit.after
+                .contains("# Ruff ships its hook in its own repository.")
+        );
         assert!(edit.after.contains("ref: v0.18.0"));
         let diff = edit.diff();
         assert_eq!(
-            diff.iter().map(|line| line.kind.marker()).collect::<String>(),
+            diff.iter()
+                .map(|line| line.kind.marker())
+                .collect::<String>(),
             "      -+   "
         );
         assert_eq!(diff[6].text, "    ref: v0.17.6");
@@ -248,9 +250,13 @@ mirrors:
             ],
         )
         .expect("plan");
-        assert_eq!(edit.after, "mirrors:\n  a/b:\n    category: python\n    pins:\n      ruff-check: ruff==0.18.0\n");
+        assert_eq!(
+            edit.after,
+            "mirrors:\n  a/b:\n    category: python\n    pins:\n      ruff-check: ruff==0.18.0\n"
+        );
         let parsed = apply(
-            &crate::infra::yaml::parse_manifest("mirrors:\n  a/b:\n    category: python\n").unwrap(),
+            &crate::infra::yaml::parse_manifest("mirrors:\n  a/b:\n    category: python\n")
+                .unwrap(),
             &[Change::SetPins {
                 slug: slug("a/b"),
                 pins,
@@ -285,7 +291,7 @@ mirrors:
             "mirrors: {}\n",
             &[Change::Add {
                 slug: slug("EmbarkStudios/cargo-deny"),
-                entry: entry.clone(),
+                entry: Box::new(entry.clone()),
             }],
         )
         .expect("plan");
@@ -317,7 +323,7 @@ mirrors:
             MANIFEST,
             &[Change::Add {
                 slug: slug("astral-sh/ruff-pre-commit"),
-                entry: MirrorEntry {
+                entry: Box::new(MirrorEntry {
                     category: Category::parse("python").unwrap(),
                     upstream: None,
                     github_mirror_url: None,
@@ -327,7 +333,7 @@ mirrors:
                     drop: Vec::new(),
                     overrides: IndexMap::new(),
                     extra_files: Vec::new(),
-                },
+                }),
             }],
         )
         .expect_err("duplicate mirror");

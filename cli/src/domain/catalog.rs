@@ -131,8 +131,10 @@ impl Catalog {
             .enumerate()
             .filter_map(|(index, source)| Some((source.slug()?, index)))
             .collect();
-        let locks: HashMap<Slug, Result<Option<LockFile>, String>> =
-            locks.into_iter().map(|lock| (lock.slug, lock.result)).collect();
+        let locks: HashMap<Slug, Result<Option<LockFile>, String>> = locks
+            .into_iter()
+            .map(|lock| (lock.slug, lock.result))
+            .collect();
 
         let mut invalid_locks = HashSet::new();
         let mirrors: Vec<Mirror> = manifest
@@ -185,19 +187,19 @@ impl Catalog {
                         .with_hint(format!("fix or remove {}", source.hooks_file())),
                 );
             }
-            if let Some(slug) = source.slug() {
-                if !declared.contains(slug) {
-                    findings.push(
-                        Finding::error(
-                            Code::OrphanMirrorDirectory,
-                            slug.clone(),
-                            format!("{} is not declared in mirrors.yaml", source.hooks_file()),
-                        )
-                        .with_hint(format!(
-                            "add an entry for `{slug}` under `mirrors:` or delete the directory"
-                        )),
-                    );
-                }
+            if let Some(slug) = source.slug()
+                && !declared.contains(slug)
+            {
+                findings.push(
+                    Finding::error(
+                        Code::OrphanMirrorDirectory,
+                        slug.clone(),
+                        format!("{} is not declared in mirrors.yaml", source.hooks_file()),
+                    )
+                    .with_hint(format!(
+                        "add an entry for `{slug}` under `mirrors:` or delete the directory"
+                    )),
+                );
             }
         }
 
@@ -254,8 +256,12 @@ impl Catalog {
             }
             if lock.commit.is_none() {
                 findings.push(
-                    Finding::error(Code::LockCommitMissing, slug.clone(), "lock records no commit SHA")
-                        .with_hint(format!("run `harness-tui sync {slug}`")),
+                    Finding::error(
+                        Code::LockCommitMissing,
+                        slug.clone(),
+                        "lock records no commit SHA",
+                    )
+                    .with_hint(format!("run `harness-tui sync {slug}`")),
                 );
             }
             if lock.branch.is_none() {
@@ -267,11 +273,15 @@ impl Catalog {
             }
             if lock.license_files().next().is_none() {
                 findings.push(
-                    Finding::error(Code::LicenseFileMissing, slug.clone(), "no license file mirrored")
-                        .with_hint(
-                            "upstream files may only be copied under a permissive license; \
+                    Finding::error(
+                        Code::LicenseFileMissing,
+                        slug.clone(),
+                        "no license file mirrored",
+                    )
+                    .with_hint(
+                        "upstream files may only be copied under a permissive license; \
                              author an equivalent hook in originals/ instead",
-                        ),
+                    ),
                 );
             }
             if mirror.entry.license.is_none() && lock.license.as_deref() == Some(NOASSERTION) {
@@ -383,7 +393,11 @@ fn classify(loaded: LoadedSource, source_root: &str, findings: &mut Vec<Finding>
         [category, owner, repo] => match Slug::parse(format!("{owner}/{repo}")) {
             Ok(slug) => (category.to_string(), SourceKind::Mirror(slug)),
             Err(error) => {
-                findings.push(Finding::error(Code::HooksFileInvalid, rel.clone(), error.to_string()));
+                findings.push(Finding::error(
+                    Code::HooksFileInvalid,
+                    rel.clone(),
+                    error.to_string(),
+                ));
                 (category.to_string(), SourceKind::Unknown)
             }
         },
@@ -445,7 +459,10 @@ mod tests {
     fn loaded(rel: &str, hook: &str) -> LoadedSource {
         LoadedSource {
             rel: rel.to_string(),
-            content: Ok((hook.to_string(), crate::infra::yaml::parse_hooks(hook).expect("hooks"))),
+            content: Ok((
+                hook.to_string(),
+                crate::infra::yaml::parse_hooks(hook).expect("hooks"),
+            )),
         }
     }
 
@@ -462,7 +479,9 @@ mod tests {
                 synced: None,
                 branch: Some("main".into()),
                 license: Some("MIT".into()),
-                files: indexmap! {"LICENSE".to_string() => "abc".to_string()}.into_iter().collect(),
+                files: indexmap! {"LICENSE".to_string() => "abc".to_string()}
+                    .into_iter()
+                    .collect(),
             })),
         }
     }
@@ -487,9 +506,16 @@ mod tests {
             vec![lock("org", "v1.0.0")],
         );
         let names: Vec<&str> = catalog.sources.iter().map(Source::name).collect();
-        assert_eq!(names, ["originals", "org/tool", "originals"], "by path, as strings");
+        assert_eq!(
+            names,
+            ["originals", "org/tool", "originals"],
+            "by path, as strings"
+        );
         assert_eq!(catalog.sources[0].category, "commons");
-        assert_eq!(catalog.sources[0].hooks_file(), "pre_commit_hooks/commons/originals/.pre-commit-hooks.yaml");
+        assert_eq!(
+            catalog.sources[0].hooks_file(),
+            "pre_commit_hooks/commons/originals/.pre-commit-hooks.yaml"
+        );
         assert!(catalog.findings.is_empty(), "{:?}", catalog.findings);
     }
 
@@ -501,7 +527,10 @@ mod tests {
             vec![],
             vec![],
         );
-        assert_eq!(codes(&catalog), [Code::LockMissing, Code::MirrorMissingHooksFile]);
+        assert_eq!(
+            codes(&catalog),
+            [Code::LockMissing, Code::MirrorMissingHooksFile]
+        );
     }
 
     #[test]
@@ -515,7 +544,10 @@ mod tests {
                 result: Err("commit: not a sha".into()),
             }],
         );
-        assert_eq!(codes(&catalog), [Code::LockInvalid, Code::MirrorMissingHooksFile]);
+        assert_eq!(
+            codes(&catalog),
+            [Code::LockInvalid, Code::MirrorMissingHooksFile]
+        );
     }
 
     #[test]
@@ -566,7 +598,9 @@ mod tests {
             vec![],
         );
         assert_eq!(catalog.select(&[]).expect("all").len(), 2);
-        let one = catalog.select(&["ruff-pre-commit".to_string()]).expect("unique suffix");
+        let one = catalog
+            .select(&["ruff-pre-commit".to_string()])
+            .expect("unique suffix");
         assert_eq!(one[0].slug.as_str(), "astral-sh/ruff-pre-commit");
         assert!(matches!(
             catalog.select(&["pre-commit".to_string()]),
@@ -584,7 +618,10 @@ mod tests {
         );
         let mirror = &catalog.mirrors[0];
         assert_eq!(mirror.effective_license().as_deref(), Some("MIT"));
-        assert_eq!(mirror.lock_file(), "pre_commit_hooks/python/org/tool/sync.lock.yaml");
+        assert_eq!(
+            mirror.lock_file(),
+            "pre_commit_hooks/python/org/tool/sync.lock.yaml"
+        );
     }
 
     #[test]
@@ -593,13 +630,31 @@ mod tests {
             config(),
             manifest("mirrors:\n  org/tool:\n    category: python\n"),
             vec![
-                loaded("pre_commit_hooks/deep/a/b/c/.pre-commit-hooks.yaml", "- id: a\n"),
-                loaded("pre_commit_hooks/python/org/bad dir/.pre-commit-hooks.yaml", "- id: b\n"),
+                loaded(
+                    "pre_commit_hooks/deep/a/b/c/.pre-commit-hooks.yaml",
+                    "- id: a\n",
+                ),
+                loaded(
+                    "pre_commit_hooks/python/org/bad dir/.pre-commit-hooks.yaml",
+                    "- id: b\n",
+                ),
             ],
             vec![],
         );
         assert_eq!(catalog.sources.len(), 2);
-        assert!(catalog.sources.iter().all(|s| s.kind == SourceKind::Unknown));
-        assert_eq!(catalog.findings.iter().filter(|f| f.code == Code::HooksFileInvalid).count(), 2);
+        assert!(
+            catalog
+                .sources
+                .iter()
+                .all(|s| s.kind == SourceKind::Unknown)
+        );
+        assert_eq!(
+            catalog
+                .findings
+                .iter()
+                .filter(|f| f.code == Code::HooksFileInvalid)
+                .count(),
+            2
+        );
     }
 }

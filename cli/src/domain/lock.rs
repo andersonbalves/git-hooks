@@ -59,8 +59,7 @@ mod optional_date {
     ) -> Result<Option<NaiveDate>, D::Error> {
         let text: Option<String> = Deserialize::deserialize(deserializer)?;
         text.map(|text| {
-            NaiveDate::parse_from_str(text.trim(), "%Y-%m-%d")
-                .map_err(serde::de::Error::custom)
+            NaiveDate::parse_from_str(text.trim(), "%Y-%m-%d").map_err(serde::de::Error::custom)
         })
         .transpose()
     }
@@ -96,7 +95,10 @@ mod tests {
 
     #[test]
     fn unknown_keys_and_malformed_fields_are_rejected() {
-        assert!(crate::infra::yaml::from_str::<LockFile>("ref: main\ncommmit: abc\nfiles: {}\n").is_err());
+        assert!(
+            crate::infra::yaml::from_str::<LockFile>("ref: main\ncommmit: abc\nfiles: {}\n")
+                .is_err()
+        );
         assert!(
             crate::infra::yaml::from_str::<LockFile>("ref: main\ncommit: not-a-sha\nfiles: {}\n")
                 .is_err()

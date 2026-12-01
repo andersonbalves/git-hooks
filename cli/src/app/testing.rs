@@ -3,6 +3,104 @@
 //! `FakeGitHub` answers from canned data; `FakeDownloader` serves in-memory
 //! zip archives, built with the same `zip` crate the real extraction uses.
 
+/// A repository on disk with one tag-pinned mirror and one branch-follower,
+/// ready for the network use cases.
+#[cfg(test)]
+pub(crate) fn catalog_fixture(dir: &std::path::Path) -> crate::domain::catalog::Catalog {
+    use crate::infra::fs as files;
+
+    files::write_atomic(
+        &dir.join("catalog.yaml"),
+        "owner: ACME\nrepository_url: https://git.example.com/acme/git-hooks\nsource_root: pre_commit_hooks\noutput: .pre-commit-hooks.yaml\ndocs_output: docs/HOOKS.md\n",
+    )
+    .expect("config");
+    files::write_atomic(
+        &dir.join("mirrors.yaml"),
+        "github_mirror_url: https://mirror.example.com\ndefault_ref: main\nmirrors:\n  org/tagged:\n    category: python\n    ref: v1.0.0\n    pins:\n      check: tool==1.0.0\n  org/branchy:\n    category: rust\n    pins:\n      check: tool==2.0.0\n",
+    )
+    .expect("manifest");
+    files::write_atomic(
+        &dir.join("pre_commit_hooks/python/org/tagged/.pre-commit-hooks.yaml"),
+        "- id: check\n  language: python\n",
+    )
+    .expect("hooks");
+    files::write_atomic(
+        &dir.join("pre_commit_hooks/python/org/tagged/LICENSE"),
+        "MIT License\n",
+    )
+    .expect("license");
+    files::write_atomic(
+        &dir.join("pre_commit_hooks/rust/org/branchy/.pre-commit-hooks.yaml"),
+        "- id: check\n  language: python\n",
+    )
+    .expect("hooks");
+    files::write_atomic(
+        &dir.join("pre_commit_hooks/rust/org/branchy/LICENSE"),
+        "MIT License\n",
+    )
+    .expect("license");
+
+    let tagged_lock = crate::domain::lock::LockFile {
+        reference: crate::domain::ids::RefName::parse("v1.0.0").expect("ref"),
+        commit: Some(
+            crate::domain::ids::Sha::parse("1111111111111111111111111111111111111111")
+                .expect("sha"),
+        ),
+        synced: None,
+        branch: Some("main".to_string()),
+        license: Some("MIT".to_string()),
+        files: std::collections::BTreeMap::from([
+            (
+                ".pre-commit-hooks.yaml".to_string(),
+                files::sha256_hex(b"- id: check\n  language: python\n"),
+            ),
+            ("LICENSE".to_string(), files::sha256_hex(b"MIT License\n")),
+            ("NOTICE".to_string(), files::sha256_hex(b"old notice\n")),
+        ]),
+    };
+    files::write_atomic(
+        &dir.join("pre_commit_hooks/python/org/tagged/sync.lock.yaml"),
+        &crate::infra::yaml::emit::lock(&tagged_lock),
+    )
+    .expect("lock");
+    files::write_atomic(
+        &dir.join("pre_commit_hooks/python/org/tagged/NOTICE"),
+        "old notice\n",
+    )
+    .expect("notice file");
+
+    let branchy_lock = crate::domain::lock::LockFile {
+        reference: crate::domain::ids::RefName::parse("main").expect("ref"),
+        commit: Some(
+            crate::domain::ids::Sha::parse("2222222222222222222222222222222222222222")
+                .expect("sha"),
+        ),
+        synced: None,
+        branch: Some("main".to_string()),
+        license: Some("MIT".to_string()),
+        files: std::collections::BTreeMap::from([
+            (
+                ".pre-commit-hooks.yaml".to_string(),
+                files::sha256_hex(b"- id: check\n  language: python\n"),
+            ),
+            ("LICENSE".to_string(), files::sha256_hex(b"MIT License\n")),
+        ]),
+    };
+    files::write_atomic(
+        &dir.join("pre_commit_hooks/rust/org/branchy/sync.lock.yaml"),
+        &crate::infra::yaml::emit::lock(&branchy_lock),
+    )
+    .expect("lock");
+
+    crate::app::load::catalog(dir).expect("catalog loads")
+}
+
+/// The archive URL the mirror configuration produces for one slug+ref.
+#[cfg(test)]
+pub(crate) fn archive_url(slug: &str, reference: &str) -> String {
+    format!("https://mirror.example.com/{slug}/archive/{reference}.zip")
+}
+
 #[cfg(test)]
 pub(crate) mod fakes {
     use std::collections::BTreeMap;
@@ -61,6 +159,7 @@ pub(crate) mod fakes {
             self
         }
 
+        #[allow(dead_code)]
         pub fn compare(mut self, base: &str, head: &str, subjects: &[&str]) -> Self {
             self.compare.insert(
                 format!("{base}...{head}"),
@@ -106,7 +205,10 @@ pub(crate) mod fakes {
                 .cloned()
                 .map(Err)
                 .unwrap_or_else(|| {
-                    self.repos.get(&slug).cloned().ok_or_else(|| format!("no repo {slug}"))
+                    self.repos
+                        .get(&slug)
+                        .cloned()
+                        .ok_or_else(|| format!("no repo {slug}"))
                 })
         }
 
@@ -132,7 +234,13 @@ pub(crate) mod fakes {
                 .cloned())
         }
 
-        fn compare(&self, owner: &str, repo: &str, base: &str, head: &str) -> Result<Comparison, String> {
+        fn compare(
+            &self,
+            owner: &str,
+            repo: &str,
+            base: &str,
+            head: &str,
+        ) -> Result<Comparison, String> {
             self.compare
                 .get(&format!("{base}...{head}"))
                 .or_else(|| self.compare.get(&format!("{owner}/{repo}:{base}...{head}")))
@@ -190,95 +298,12 @@ pub(crate) mod fakes {
 
     impl crate::infra::http::Downloader for FakeDownloader {
         fn get(&self, url: &str) -> Result<Vec<u8>, String> {
-            self.failing
-                .get(url)
-                .cloned()
-                .map(Err)
-                .unwrap_or_else(|| {
-                    self.by_url.get(url).cloned().ok_or_else(|| format!("no archive for {url}"))
-                })
+            self.failing.get(url).cloned().map(Err).unwrap_or_else(|| {
+                self.by_url
+                    .get(url)
+                    .cloned()
+                    .ok_or_else(|| format!("no archive for {url}"))
+            })
         }
     }
-}
-
-/// A repository on disk with one tag-pinned mirror and one branch-follower,
-/// ready for the network use cases.
-#[cfg(test)]
-pub(crate) fn catalog_fixture(
-    dir: &std::path::Path,
-) -> crate::domain::catalog::Catalog {
-    use crate::infra::fs as files;
-
-    files::write_atomic(
-        &dir.join("catalog.yaml"),
-        "owner: ACME\nrepository_url: https://git.example.com/acme/git-hooks\nsource_root: pre_commit_hooks\noutput: .pre-commit-hooks.yaml\ndocs_output: docs/HOOKS.md\n",
-    )
-    .expect("config");
-    files::write_atomic(
-        &dir.join("mirrors.yaml"),
-        "github_mirror_url: https://mirror.example.com\ndefault_ref: main\nmirrors:\n  org/tagged:\n    category: python\n    ref: v1.0.0\n    pins:\n      check: tool==1.0.0\n  org/branchy:\n    category: rust\n    pins:\n      check: tool==2.0.0\n",
-    )
-    .expect("manifest");
-    files::write_atomic(
-        &dir.join("pre_commit_hooks/python/org/tagged/.pre-commit-hooks.yaml"),
-        "- id: check\n  language: python\n",
-    )
-    .expect("hooks");
-    files::write_atomic(&dir.join("pre_commit_hooks/python/org/tagged/LICENSE"), "MIT License\n").expect("license");
-    files::write_atomic(
-        &dir.join("pre_commit_hooks/rust/org/branchy/.pre-commit-hooks.yaml"),
-        "- id: check\n  language: python\n",
-    )
-    .expect("hooks");
-    files::write_atomic(&dir.join("pre_commit_hooks/rust/org/branchy/LICENSE"), "MIT License\n").expect("license");
-
-    let tagged_lock = crate::domain::lock::LockFile {
-        reference: crate::domain::ids::RefName::parse("v1.0.0").expect("ref"),
-        commit: Some(crate::domain::ids::Sha::parse("1111111111111111111111111111111111111111").expect("sha")),
-        synced: None,
-        branch: Some("main".to_string()),
-        license: Some("MIT".to_string()),
-        files: std::collections::BTreeMap::from([
-            (
-                ".pre-commit-hooks.yaml".to_string(),
-                files::sha256_hex(b"- id: check\n  language: python\n"),
-            ),
-            ("LICENSE".to_string(), files::sha256_hex(b"MIT License\n")),
-            ("NOTICE".to_string(), files::sha256_hex(b"old notice\n")),
-        ]),
-    };
-    files::write_atomic(
-        &dir.join("pre_commit_hooks/python/org/tagged/sync.lock.yaml"),
-        &crate::infra::yaml::emit::lock(&tagged_lock),
-    )
-    .expect("lock");
-    files::write_atomic(&dir.join("pre_commit_hooks/python/org/tagged/NOTICE"), "old notice\n").expect("notice file");
-
-    let branchy_lock = crate::domain::lock::LockFile {
-        reference: crate::domain::ids::RefName::parse("main").expect("ref"),
-        commit: Some(crate::domain::ids::Sha::parse("2222222222222222222222222222222222222222").expect("sha")),
-        synced: None,
-        branch: Some("main".to_string()),
-        license: Some("MIT".to_string()),
-        files: std::collections::BTreeMap::from([
-            (
-                ".pre-commit-hooks.yaml".to_string(),
-                files::sha256_hex(b"- id: check\n  language: python\n"),
-            ),
-            ("LICENSE".to_string(), files::sha256_hex(b"MIT License\n")),
-        ]),
-    };
-    files::write_atomic(
-        &dir.join("pre_commit_hooks/rust/org/branchy/sync.lock.yaml"),
-        &crate::infra::yaml::emit::lock(&branchy_lock),
-    )
-    .expect("lock");
-
-    crate::app::load::catalog(dir).expect("catalog loads")
-}
-
-/// The archive URL the mirror configuration produces for one slug+ref.
-#[cfg(test)]
-pub(crate) fn archive_url(slug: &str, reference: &str) -> String {
-    format!("https://mirror.example.com/{slug}/archive/{reference}.zip")
 }

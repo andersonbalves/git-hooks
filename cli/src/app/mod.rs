@@ -7,6 +7,7 @@ pub mod add_remove;
 pub mod build;
 pub mod check;
 pub mod diff;
+pub mod doctor;
 pub mod edit;
 pub mod load;
 pub mod render;

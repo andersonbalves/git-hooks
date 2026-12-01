@@ -13,12 +13,15 @@ use regex::Regex;
 /// What detection reports when it cannot name a license.
 pub const NOASSERTION: &str = "NOASSERTION";
 
-static LICENSE_FILE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)^(?:LICENSE|LICENCE|COPYING|COPYRIGHT)[^/]*$").expect("valid regex"));
+static LICENSE_FILE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(?:LICENSE|LICENCE|COPYING|COPYRIGHT)[^/]*$").expect("valid regex")
+});
 
 static WHITELIST_FILE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^(?:\.pre-commit-hooks\.yaml|(?:LICENSE|LICENCE|NOTICE|COPYING|COPYRIGHT)[^/]*)$")
-        .expect("valid regex")
+    Regex::new(
+        r"(?i)^(?:\.pre-commit-hooks\.yaml|(?:LICENSE|LICENCE|NOTICE|COPYING|COPYRIGHT)[^/]*)$",
+    )
+    .expect("valid regex")
 });
 
 /// Whether a mirrored file counts as a license file (notices do not).
@@ -54,7 +57,11 @@ static TITLES: LazyLock<Vec<Title>> = LazyLock::new(|| {
         Title::new(r"GNU\s+AFFERO\s+GENERAL\s+PUBLIC\s+LICENSE", "AGPL", true),
         Title::new(r"GNU\s+LESSER\s+GENERAL\s+PUBLIC\s+LICENSE", "LGPL", true),
         Title::new(r"GNU\s+(?:GENERAL|LIBRARY)\s+PUBLIC\s+LICENSE", "GPL", true),
-        Title::new(r"Apache\s+License\s*,?\s*(?:Version\s+)?2\.0", "Apache-2.0", false),
+        Title::new(
+            r"Apache\s+License\s*,?\s*(?:Version\s+)?2\.0",
+            "Apache-2.0",
+            false,
+        ),
         Title::new(r"MIT\s+License", "MIT", false),
         Title::new(r"Mozilla\s+Public\s+License", "MPL-2.0", false),
         Title::new(r"(?:BSD\s+\d-Clause|\d-Clause\s+BSD)", "BSD", false),
@@ -128,7 +135,11 @@ pub fn detect(text: &str) -> Option<String> {
         return Some(spdx.to_string());
     }
     if BSD_REDISTRIBUTION.is_match(text) {
-        let clauses = if NEITHER_THE_NAME.is_match(text) { 3 } else { 2 };
+        let clauses = if NEITHER_THE_NAME.is_match(text) {
+            3
+        } else {
+            2
+        };
         return Some(format!("BSD-{clauses}-Clause"));
     }
     if text.contains("www.apache.org/licenses/LICENSE-2.0") {
@@ -140,14 +151,17 @@ pub fn detect(text: &str) -> Option<String> {
 /// The license of a set of mirrored files: every distinct detection over the
 /// license files in name order, joined with ` OR`, or [`NOASSERTION`].
 pub fn detect_in<'a>(files: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
-    let mut names: Vec<(&str, &str)> = files.into_iter().filter(|(name, _)| is_license_file(name)).collect();
+    let mut names: Vec<(&str, &str)> = files
+        .into_iter()
+        .filter(|(name, _)| is_license_file(name))
+        .collect();
     names.sort();
     let mut detected: Vec<String> = Vec::new();
     for (_, text) in names {
-        if let Some(found) = detect(text) {
-            if !detected.contains(&found) {
-                detected.push(found);
-            }
+        if let Some(found) = detect(text)
+            && !detected.contains(&found)
+        {
+            detected.push(found);
         }
     }
     match detected.is_empty() {
@@ -199,9 +213,18 @@ mod tests {
 
     #[test]
     fn titles_map_to_spdx_with_their_version() {
-        assert_eq!(detect("MIT License\n\nCopyright (c) x").as_deref(), Some("MIT"));
-        assert_eq!(detect("Apache License\nVersion 2.0").as_deref(), Some("Apache-2.0"));
-        assert_eq!(detect("Apache License, Version 2.0").as_deref(), Some("Apache-2.0"));
+        assert_eq!(
+            detect("MIT License\n\nCopyright (c) x").as_deref(),
+            Some("MIT")
+        );
+        assert_eq!(
+            detect("Apache License\nVersion 2.0").as_deref(),
+            Some("Apache-2.0")
+        );
+        assert_eq!(
+            detect("Apache License, Version 2.0").as_deref(),
+            Some("Apache-2.0")
+        );
         assert_eq!(
             detect("GNU GENERAL PUBLIC LICENSE\nVersion 3").as_deref(),
             Some("GPL-3")
@@ -214,7 +237,10 @@ mod tests {
             detect("GNU LESSER GENERAL PUBLIC LICENSE\nVersion 2.1").as_deref(),
             Some("LGPL-2.1")
         );
-        assert_eq!(detect("Mozilla Public License, version 2.0").as_deref(), Some("MPL-2.0"));
+        assert_eq!(
+            detect("Mozilla Public License, version 2.0").as_deref(),
+            Some("MPL-2.0")
+        );
         assert_eq!(detect("The 3-Clause BSD").as_deref(), Some("BSD-3-Clause"));
         assert_eq!(detect("ISC License").as_deref(), Some("ISC"));
     }
@@ -234,7 +260,8 @@ mod tests {
         let mit = "Permission is hereby granted, free of charge, to any person obtaining a copy \
                    of this software and associated documentation";
         assert_eq!(detect(mit).as_deref(), Some("MIT"));
-        let isc = "Permission to use, copy, modify, and/or distribute this software for any purpose";
+        let isc =
+            "Permission to use, copy, modify, and/or distribute this software for any purpose";
         assert_eq!(detect(isc).as_deref(), Some("ISC"));
         let bsd3 = "Redistribution and use in source and binary forms ... Neither the name of the \
                     copyright holder";

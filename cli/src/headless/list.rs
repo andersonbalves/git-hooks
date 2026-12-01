@@ -5,10 +5,10 @@ use std::path::Path;
 use serde::Serialize;
 
 use crate::app::load;
-use crate::domain::policy;
 use crate::domain::catalog::{Catalog, Mirror};
 use crate::domain::finding::{Severity, Subject};
-use crate::headless::{stdout_line, stdout_raw, Ui};
+use crate::domain::policy;
+use crate::headless::{Ui, stdout_line, stdout_raw};
 use crate::theme::ColorKey;
 
 /// Output formats.
@@ -42,7 +42,9 @@ pub struct Row {
 
 pub fn run(root: &Path, ui: &Ui, selectors: &[String], format: Format) -> Result<i32, String> {
     let catalog = load::catalog(root).map_err(|error| error.to_string())?;
-    let mirrors = catalog.select(selectors).map_err(|error| error.to_string())?;
+    let mirrors = catalog
+        .select(selectors)
+        .map_err(|error| error.to_string())?;
     let export = policy::export(&catalog);
     let rows: Vec<Row> = mirrors
         .iter()
@@ -51,19 +53,23 @@ pub fn run(root: &Path, ui: &Ui, selectors: &[String], format: Format) -> Result
 
     match format {
         Format::Table => print_table(ui, &rows),
-        Format::Json => stdout_line(&format!(
-            "{}",
-            serde_json::to_string_pretty(&rows).map_err(|error| error.to_string())?
-        )),
-        Format::Yaml => stdout_raw(&format!(
-            "{}",
-            crate::infra::yaml::to_string(&rows).map_err(|error| error.to_string())?
-        )),
-        Format::Toml => stdout_line(&format!(
-            "{}",
-            toml::to_string_pretty(&Toml { mirrors: rows.clone() })
+        Format::Json => stdout_line(
+            &serde_json::to_string_pretty(&rows)
                 .map_err(|error| error.to_string())?
-        )),
+                .to_string(),
+        ),
+        Format::Yaml => stdout_raw(
+            &crate::infra::yaml::to_string(&rows)
+                .map_err(|error| error.to_string())?
+                .to_string(),
+        ),
+        Format::Toml => stdout_line(
+            &toml::to_string_pretty(&Toml {
+                mirrors: rows.clone(),
+            })
+            .map_err(|error| error.to_string())?
+            .to_string(),
+        ),
     }
     Ok(0)
 }
@@ -121,7 +127,9 @@ fn row(catalog: &Catalog, export: &policy::Export, mirror: &Mirror) -> Row {
 fn print_table(ui: &Ui, rows: &[Row]) {
     let mut table = comfy_table::Table::new();
     table.load_style(comfy_table::presets::ASCII_MARKDOWN);
-    table.set_header(["slug", "category", "ref", "commit", "license", "hooks", "status"]);
+    table.set_header([
+        "slug", "category", "ref", "commit", "license", "hooks", "status",
+    ]);
     for row in rows {
         let status_key = match row.status.as_str() {
             "ok" => ColorKey::Success,

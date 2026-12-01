@@ -1,17 +1,17 @@
 //! Command-line entry point. Parsing and dispatch only: the behavior lives
 //! in `app`, the output conventions in `headless`.
 
-use std::path::PathBuf;
 use std::io::IsTerminal as _;
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use serde::Serialize;
 
 use harness_tui::app::{build, load, verify};
-use harness_tui::domain::policy;
 use harness_tui::domain::finding::Finding;
-use harness_tui::headless::{self, stdout_line, Ui};
+use harness_tui::domain::policy;
+use harness_tui::headless::{self, Ui, stdout_line};
 use harness_tui::infra::paths;
 
 #[derive(Parser)]
@@ -21,11 +21,14 @@ use harness_tui::infra::paths;
     about = "Administer the git-hooks catalog",
     after_help = "Run with no arguments for help. `harness-tui theme list` shows the active colors."
 )]
-#[command(arg_required_else_help = true)]
 struct Cli {
     /// Repository root (default: search upwards for catalog.yaml)
     #[arg(long, global = true)]
     root: Option<PathBuf>,
+
+    /// Render one frame of the interface into a file and exit (development)
+    #[arg(long, value_name = "FILE", global = true)]
+    dump_frame: Option<PathBuf>,
 
     /// Theme name or theme file (default: from the user config, else dark)
     #[arg(long, global = true)]
@@ -39,8 +42,9 @@ struct Cli {
     #[arg(long, global = true)]
     quiet: bool,
 
+    /// Absent: open the interface
     #[command(subcommand)]
-    command: Cmd,
+    command: Option<Cmd>,
 }
 
 #[derive(Subcommand)]
@@ -138,7 +142,19 @@ enum Cmd {
         yes: bool,
     },
     /// Remove a mirror: its manifest entry and its directory
-    Remove { slug: String, #[arg(long)] yes: bool },
+    Remove {
+        slug: String,
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Rules, checksums, environment and freshness in one report
+    Doctor {
+        /// Apply the fix the doctor can apply on its own (missing branches)
+        #[arg(long)]
+        fix: bool,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -161,7 +177,11 @@ enum ThemeCmd {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    match run(cli) {
+    run(cli)
+}
+
+fn run(cli: Cli) -> ExitCode {
+    match dispatch(cli) {
         Ok(code) => ExitCode::from(code as u8),
         Err(error) => {
             eprintln!("error: {error}");
@@ -170,11 +190,42 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: Cli) -> Result<i32, String> {
-    let root = paths::root(cli.root.as_deref()).map_err(|error| error)?;
+/// Runs the interface or one subcommand.
+fn dispatch(cli: Cli) -> Result<i32, String> {
+    let root = paths::root(cli.root.as_deref())?;
+
+    if let Some(path) = cli.dump_frame {
+        let config =
+            harness_tui::infra::user_config::UserConfig::load().map_err(|e| e.to_string())?;
+        let theme = harness_tui::theme::Theme::resolve(
+            cli.theme.as_deref(),
+            &config,
+            harness_tui::infra::user_config::UserConfig::themes_dir().as_deref(),
+        )
+        .map_err(|error| error.to_string())?;
+        harness_tui::tui::dump_frame(root, theme, &path)?;
+        return Ok(0);
+    }
+
+    let Some(command) = cli.command else {
+        let no_color = cli.no_color || std::env::var_os("NO_COLOR").is_some_and(|v| !v.is_empty());
+        let config =
+            harness_tui::infra::user_config::UserConfig::load().map_err(|e| e.to_string())?;
+        let theme = match no_color {
+            true => harness_tui::theme::Theme::plain(),
+            false => harness_tui::theme::Theme::resolve(
+                cli.theme.as_deref(),
+                &config,
+                harness_tui::infra::user_config::UserConfig::themes_dir().as_deref(),
+            )
+            .map_err(|error| error.to_string())?,
+        };
+        return harness_tui::tui::run(root, theme, config.symbols).map(|()| 0);
+    };
+
     let ui = Ui::new(cli.theme.as_deref(), cli.no_color, cli.quiet)?;
 
-    match cli.command {
+    match command {
         Cmd::List {
             selectors,
             json,
@@ -200,11 +251,11 @@ fn run(cli: Cli) -> Result<i32, String> {
             };
             let report = verify::run(&root, &options).map_err(|error| error.to_string())?;
             match json {
-                true => stdout_line(&format!(
-                    "{}",
-                    serde_json::to_string_pretty(&JsonReport::new(&report))
+                true => stdout_line(
+                    &serde_json::to_string_pretty(&JsonReport::new(&report))
                         .map_err(|error| error.to_string())?
-                )),
+                        .to_string(),
+                ),
                 false => {
                     ui.findings(&report.findings);
                     ui.out(&format!(
@@ -271,15 +322,22 @@ fn run(cli: Cli) -> Result<i32, String> {
             let catalog = load::catalog(&root).map_err(|error| error.to_string())?;
             let github = crate_gh();
             let (checks, findings) =
-                harness_tui::app::check::run(&catalog, github.as_ref(), &selectors)
-                    .map_err(|findings| findings.iter().map(Finding::line).collect::<Vec<_>>().join("\n"))?;
+                harness_tui::app::check::run(&catalog, github.as_ref(), &selectors).map_err(
+                    |findings| {
+                        findings
+                            .iter()
+                            .map(Finding::line)
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    },
+                )?;
             ui.findings(&findings);
             match json {
-                true => stdout_line(&format!(
-                    "{}",
-                    serde_json::to_string_pretty(&headless::network::check_rows(&checks))
+                true => stdout_line(
+                    &serde_json::to_string_pretty(&headless::network::check_rows(&checks))
                         .map_err(|error| error.to_string())?
-                )),
+                        .to_string(),
+                ),
                 false => {
                     let rows: Vec<_> = checks
                         .iter()
@@ -290,19 +348,20 @@ fn run(cli: Cli) -> Result<i32, String> {
             }
             Ok(match checks.iter().any(|check| check.is_outdated()) {
                 true => 3,
-                false => i32::from(
-                    checks
-                        .iter()
-                        .any(|check| matches!(check.status, harness_tui::domain::check::Decision::Unreachable { .. })),
-                ),
+                false => i32::from(checks.iter().any(|check| {
+                    matches!(
+                        check.status,
+                        harness_tui::domain::check::Decision::Unreachable { .. }
+                    )
+                })),
             })
         }
         Cmd::Diff { slug, to } => {
             let catalog = load::catalog(&root).map_err(|error| error.to_string())?;
             let github = crate_gh();
             let parsed = resolve_selector(&catalog, &slug)?;
-            let comparison = harness_tui::app::diff::run(&catalog, github.as_ref(), &parsed, to.as_deref())
-                .map_err(|error| error)?;
+            let comparison =
+                harness_tui::app::diff::run(&catalog, github.as_ref(), &parsed, to.as_deref())?;
             headless::network::print_comparison(&ui, &parsed, &comparison);
             Ok(0)
         }
@@ -312,7 +371,15 @@ fn run(cli: Cli) -> Result<i32, String> {
             dry_run,
             skip_pins,
             yes,
-        } => update(&root, &ui, &selectors, to.as_deref(), dry_run, skip_pins, yes),
+        } => update(
+            &root,
+            &ui,
+            &selectors,
+            to.as_deref(),
+            dry_run,
+            skip_pins,
+            yes,
+        ),
         Cmd::Sync {
             selectors,
             commits,
@@ -320,7 +387,9 @@ fn run(cli: Cli) -> Result<i32, String> {
             no_resolve,
         } => {
             let catalog = load::catalog(&root).map_err(|error| error.to_string())?;
-            let mirrors = catalog.select(&selectors).map_err(|error| error.to_string())?;
+            let mirrors = catalog
+                .select(&selectors)
+                .map_err(|error| error.to_string())?;
             let options = harness_tui::app::sync::Overrides {
                 commit: parse_pairs(&commits)?,
                 branch: parse_pairs(&branches)?,
@@ -354,7 +423,10 @@ fn run(cli: Cli) -> Result<i32, String> {
                         ));
                     }
                     Err(error) => {
-                        ui.err(&ui.paint(harness_tui::theme::ColorKey::Error, &format!("error: {error}")));
+                        ui.err(&ui.paint(
+                            harness_tui::theme::ColorKey::Error,
+                            &format!("error: {error}"),
+                        ));
                         failed += 1;
                     }
                 }
@@ -375,9 +447,14 @@ fn run(cli: Cli) -> Result<i32, String> {
         } => {
             let catalog = load::catalog(&root).map_err(|error| error.to_string())?;
             let parsed = harness_tui::domain::ids::Slug::parse(&slug).map_err(|e| e.to_string())?;
-            let category = harness_tui::domain::ids::Category::parse(&category).map_err(|e| e.to_string())?;
+            let category =
+                harness_tui::domain::ids::Category::parse(&category).map_err(|e| e.to_string())?;
             let github = crate_gh();
-            let reference = harness_tui::app::add_remove::resolve_ref(github.as_ref(), &parsed, ref_.as_deref())?;
+            let reference = harness_tui::app::add_remove::resolve_ref(
+                github.as_ref(),
+                &parsed,
+                ref_.as_deref(),
+            )?;
             let new = harness_tui::app::add_remove::NewMirror {
                 slug: parsed.clone(),
                 category,
@@ -386,9 +463,7 @@ fn run(cli: Cli) -> Result<i32, String> {
             };
             ui.out(&format!(
                 "adding {}: {} at `{}`",
-                new.slug,
-                new.category,
-                new.reference
+                new.slug, new.category, new.reference
             ));
             if !confirm(&ui, yes)? {
                 return Ok(2);
@@ -415,6 +490,44 @@ fn run(cli: Cli) -> Result<i32, String> {
                 added.slug
             ));
             Ok(0)
+        }
+        Cmd::Doctor { fix, json } => {
+            let catalog = load::catalog(&root).map_err(|error| error.to_string())?;
+            if fix {
+                let github = crate_gh();
+                let mut progress = |message: &str| ui.err(message);
+                let fixed = harness_tui::app::doctor::fix_branches(
+                    &root,
+                    &catalog,
+                    github.as_ref(),
+                    &mut progress,
+                )?;
+                ui.out(&match fixed.is_empty() {
+                    true => "nothing to fix".to_string(),
+                    false => format!("filled the branch for {}", fixed.join(", ")),
+                });
+            }
+            let catalog = load::catalog(&root).map_err(|error| error.to_string())?;
+            let findings = harness_tui::app::doctor::run(&root, &catalog);
+            match json {
+                true => println!(
+                    "{}",
+                    serde_json::to_string_pretty(&findings).map_err(|error| error.to_string())?
+                ),
+                false => ui.findings(&findings),
+            }
+            let errors = findings
+                .iter()
+                .filter(|finding| finding.severity == harness_tui::domain::finding::Severity::Error)
+                .count();
+            ui.out(&format!(
+                "doctor: {} findings",
+                ui.paint(
+                    harness_tui::theme::ColorKey::Muted,
+                    &findings.len().to_string()
+                )
+            ));
+            Ok(i32::from(errors > 0))
         }
         Cmd::Remove { slug, yes } => {
             let catalog = load::catalog(&root).map_err(|error| error.to_string())?;
@@ -488,7 +601,10 @@ fn confirm(ui: &Ui, yes: bool) -> Result<bool, String> {
     std::io::stdin()
         .read_line(&mut answer)
         .map_err(|error| error.to_string())?;
-    Ok(matches!(answer.trim().to_ascii_lowercase().as_str(), "y" | "yes"))
+    Ok(matches!(
+        answer.trim().to_ascii_lowercase().as_str(),
+        "y" | "yes"
+    ))
 }
 
 fn update(
@@ -502,9 +618,14 @@ fn update(
 ) -> Result<i32, String> {
     let catalog = load::catalog(root).map_err(|error| error.to_string())?;
     let github = crate_gh();
-    let (checks, findings) =
-        harness_tui::app::check::run(&catalog, github.as_ref(), selectors)
-            .map_err(|findings| findings.iter().map(Finding::line).collect::<Vec<_>>().join("\n"))?;
+    let (checks, findings) = harness_tui::app::check::run(&catalog, github.as_ref(), selectors)
+        .map_err(|findings| {
+            findings
+                .iter()
+                .map(Finding::line)
+                .collect::<Vec<_>>()
+                .join("\n")
+        })?;
     ui.findings(&findings);
     let plans = harness_tui::app::update::plans(&catalog, &checks, to)
         .into_iter()
@@ -574,7 +695,10 @@ fn update(
                 }
             )),
             Err(error) => {
-                ui.err(&ui.paint(harness_tui::theme::ColorKey::Error, &format!("error: {error}")));
+                ui.err(&ui.paint(
+                    harness_tui::theme::ColorKey::Error,
+                    &format!("error: {error}"),
+                ));
                 failed += 1;
             }
         }

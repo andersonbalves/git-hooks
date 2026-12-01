@@ -22,7 +22,7 @@ pub struct ParseError(String);
 
 impl ParseError {
     fn new(error: impl fmt::Display) -> Self {
-        Self(clip(&error.to_string()))
+        Self(clip(error.to_string()))
     }
 }
 
@@ -76,14 +76,19 @@ mod tests {
     #[test]
     fn hooks_parse_into_typed_values() {
         let hooks = parse_hooks("- id: a\n  language: python\n- id: b\n").expect("hooks");
-        assert_eq!(hooks.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(), ["a", "b"]);
+        assert_eq!(
+            hooks.iter().map(|h| h.id.as_str()).collect::<Vec<_>>(),
+            ["a", "b"]
+        );
         assert!(parse_hooks("- language: python\n").is_err());
         assert!(parse_hooks("not: a list\n").is_err());
     }
 
     #[test]
     fn error_messages_are_short_enough_for_a_finding() {
-        let error = parse_manifest("mirrors: [\n").expect_err("broken").to_string();
+        let error = parse_manifest("mirrors: [\n")
+            .expect_err("broken")
+            .to_string();
         assert!(error.len() < 600, "{error}");
     }
 }

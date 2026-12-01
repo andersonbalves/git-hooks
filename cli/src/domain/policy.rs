@@ -41,7 +41,8 @@ pub const REPO_DEPENDENT_LANGUAGES: [&str; 3] = ["docker", "script", "unsupporte
 
 /// What counts as a pinned dependency: `pkg==1.2.3`, `pkg@1.2.3`,
 /// `mod@v1.2.3` or the Rust form `cli:crate:1.2.3`.
-static PINNED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"==|@v?\d|:\d").expect("valid regex"));
+static PINNED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"==|@v?\d|:\d").expect("valid regex"));
 
 /// A hook the manifest keeps out of the exported catalog.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +72,10 @@ impl Export {
 
     pub fn len(&self) -> usize {
         self.hooks.iter().map(Vec::len).sum()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.hooks.iter().all(Vec::is_empty)
     }
 }
 
@@ -196,7 +201,10 @@ fn adapt(
             findings.push(Finding::error(
                 Code::AdaptationUnknownHook,
                 subject.clone(),
-                format!("`drop` target `{}` is not in the upstream manifest", drop.id),
+                format!(
+                    "`drop` target `{}` is not in the upstream manifest",
+                    drop.id
+                ),
             ));
         }
         if entry.pins.contains_key(&drop.id) || entry.overrides.contains_key(&drop.id) {
@@ -208,8 +216,17 @@ fn adapt(
         }
     }
     for (targets, label) in [
-        (unknown_hooks(&entry.pins.keys().cloned().collect::<Vec<_>>(), &present), "pins"),
-        (unknown_hooks(&entry.overrides.keys().cloned().collect::<Vec<_>>(), &present), "overrides"),
+        (
+            unknown_hooks(&entry.pins.keys().cloned().collect::<Vec<_>>(), &present),
+            "pins",
+        ),
+        (
+            unknown_hooks(
+                &entry.overrides.keys().cloned().collect::<Vec<_>>(),
+                &present,
+            ),
+            "overrides",
+        ),
     ] {
         for id in targets {
             findings.push(Finding::error(
@@ -269,12 +286,17 @@ fn unknown_hooks<'a>(ids: &'a [HookId], present: &HashSet<&HookId>) -> Vec<&'a H
 /// Findings about a mirror's effective license.
 pub fn license_findings(mirror: &Mirror) -> Vec<Finding> {
     let Some(license) = mirror.effective_license() else {
-        return vec![Finding::error(
-            Code::LicenseUnidentified,
-            mirror.slug.clone(),
-            "no license known for this mirror",
-        )
-        .with_hint(format!("set `license` under `{}` in mirrors.yaml", mirror.slug))];
+        return vec![
+            Finding::error(
+                Code::LicenseUnidentified,
+                mirror.slug.clone(),
+                "no license known for this mirror",
+            )
+            .with_hint(format!(
+                "set `license` under `{}` in mirrors.yaml",
+                mirror.slug
+            )),
+        ];
     };
     match policy(&license) {
         LicensePolicy::Permissive => Vec::new(),
@@ -428,10 +450,20 @@ mod tests {
     #[test]
     fn a_hook_with_an_environment_needs_a_pinned_dependency() {
         let catalog = catalog_with(MANIFEST, "- id: check\n  language: python\n", None);
-        assert_eq!(codes(&export(&catalog).findings), [Code::HookUnpinnedDependency]);
+        assert_eq!(
+            codes(&export(&catalog).findings),
+            [Code::HookUnpinnedDependency]
+        );
 
-        let catalog = catalog_with(MANIFEST, "- id: check\n  language: python\n  additional_dependencies: [tool]\n", None);
-        assert_eq!(codes(&export(&catalog).findings), [Code::DependencyNotPinned]);
+        let catalog = catalog_with(
+            MANIFEST,
+            "- id: check\n  language: python\n  additional_dependencies: [tool]\n",
+            None,
+        );
+        assert_eq!(
+            codes(&export(&catalog).findings),
+            [Code::DependencyNotPinned]
+        );
 
         let catalog = catalog_with(
             MANIFEST,
@@ -439,7 +471,10 @@ mod tests {
              - id: grep\n  language: pygrep\n",
             None,
         );
-        assert!(export(&catalog).findings.is_empty(), "pygrep installs no environment");
+        assert!(
+            export(&catalog).findings.is_empty(),
+            "pygrep installs no environment"
+        );
     }
 
     #[test]
@@ -464,7 +499,11 @@ mod tests {
         );
         assert_eq!(
             codes(&export(&catalog).findings),
-            [Code::AdaptationUnknownHook, Code::AdaptationUnknownHook, Code::AdaptationUnknownHook]
+            [
+                Code::AdaptationUnknownHook,
+                Code::AdaptationUnknownHook,
+                Code::AdaptationUnknownHook
+            ]
         );
     }
 
@@ -475,7 +514,10 @@ mod tests {
             "- id: check\n  language: script\n  additional_dependencies: [x==1.0.0]\n",
             None,
         );
-        assert_eq!(codes(&export(&catalog).findings), [Code::RepoDependentLanguage]);
+        assert_eq!(
+            codes(&export(&catalog).findings),
+            [Code::RepoDependentLanguage]
+        );
     }
 
     #[test]
@@ -501,7 +543,13 @@ mod tests {
         );
         let export = export(&catalog);
         assert!(export.findings.is_empty(), "{:?}", export.findings);
-        assert_eq!(export.all().map(|(_, hook)| hook.id.as_str()).collect::<Vec<_>>(), ["check", "mine"]);
+        assert_eq!(
+            export
+                .all()
+                .map(|(_, hook)| hook.id.as_str())
+                .collect::<Vec<_>>(),
+            ["check", "mine"]
+        );
     }
 
     #[test]
@@ -534,7 +582,12 @@ mod tests {
 
     #[test]
     fn pinned_means_an_exact_version_in_any_ecosystem() {
-        for pinned in ["ruff==0.17.6", "eslint@10.16.0", "golang.org/x/tools@v0.1.0", "cli:cargo-deny:0.22.2"] {
+        for pinned in [
+            "ruff==0.17.6",
+            "eslint@10.16.0",
+            "golang.org/x/tools@v0.1.0",
+            "cli:cargo-deny:0.22.2",
+        ] {
             assert!(is_pinned(pinned), "{pinned}");
         }
         for unpinned in ["pre-commit-hooks", "black", "cli:cargo-deny"] {

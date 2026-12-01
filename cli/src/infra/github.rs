@@ -59,8 +59,15 @@ pub trait GitHubApi: Send + Sync {
     /// Every tag, newest convention first as upstream returns them.
     fn tags(&self, owner: &str, repo: &str) -> Result<Vec<Tag>, String>;
     /// The commit a ref resolves to.
-    fn commit_of(&self, owner: &str, repo: &str, reference: &str) -> Result<Option<Commit>, String>;
-    fn compare(&self, owner: &str, repo: &str, base: &str, head: &str) -> Result<Comparison, String>;
+    fn commit_of(&self, owner: &str, repo: &str, reference: &str)
+    -> Result<Option<Commit>, String>;
+    fn compare(
+        &self,
+        owner: &str,
+        repo: &str,
+        base: &str,
+        head: &str,
+    ) -> Result<Comparison, String>;
     /// The URL of the newest release, when one exists.
     fn latest_release(&self, owner: &str, repo: &str) -> Result<Option<String>, String>;
 }
@@ -146,11 +153,13 @@ impl GitHubApi for GhApi {
         Ok(tags)
     }
 
-    fn commit_of(&self, owner: &str, repo: &str, reference: &str) -> Result<Option<Commit>, String> {
-        let path = format!(
-            "repos/{owner}/{repo}/commits/{}",
-            encode(reference)
-        );
+    fn commit_of(
+        &self,
+        owner: &str,
+        repo: &str,
+        reference: &str,
+    ) -> Result<Option<Commit>, String> {
+        let path = format!("repos/{owner}/{repo}/commits/{}", encode(reference));
         let value = match self.api(&path, false) {
             Ok(value) => value,
             Err(error) if error.contains("404") || error.contains("422") => return Ok(None),
@@ -175,8 +184,17 @@ impl GitHubApi for GhApi {
         }))
     }
 
-    fn compare(&self, owner: &str, repo: &str, base: &str, head: &str) -> Result<Comparison, String> {
-        let value = self.api(&format!("repos/{owner}/{repo}/compare/{base}...{}", encode(head)), false)?;
+    fn compare(
+        &self,
+        owner: &str,
+        repo: &str,
+        base: &str,
+        head: &str,
+    ) -> Result<Comparison, String> {
+        let value = self.api(
+            &format!("repos/{owner}/{repo}/compare/{base}...{}", encode(head)),
+            false,
+        )?;
         let commits: Vec<Commit> = value
             .get("commits")
             .and_then(Value::as_array)
@@ -274,7 +292,10 @@ mod tests {
         assert_eq!(value, serde_json::json!([1, 2, 3]));
         let value = parse_concatenated("{\"a\": 1}").expect("single object");
         assert_eq!(value, serde_json::json!({"a": 1}));
-        assert_eq!(parse_concatenated("   ").expect("empty"), serde_json::json!([]));
+        assert_eq!(
+            parse_concatenated("   ").expect("empty"),
+            serde_json::json!([])
+        );
     }
 
     #[test]

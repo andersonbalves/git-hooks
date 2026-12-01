@@ -81,6 +81,10 @@ mod tests {
         .expect("valid");
         let findings = config.placeholder_findings();
         assert_eq!(findings.len(), 2);
-        assert!(findings.iter().all(|f| f.code == Code::PlaceholderConfigured));
+        assert!(
+            findings
+                .iter()
+                .all(|f| f.code == Code::PlaceholderConfigured)
+        );
     }
 }

@@ -14,21 +14,12 @@ use crate::domain::policy;
 use super::{build, load};
 
 /// What `verify` looks at.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Options {
     /// Warnings fail too.
     pub strict: bool,
     /// Skip the "generated files are up to date" check.
     pub skip_generated: bool,
-}
-
-impl Default for Options {
-    fn default() -> Self {
-        Self {
-            strict: false,
-            skip_generated: false,
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -121,7 +112,9 @@ pub fn check(root: &Path, catalog: &Catalog, options: &Options) -> Report {
     findings.extend(export.findings);
 
     // Generated files are only meaningful once the catalog itself is sound.
-    let has_errors = findings.iter().any(|finding| finding.severity == Severity::Error);
+    let has_errors = findings
+        .iter()
+        .any(|finding| finding.severity == Severity::Error);
     if !(options.skip_generated || has_errors) {
         let license_texts = load::license_texts(root, catalog);
         let generation = build::generate(catalog, &license_texts);
@@ -208,7 +201,7 @@ mod tests {
         dir
     }
 
-    fn lock(root: &Path, hooks_digest: &str) -> String {
+    fn lock(hooks_digest: &str) -> String {
         let license_digest = crate::infra::fs::sha256_hex(b"MIT License\n");
         format!(
             "ref: v1.0.0\ncommit: 9026c9127e153371d7a78dfcb0c45ae2046a3d10\nsynced: 2026-11-30\nbranch: main\nlicense: MIT\nfiles:\n  .pre-commit-hooks.yaml: {hooks_digest}\n  LICENSE: {license_digest}\n"
@@ -219,7 +212,7 @@ mod tests {
         let digest = crate::infra::fs::sha256_hex(hooks.as_bytes());
         write_atomic(
             &root.join("pre_commit_hooks/python/org/tool/sync.lock.yaml"),
-            &lock(root, &digest),
+            &lock(&digest),
         )
         .expect("lock");
     }
@@ -233,7 +226,11 @@ mod tests {
         let dir = root();
         write_lock(dir.path(), "- id: check\n  language: python\n");
         let report = run(dir.path(), &Options::default()).expect("verify runs");
-        assert!(codes(&report).contains(&Code::FileChecksumMismatch), "{:?}", report.findings);
+        assert!(
+            codes(&report).contains(&Code::FileChecksumMismatch),
+            "{:?}",
+            report.findings
+        );
         assert!(codes(&report).contains(&Code::RepoDependentLanguage));
         assert!(!report.passes(&Options::default()));
     }
@@ -241,7 +238,10 @@ mod tests {
     #[test]
     fn a_sound_catalog_passes_once_generated_and_fails_when_outputs_are_stale() {
         let dir = root();
-        write_lock(dir.path(), "- id: check\n  language: python\n- id: docker\n  language: docker\n");
+        write_lock(
+            dir.path(),
+            "- id: check\n  language: python\n- id: docker\n  language: docker\n",
+        );
         let options = Options::default();
 
         // A mirrored hook that cannot work here must be dropped for the catalog to be sound.
@@ -251,7 +251,14 @@ mod tests {
         write_atomic(&manifest, &text).expect("drop docker");
 
         let stale = run(dir.path(), &options).expect("verify runs");
-        assert_eq!(codes(&stale), [Code::GeneratedOutOfDate, Code::GeneratedOutOfDate, Code::GeneratedOutOfDate]);
+        assert_eq!(
+            codes(&stale),
+            [
+                Code::GeneratedOutOfDate,
+                Code::GeneratedOutOfDate,
+                Code::GeneratedOutOfDate
+            ]
+        );
 
         let catalog = load::catalog(dir.path()).expect("catalog");
         let generation = build::generate(&catalog, &load::license_texts(dir.path(), &catalog));
@@ -266,9 +273,18 @@ mod tests {
         assert_eq!(fresh.hooks, 2);
         assert_eq!(fresh.verified_files, 2);
 
-        write_atomic(&dir.path().join(".pre-commit-hooks.yaml"), "# edited by hand\n").expect("edit");
-        assert!(codes(&run(dir.path(), &options).expect("verify")).contains(&Code::GeneratedOutOfDate));
-        let skip = Options { skip_generated: true, ..options };
+        write_atomic(
+            &dir.path().join(".pre-commit-hooks.yaml"),
+            "# edited by hand\n",
+        )
+        .expect("edit");
+        assert!(
+            codes(&run(dir.path(), &options).expect("verify")).contains(&Code::GeneratedOutOfDate)
+        );
+        let skip = Options {
+            skip_generated: true,
+            ..options
+        };
         assert!(run(dir.path(), &skip).expect("verify").findings.is_empty());
     }
 
@@ -287,8 +303,15 @@ mod tests {
     #[test]
     fn an_unmanaged_license_file_in_a_mirror_is_flagged() {
         let dir = root();
-        write_lock(dir.path(), "- id: check\n  language: python\n- id: docker\n  language: docker\n");
-        write_atomic(&dir.path().join("pre_commit_hooks/python/org/tool/NOTICE"), "notice\n").expect("notice");
+        write_lock(
+            dir.path(),
+            "- id: check\n  language: python\n- id: docker\n  language: docker\n",
+        );
+        write_atomic(
+            &dir.path().join("pre_commit_hooks/python/org/tool/NOTICE"),
+            "notice\n",
+        )
+        .expect("notice");
         let report = run(dir.path(), &Options::default()).expect("verify runs");
         assert!(codes(&report).contains(&Code::UnexpectedMirroredFile));
     }
@@ -302,6 +325,9 @@ mod tests {
             verified_files: 0,
         };
         assert!(report.passes(&Options::default()));
-        assert!(!report.passes(&Options { strict: true, skip_generated: false }));
+        assert!(!report.passes(&Options {
+            strict: true,
+            skip_generated: false
+        }));
     }
 }

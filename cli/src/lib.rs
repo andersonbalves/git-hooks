@@ -17,3 +17,4 @@ pub mod domain;
 pub mod headless;
 pub mod infra;
 pub mod theme;
+pub mod tui;

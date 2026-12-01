@@ -17,9 +17,7 @@ use strum::{EnumIter, IntoStaticStr};
 use crate::infra::user_config::UserConfig;
 
 /// The 25 color roles. Order is the order they are documented in.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, EnumIter, IntoStaticStr,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, EnumIter, IntoStaticStr)]
 #[strum(serialize_all = "snake_case")]
 pub enum ColorKey {
     // text
@@ -99,9 +97,11 @@ impl ColorKey {
             | Self::BgTitle
             | Self::Accent
             | Self::AccentFg => "chrome",
-            Self::Tab | Self::TabActive | Self::TabActiveFg | Self::Match | Self::ScrollbarThumb => {
-                "tabs and lists"
-            }
+            Self::Tab
+            | Self::TabActive
+            | Self::TabActiveFg
+            | Self::Match
+            | Self::ScrollbarThumb => "tabs and lists",
             Self::Success | Self::Warning | Self::Error | Self::Info | Self::Pending => "status",
             Self::DiffAdd | Self::DiffRemove | Self::DiffMeta => "diff",
             Self::Key | Self::HelpGroup => "help",
@@ -268,7 +268,7 @@ impl Theme {
                 return Err(ThemeError::Color {
                     key: key.name().to_string(),
                     value: value.to_string(),
-                })
+                });
             }
         };
         self.colors.insert(key, parsed);
@@ -323,17 +323,20 @@ impl Theme {
             path: path.display().to_string(),
             message,
         };
-        let text = std::fs::read_to_string(path)
-            .map_err(|error| read(error.to_string()))?;
+        let text = std::fs::read_to_string(path).map_err(|error| read(error.to_string()))?;
         let file: ThemeFile = toml::from_str(&text).map_err(|error| read(error.to_string()))?;
-        let mut theme = Self::builtin(file.based_on.as_deref().unwrap_or("dark"))
-            .ok_or_else(|| read(format!("unknown `based_on` theme `{}`", file.based_on.unwrap_or_default())))?;
-        let overrides: BTreeMap<String, String> =
-            toml::from_str::<toml::Table>(&text)
-                .map_err(|error| read(error.to_string()))?
-                .into_iter()
-                .filter_map(|(key, value)| value.as_str().map(|value| (key, value.to_string())))
-                .collect();
+        let mut theme =
+            Self::builtin(file.based_on.as_deref().unwrap_or("dark")).ok_or_else(|| {
+                read(format!(
+                    "unknown `based_on` theme `{}`",
+                    file.based_on.unwrap_or_default()
+                ))
+            })?;
+        let overrides: BTreeMap<String, String> = toml::from_str::<toml::Table>(&text)
+            .map_err(|error| read(error.to_string()))?
+            .into_iter()
+            .filter_map(|(key, value)| value.as_str().map(|value| (key, value.to_string())))
+            .collect();
         for (key, value) in overrides {
             if key == "based_on" {
                 continue;
@@ -342,11 +345,14 @@ impl Theme {
                 .into_iter()
                 .find(|candidate| candidate.name() == key)
                 .ok_or_else(|| read(format!("`{key}` is not a color role")))?;
-            theme.set(role, &value).map_err(|error| read(error.to_string()))?;
+            theme
+                .set(role, &value)
+                .map_err(|error| read(error.to_string()))?;
         }
-        theme.name = path
-            .file_stem()
-            .map_or_else(|| path.display().to_string(), |stem| stem.to_string_lossy().into_owned());
+        theme.name = path.file_stem().map_or_else(
+            || path.display().to_string(),
+            |stem| stem.to_string_lossy().into_owned(),
+        );
         Ok(theme)
     }
 
@@ -366,15 +372,25 @@ impl Theme {
                 group = key.group();
                 out.push_str(&format!("\n# {}\n", group.to_uppercase()));
             }
-            let value = self.get(key).map_or_else(|| "\"none\"".to_string(), color_text);
-            out.push_str(&format!("# {}\n{} = {}\n", key.description(), key.name(), value));
+            let value = self
+                .get(key)
+                .map_or_else(|| "\"none\"".to_string(), color_text);
+            out.push_str(&format!(
+                "# {}\n{} = {}\n",
+                key.description(),
+                key.name(),
+                value
+            ));
         }
         out
     }
 
     /// Every role with its value, for `theme list`.
     pub fn entries(&self) -> Vec<(ColorKey, ColorValue)> {
-        ColorKey::ALL.into_iter().map(|key| (key, self.get(key))).collect()
+        ColorKey::ALL
+            .into_iter()
+            .map(|key| (key, self.get(key)))
+            .collect()
     }
 }
 
@@ -490,7 +506,12 @@ pub fn ansi(color: ColorValue) -> String {
 impl fmt::Display for Theme {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (key, color) in self.entries() {
-            writeln!(f, "{:<16} {}", key.name(), color.map_or("none".to_string(), color_name))?;
+            writeln!(
+                f,
+                "{:<16} {}",
+                key.name(),
+                color.map_or("none".to_string(), color_name)
+            )?;
         }
         Ok(())
     }
@@ -512,10 +533,31 @@ mod tests {
         assert_eq!(
             names,
             [
-                "base", "muted", "title", "header", "border", "border_focus", "bg", "bg_title",
-                "accent", "accent_fg", "tab", "tab_active", "tab_active_fg", "match",
-                "scrollbar_thumb", "success", "warning", "error", "info", "pending", "diff_add",
-                "diff_remove", "diff_meta", "key", "help_group",
+                "base",
+                "muted",
+                "title",
+                "header",
+                "border",
+                "border_focus",
+                "bg",
+                "bg_title",
+                "accent",
+                "accent_fg",
+                "tab",
+                "tab_active",
+                "tab_active_fg",
+                "match",
+                "scrollbar_thumb",
+                "success",
+                "warning",
+                "error",
+                "info",
+                "pending",
+                "diff_add",
+                "diff_remove",
+                "diff_meta",
+                "key",
+                "help_group",
             ]
         );
         assert_eq!(ColorKey::ALL.to_vec(), ColorKey::iter().collect::<Vec<_>>());
@@ -529,7 +571,11 @@ mod tests {
         for name in ["dark", "light"] {
             let theme = Theme::builtin(name).expect("built-in");
             assert_eq!(theme.entries().len(), 25);
-            assert_eq!(theme.get(ColorKey::Bg), None, "the terminal background shows through");
+            assert_eq!(
+                theme.get(ColorKey::Bg),
+                None,
+                "the terminal background shows through"
+            );
             assert!(theme.get(ColorKey::Base).is_some());
         }
         assert!(Theme::builtin("nord").is_none());
@@ -550,22 +596,34 @@ mod tests {
     #[test]
     fn a_theme_dumps_and_reads_back_identically() -> Result<(), Box<dyn std::error::Error>> {
         let dark = Theme::builtin("dark").expect("dark");
-        let path = std::env::temp_dir().join(format!("harness-tui-theme-{}.toml", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("harness-tui-theme-{}.toml", std::process::id()));
         std::fs::write(&path, dark.to_toml())?;
         let back = Theme::from_file(&path)?;
         std::fs::remove_file(&path)?;
         assert_eq!(back.entries(), dark.entries());
-        assert_eq!(back.name, path.file_stem().unwrap().to_string_lossy(), "the file names the theme");
+        assert_eq!(
+            back.name,
+            path.file_stem().unwrap().to_string_lossy(),
+            "the file names the theme"
+        );
         Ok(())
     }
 
     #[test]
     fn a_theme_file_inherits_what_it_leaves_out() -> Result<(), Box<dyn std::error::Error>> {
-        let path = std::env::temp_dir().join(format!("harness-tui-partial-{}.toml", std::process::id()));
-        std::fs::write(&path, "based_on = \"light\"\nerror = \"#ff0000\"\nbg = \"none\"\n")?;
+        let path =
+            std::env::temp_dir().join(format!("harness-tui-partial-{}.toml", std::process::id()));
+        std::fs::write(
+            &path,
+            "based_on = \"light\"\nerror = \"#ff0000\"\nbg = \"none\"\n",
+        )?;
         let theme = Theme::from_file(&path)?;
         std::fs::remove_file(&path)?;
-        assert_eq!(theme.name, format!("harness-tui-partial-{}", std::process::id()));
+        assert_eq!(
+            theme.name,
+            format!("harness-tui-partial-{}", std::process::id())
+        );
         assert_eq!(theme.get(ColorKey::Error), Some(Color::Rgb(0xff, 0, 0)));
         assert_eq!(
             theme.get(ColorKey::Success),
@@ -576,7 +634,8 @@ mod tests {
 
     #[test]
     fn a_bad_theme_file_names_the_problem() {
-        let path = std::env::temp_dir().join(format!("harness-tui-bad-{}.toml", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("harness-tui-bad-{}.toml", std::process::id()));
         std::fs::write(&path, "error = \"octarine\"\n").expect("write");
         let error = Theme::from_file(&path).expect_err("invalid color");
         std::fs::remove_file(&path).expect("remove");
@@ -586,11 +645,15 @@ mod tests {
     #[test]
     fn resolution_prefers_the_command_line_then_the_config() {
         assert_eq!(
-            Theme::resolve(Some("light"), &plain_config(), None).expect("light").name,
+            Theme::resolve(Some("light"), &plain_config(), None)
+                .expect("light")
+                .name,
             "light"
         );
         assert_eq!(
-            Theme::resolve(None, &plain_config(), None).expect("default").name,
+            Theme::resolve(None, &plain_config(), None)
+                .expect("default")
+                .name,
             "dark"
         );
         let mut config = plain_config();

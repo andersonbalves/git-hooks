@@ -166,7 +166,9 @@ impl HookId {
         let valid = !value.is_empty()
             && value.len() <= MAX_SEGMENT_LEN
             && !value.chars().any(char::is_whitespace)
-            && !value.chars().any(|c| matches!(c, ':' | '#' | '[' | ']' | '{' | '}' | ','));
+            && !value
+                .chars()
+                .any(|c| matches!(c, ':' | '#' | '[' | ']' | '{' | '}' | ','));
         if valid {
             Ok(Self(value))
         } else {

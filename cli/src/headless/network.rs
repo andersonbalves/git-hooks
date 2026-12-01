@@ -43,7 +43,11 @@ pub fn print_checks(ui: &Ui, rows: &[(&crate::domain::catalog::Mirror, &MirrorCh
                     ui.paint(ColorKey::Muted, &format!("at {}", mirror.reference)),
                 ));
             }
-            Decision::UpdateAvailable { target, commit, date } => {
+            Decision::UpdateAvailable {
+                target,
+                commit,
+                date,
+            } => {
                 let mut line = format!("{slug} {:<10} → {}", "update", target);
                 if let Some(date) = date {
                     line.push_str(&format!("  ({date})"));
@@ -106,14 +110,16 @@ pub fn print_plan(ui: &Ui, plan: &UpdatePlan) {
 
 /// A `--dry-run` diff of mirrors.yaml.
 pub fn print_manifest_diff(ui: &Ui, edit: &crate::app::edit::ManifestEdit) {
-    ui.out(&format!(
-        "{}",
-        ui.paint(ColorKey::DiffMeta, "--- mirrors.yaml (diff) ---")
-    ));
+    ui.out(
+        &ui.paint(ColorKey::DiffMeta, "--- mirrors.yaml (diff) ---")
+            .to_string(),
+    );
     for line in edit.diff() {
         let (key, text) = match line.kind {
             crate::app::text_diff::Kind::Add => (ColorKey::DiffAdd, format!("+{}", line.text)),
-            crate::app::text_diff::Kind::Remove => (ColorKey::DiffRemove, format!("-{}", line.text)),
+            crate::app::text_diff::Kind::Remove => {
+                (ColorKey::DiffRemove, format!("-{}", line.text))
+            }
             crate::app::text_diff::Kind::Keep => (ColorKey::Muted, format!(" {}", line.text)),
         };
         ui.out(&ui.paint(key, &text));
@@ -151,12 +157,16 @@ pub fn print_comparison(
         .find(|file| file.name.contains("pre-commit-hooks"))
         .map(|file| format!("{}, {}", file.name, file.status));
     if let Some(file) = hooks_file {
-        ui.out(&format!(
-            "{}",
-            ui.paint(ColorKey::Warning, &format!("hooks file changed: {file}"))
-        ));
+        ui.out(
+            &ui.paint(ColorKey::Warning, &format!("hooks file changed: {file}"))
+                .to_string(),
+        );
     }
-    let files: Vec<String> = comparison.files.iter().map(|file| file.name.clone()).collect();
+    let files: Vec<String> = comparison
+        .files
+        .iter()
+        .map(|file| file.name.clone())
+        .collect();
     ui.out(&format!("files touched: {}", files.join(", ")));
 }
 

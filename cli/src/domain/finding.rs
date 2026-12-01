@@ -10,9 +10,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 /// How serious a finding is. The order matters: errors sort before warnings.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Severity {
     /// Blocks `verify` (and therefore commits, once wired into pre-commit).
@@ -73,9 +71,7 @@ impl From<crate::domain::ids::Slug> for Subject {
 }
 
 /// Stable identifiers for every finding the tool emits.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Code {
     ManifestUnreadable,
@@ -158,7 +154,12 @@ impl Finding {
 
     /// The one-line, greppable form: `error: <subject>: <message>`.
     pub fn line(&self) -> String {
-        format!("{}: {}: {}", self.severity.label(), self.subject, self.message)
+        format!(
+            "{}: {}: {}",
+            self.severity.label(),
+            self.subject,
+            self.message
+        )
     }
 }
 
@@ -193,7 +194,9 @@ pub fn sort(findings: &mut [Finding]) {
 /// Splits findings into `(errors, warnings)` after [`sort`]ing them.
 pub fn partition(mut findings: Vec<Finding>) -> (Vec<Finding>, Vec<Finding>) {
     sort(&mut findings);
-    findings.into_iter().partition(|finding| finding.severity == Severity::Error)
+    findings
+        .into_iter()
+        .partition(|finding| finding.severity == Severity::Error)
 }
 
 #[cfg(test)]
@@ -202,9 +205,12 @@ mod tests {
 
     #[test]
     fn line_format_is_stable() {
-        let finding =
-            Finding::error(Code::LockStale, "astral-sh/ruff-pre-commit", "lock is stale")
-                .with_hint("run sync");
+        let finding = Finding::error(
+            Code::LockStale,
+            "astral-sh/ruff-pre-commit",
+            "lock is stale",
+        )
+        .with_hint("run sync");
         assert_eq!(
             finding.line(),
             "error: astral-sh/ruff-pre-commit: lock is stale"

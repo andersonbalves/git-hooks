@@ -73,7 +73,9 @@ pub fn run(
     let mut digests = BTreeMap::new();
     for (name, bytes) in &files {
         let path = root.join(&mirror.dir).join(name);
-        let changed = std::fs::read(&path).map(|current| current != *bytes).unwrap_or(true);
+        let changed = std::fs::read(&path)
+            .map(|current| current != *bytes)
+            .unwrap_or(true);
         files::write_atomic(&path, &lossless(bytes)).map_err(|error| error.to_string())?;
         digests.insert(name.clone(), files::sha256_hex(bytes));
         if changed {
@@ -87,12 +89,11 @@ pub fn run(
         .map(|(name, bytes)| (name.clone(), lossless(bytes)))
         .collect();
     let detected = license::detect_in(
-        texts.iter().map(|(name, text)| (name.as_str(), text.as_str())),
-    );    let exported = mirror
-        .entry
-        .license
-        .clone()
-        .unwrap_or(detected.clone());
+        texts
+            .iter()
+            .map(|(name, text)| (name.as_str(), text.as_str())),
+    );
+    let exported = mirror.entry.license.clone().unwrap_or(detected.clone());
     let mut notes = Vec::new();
     if detected == NOASSERTION && mirror.entry.license.is_none() {
         notes.push(format!(
@@ -143,7 +144,9 @@ pub fn run(
         license: Some(detected),
         files: digests,
     };
-    let lock_path = root.join(&mirror.dir).join(crate::domain::catalog::LOCK_FILE);
+    let lock_path = root
+        .join(&mirror.dir)
+        .join(crate::domain::catalog::LOCK_FILE);
     files::write_atomic(&lock_path, &emit::lock(&lock)).map_err(|error| error.to_string())?;
     written.push(crate::domain::catalog::LOCK_FILE.to_string());
 
@@ -178,7 +181,12 @@ mod tests {
 
     fn github() -> FakeGitHub {
         FakeGitHub::default()
-            .commit("v1.1.0", "9999999999999999999999999999999999999999", "2026-11-30", "release")
+            .commit(
+                "v1.1.0",
+                "9999999999999999999999999999999999999999",
+                "2026-11-30",
+                "release",
+            )
             .repo("org/tagged", "main")
             .repo("org/branchy", "main")
     }
@@ -187,13 +195,17 @@ mod tests {
     fn sync_rewrites_files_the_lock_and_removes_what_left_upstream() {
         let dir = tempfile::tempdir().expect("dir");
         let catalog = catalog_fixture(dir.path());
-        let mirror = catalog.mirror(&crate::domain::ids::Slug::parse("org/tagged").expect("slug"))
+        let mirror = catalog
+            .mirror(&crate::domain::ids::Slug::parse("org/tagged").expect("slug"))
             .expect("mirror")
             .clone();
         let downloader = FakeDownloader::serving(
             &archive_url("org/tagged", "v1.1.0"),
             &[
-                ("tagged-v1.1.0/.pre-commit-hooks.yaml", &b"- id: check\n  language: python\n"[..]),
+                (
+                    "tagged-v1.1.0/.pre-commit-hooks.yaml",
+                    &b"- id: check\n  language: python\n"[..],
+                ),
                 ("tagged-v1.1.0/LICENSE", b"MIT License\n"),
             ],
         );
@@ -214,16 +226,32 @@ mod tests {
         .expect("sync");
 
         assert_eq!(synced.reference, "v1.1.0");
-        assert_eq!(synced.written, ["sync.lock.yaml"], "the archive matches what was mirrored");
-        assert_eq!(synced.removed, ["NOTICE"], "the file upstream no longer ships goes away");
+        assert_eq!(
+            synced.written,
+            ["sync.lock.yaml"],
+            "the archive matches what was mirrored"
+        );
+        assert_eq!(
+            synced.removed,
+            ["NOTICE"],
+            "the file upstream no longer ships goes away"
+        );
         assert_eq!(synced.license, "MIT");
-        assert_eq!(synced.commit.expect("commit from the API").as_str(), "9".repeat(40));
+        assert_eq!(
+            synced.commit.expect("commit from the API").as_str(),
+            "9".repeat(40)
+        );
         assert_eq!(synced.branch.as_deref(), Some("main"));
-        assert!(!dir.path().join("pre_commit_hooks/python/org/tagged/NOTICE").exists());
+        assert!(
+            !dir.path()
+                .join("pre_commit_hooks/python/org/tagged/NOTICE")
+                .exists()
+        );
 
         let lock: crate::domain::lock::LockFile = crate::infra::yaml::from_str(
             &crate::infra::fs::read(
-                &dir.path().join("pre_commit_hooks/python/org/tagged/sync.lock.yaml"),
+                &dir.path()
+                    .join("pre_commit_hooks/python/org/tagged/sync.lock.yaml"),
             )
             .expect("lock text"),
         )
@@ -247,17 +275,22 @@ mod tests {
         let downloader = FakeDownloader::serving(
             &archive_url("org/branchy", "main"),
             &[
-                ("branchy-main/.pre-commit-hooks.yaml", &b"- id: check\n  language: python\n"[..]),
+                (
+                    "branchy-main/.pre-commit-hooks.yaml",
+                    &b"- id: check\n  language: python\n"[..],
+                ),
                 ("branchy-main/NOTICE", b"a notice file"),
             ],
         );
         let options = Overrides {
-            commit: std::collections::BTreeMap::from([
-                ("org/branchy".to_string(), "abababababababababababababababababababab".to_string()),
-            ]),
-            branch: std::collections::BTreeMap::from([
-                ("org/branchy".to_string(), "trunk".to_string()),
-            ]),
+            commit: std::collections::BTreeMap::from([(
+                "org/branchy".to_string(),
+                "abababababababababababababababababababab".to_string(),
+            )]),
+            branch: std::collections::BTreeMap::from([(
+                "org/branchy".to_string(),
+                "trunk".to_string(),
+            )]),
             without_api: true,
         };
         let mut progress = |_message: &str| {};
@@ -283,10 +316,12 @@ mod tests {
     fn a_failed_download_reports_instead_of_touching_the_lock() {
         let dir = tempfile::tempdir().expect("dir");
         let catalog = catalog_fixture(dir.path());
-        let mirror = catalog.mirror(&crate::domain::ids::Slug::parse("org/tagged").expect("slug"))
+        let mirror = catalog
+            .mirror(&crate::domain::ids::Slug::parse("org/tagged").expect("slug"))
             .expect("mirror")
             .clone();
-        let downloader = FakeDownloader::failing(&archive_url("org/tagged", "v1.0.0"), "mirror is down");
+        let downloader =
+            FakeDownloader::failing(&archive_url("org/tagged", "v1.0.0"), "mirror is down");
         let mut progress = |_message: &str| {};
         let error = run(
             dir.path(),
@@ -300,7 +335,8 @@ mod tests {
         .expect_err("download fails");
         assert!(error.contains("mirror is down"), "{error}");
         let lock_before = crate::infra::fs::read(
-            &dir.path().join("pre_commit_hooks/python/org/tagged/sync.lock.yaml"),
+            &dir.path()
+                .join("pre_commit_hooks/python/org/tagged/sync.lock.yaml"),
         )
         .expect("lock intact");
         assert!(lock_before.contains("ref: v1.0.0"));

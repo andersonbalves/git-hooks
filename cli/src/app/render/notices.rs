@@ -114,7 +114,11 @@ pub fn render(owner: &str, mirrors: &[NoticeInput]) -> String {
         .into_iter()
         .filter_map(|digest| unique.remove(&digest))
         .collect();
-    notices.sort_by(|a, b| a.license.cmp(&b.license).then_with(|| a.files.cmp(&b.files)));
+    notices.sort_by(|a, b| {
+        a.license
+            .cmp(&b.license)
+            .then_with(|| a.files.cmp(&b.files))
+    });
     for notice in notices {
         let files = notice
             .files
@@ -158,11 +162,25 @@ mod tests {
         let out = render(
             "ACME",
             &[
-                input("pre_commit_hooks/python/org/one", "MIT", "LICENSE", "MIT License\n"),
-                input("pre_commit_hooks/python/org/two", "Apache-2.0 OR MIT", "LICENSE.md", "MIT License\n"),
+                input(
+                    "pre_commit_hooks/python/org/one",
+                    "MIT",
+                    "LICENSE",
+                    "MIT License\n",
+                ),
+                input(
+                    "pre_commit_hooks/python/org/two",
+                    "Apache-2.0 OR MIT",
+                    "LICENSE.md",
+                    "MIT License\n",
+                ),
             ],
         );
-        assert_eq!(out.matches("### MIT ").count(), 1, "the second mirror's name is not used");
+        assert_eq!(
+            out.matches("### MIT ").count(),
+            1,
+            "the second mirror's name is not used"
+        );
         assert!(out.contains("### MIT (`LICENSE`, `LICENSE.md`)"));
         assert!(out.contains(
             "Used by: `pre_commit_hooks/python/org/one/LICENSE`, `pre_commit_hooks/python/org/two/LICENSE.md`"
@@ -176,8 +194,18 @@ mod tests {
         let out = render(
             "ACME",
             &[
-                input("pre_commit_hooks/python/org/one", "Zed", "LICENSE", "Zed license\n"),
-                input("pre_commit_hooks/python/org/two", "Alpha", "LICENSE", "Alpha license\n"),
+                input(
+                    "pre_commit_hooks/python/org/one",
+                    "Zed",
+                    "LICENSE",
+                    "Zed license\n",
+                ),
+                input(
+                    "pre_commit_hooks/python/org/two",
+                    "Alpha",
+                    "LICENSE",
+                    "Alpha license\n",
+                ),
             ],
         );
         let alpha = out.find("### Alpha").expect("alpha");

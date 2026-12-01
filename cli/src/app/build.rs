@@ -55,7 +55,10 @@ pub fn generate(catalog: &Catalog, license_texts: &LicenseTexts) -> Generation {
         findings.extend(policy::license_findings(mirror));
     }
     sort(&mut findings);
-    if findings.iter().any(|finding| finding.severity == Severity::Error) {
+    if findings
+        .iter()
+        .any(|finding| finding.severity == Severity::Error)
+    {
         return Generation {
             outputs: Vec::new(),
             findings,
@@ -93,17 +96,17 @@ pub fn generate(catalog: &Catalog, license_texts: &LicenseTexts) -> Generation {
         .iter()
         .filter(|mirror| mirror.source.is_some() && mirror.lock.is_some())
         .collect();
-    if let Some(notices) = &catalog.config.notices_output {
-        if !documented.is_empty() {
-            let inputs: Vec<render::notices::NoticeInput> = documented
-                .iter()
-                .map(|mirror| notice_input(mirror, license_texts))
-                .collect();
-            outputs.push(Output {
-                path: notices.clone(),
-                content: render::notices::render(&catalog.config.owner, &inputs),
-            });
-        }
+    if let Some(notices) = &catalog.config.notices_output
+        && !documented.is_empty()
+    {
+        let inputs: Vec<render::notices::NoticeInput> = documented
+            .iter()
+            .map(|mirror| notice_input(mirror, license_texts))
+            .collect();
+        outputs.push(Output {
+            path: notices.clone(),
+            content: render::notices::render(&catalog.config.owner, &inputs),
+        });
     }
     for mirror in &documented {
         if let Some(lock) = &mirror.lock {
@@ -120,7 +123,11 @@ pub fn generate(catalog: &Catalog, license_texts: &LicenseTexts) -> Generation {
 fn refused(message: String) -> Generation {
     Generation {
         outputs: Vec::new(),
-        findings: vec![Finding::error(Code::OperationFailed, Subject::Catalog, message)],
+        findings: vec![Finding::error(
+            Code::OperationFailed,
+            Subject::Catalog,
+            message,
+        )],
     }
 }
 
@@ -137,10 +144,7 @@ fn notice_input(mirror: &Mirror, license_texts: &LicenseTexts) -> render::notice
             .as_ref()
             .and_then(|lock| lock.license.clone())
             .unwrap_or_default(),
-        license_files: license_texts
-            .get(&mirror.slug)
-            .cloned()
-            .unwrap_or_default(),
+        license_files: license_texts.get(&mirror.slug).cloned().unwrap_or_default(),
     }
 }
 

@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use crate::domain::catalog::{Catalog, LoadedLock, CONFIG_FILE, LOCK_FILE};
+use crate::domain::catalog::{CONFIG_FILE, Catalog, LOCK_FILE, LoadedLock};
 use crate::domain::config::CatalogConfig;
 use crate::domain::ids::Slug;
 use crate::domain::license::{is_license_file, is_whitelisted};
@@ -29,14 +29,10 @@ pub fn catalog(root: &Path) -> Result<Catalog, LoadError> {
         .map_err(|error| LoadError(format!("{CONFIG_FILE}: {error}")))?;
 
     let manifest_path = paths::manifest_path(root);
-    let manifest_text = files::read(&manifest_path).map_err(|error| {
-        LoadError(format!(
-            "{}: {error}",
-            paths::display(&manifest_path, root)
-        ))
-    })?;
-    let manifest: MirrorsFile = yaml::parse_manifest(&manifest_text)
-        .map_err(|error| LoadError(error.to_string()))?;
+    let manifest_text = files::read(&manifest_path)
+        .map_err(|error| LoadError(format!("{}: {error}", paths::display(&manifest_path, root))))?;
+    let manifest: MirrorsFile =
+        yaml::parse_manifest(&manifest_text).map_err(|error| LoadError(error.to_string()))?;
 
     let sources = files::load_hooks(root, &config.source_root);
     let locks: Vec<LoadedLock> = manifest
@@ -55,7 +51,9 @@ pub fn catalog(root: &Path) -> Result<Catalog, LoadError> {
 fn read_lock(root: &Path, dir: &Path) -> Result<Option<LockFile>, String> {
     let path = root.join(dir).join(LOCK_FILE);
     match files::read(&path) {
-        Ok(text) => yaml::from_str(&text).map(Some).map_err(|error| error.to_string()),
+        Ok(text) => yaml::from_str(&text)
+            .map(Some)
+            .map_err(|error| error.to_string()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error.to_string()),
     }
@@ -64,12 +62,8 @@ fn read_lock(root: &Path, dir: &Path) -> Result<Option<LockFile>, String> {
 /// The manifest exactly as stored, for editors that must keep its comments.
 pub fn manifest_text(root: &Path) -> Result<String, LoadError> {
     let path = paths::manifest_path(root);
-    files::read(&path).map_err(|error| {
-        LoadError(format!(
-            "{}: {error}",
-            paths::display(&path, root)
-        ))
-    })
+    files::read(&path)
+        .map_err(|error| LoadError(format!("{}: {error}", paths::display(&path, root))))
 }
 
 /// The text of every license file listed in each mirror's lock.
@@ -110,7 +104,10 @@ pub fn unmanaged_files(root: &Path, catalog: &Catalog) -> HashMap<Slug, Vec<Stri
                 .ok()?
                 .into_iter()
                 .filter(|path| path.is_file())
-                .filter_map(|path| path.file_name().map(|name| name.to_string_lossy().into_owned()))
+                .filter_map(|path| {
+                    path.file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                })
                 .filter(|name| {
                     is_whitelisted(name, &mirror.entry.extra_files)
                         && !lock.files.contains_key(name)

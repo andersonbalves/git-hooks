@@ -60,7 +60,10 @@ pub fn banner(catalog: &Catalog, source: &Source) -> String {
                 mirror.effective_license().unwrap_or_default(),
             )
         }
-        None => format!("{rule}# Source:    {} (original, proprietary)\n{rule}", source.rel),
+        None => format!(
+            "{rule}# Source:    {} (original, proprietary)\n{rule}",
+            source.rel
+        ),
     }
 }
 
@@ -144,8 +147,8 @@ pub fn splice(text: &str, entry: Option<&MirrorEntry>) -> Result<String, String>
             out.extend(item.iter().map(|line| (*line).to_string()));
             continue;
         };
-        let id = item_id(item)
-            .ok_or_else(|| format!("hook #{} has no readable `id`", position + 1))?;
+        let id =
+            item_id(item).ok_or_else(|| format!("hook #{} has no readable `id`", position + 1))?;
         if entry.dropped_ids().contains(&id) {
             continue;
         }
@@ -201,11 +204,16 @@ fn key_indent(item: &[String]) -> usize {
             .find(|line| !line.trim().is_empty())
             .map_or(2, |line| indent_of(line));
     }
-    1 + item[0][1..].chars().take_while(|character| *character == ' ').count()
+    1 + item[0][1..]
+        .chars()
+        .take_while(|character| *character == ' ')
+        .count()
 }
 
 fn indent_of(line: &str) -> usize {
-    line.chars().take_while(|character| *character == ' ').count()
+    line.chars()
+        .take_while(|character| *character == ' ')
+        .count()
 }
 
 /// Replaces the block's `key` with `rendered` (lines relative to the key's
@@ -261,7 +269,10 @@ fn is_key(line: &str, indent: usize, key: &str) -> bool {
     };
     let aligned = prefix.chars().all(|character| character == ' ')
         || prefix == format!("-{}", " ".repeat(indent.saturating_sub(1)));
-    let Some(rest) = line.get(indent..).and_then(|content| content.strip_prefix(key)) else {
+    let Some(rest) = line
+        .get(indent..)
+        .and_then(|content| content.strip_prefix(key))
+    else {
         return false;
     };
     aligned && rest.starts_with(':') && (rest.len() == 1 || rest[1..].starts_with(' '))
@@ -310,9 +321,12 @@ mod tests {
     #[test]
     fn pins_rewrite_the_dependencies_line_in_place() {
         let text = "- id: a\n  language: python\n  additional_dependencies: [tool]\n  name: A\n";
-        let pins: Pins = [(HookId::parse("a").unwrap(), PinValue::One("tool==1.0.0".into()))]
-            .into_iter()
-            .collect();
+        let pins: Pins = [(
+            HookId::parse("a").unwrap(),
+            PinValue::One("tool==1.0.0".into()),
+        )]
+        .into_iter()
+        .collect();
         let out = splice(text, Some(&entry(pins, Vec::new()))).expect("splice");
         assert_eq!(
             out,
@@ -339,9 +353,12 @@ mod tests {
     #[test]
     fn a_missing_dependencies_line_is_added_after_the_last_setting() {
         let text = "- id: a\n  language: python\n  name: A  # inline note\n";
-        let pins: Pins = [(HookId::parse("a").unwrap(), PinValue::One("tool==1.0.0".into()))]
-            .into_iter()
-            .collect();
+        let pins: Pins = [(
+            HookId::parse("a").unwrap(),
+            PinValue::One("tool==1.0.0".into()),
+        )]
+        .into_iter()
+        .collect();
         let out = splice(text, Some(&entry(pins, Vec::new()))).expect("splice");
         assert_eq!(
             out,
@@ -352,9 +369,12 @@ mod tests {
     #[test]
     fn upstream_indentation_styles_are_preserved() {
         let text = "-   id: a\n    language: python\n    # backward compatibility\n    files: .*\n";
-        let pins: Pins = [(HookId::parse("a").unwrap(), PinValue::One("tool==1.0.0".into()))]
-            .into_iter()
-            .collect();
+        let pins: Pins = [(
+            HookId::parse("a").unwrap(),
+            PinValue::One("tool==1.0.0".into()),
+        )]
+        .into_iter()
+        .collect();
         let out = splice(text, Some(&entry(pins, Vec::new()))).expect("splice");
         assert_eq!(
             out,
@@ -371,7 +391,10 @@ mod tests {
             reason: Some("no".into()),
         }];
         let out = splice(text, Some(&entry(Pins::new(), drop))).expect("splice");
-        assert_eq!(out, "- id: a\n  language: docker\n- id: c\n  language: system\n");
+        assert_eq!(
+            out,
+            "- id: a\n  language: docker\n- id: c\n  language: system\n"
+        );
     }
 
     #[test]
@@ -392,9 +415,12 @@ mod tests {
     fn every_splice_parses_back_to_the_same_hooks() {
         let text = "---\n- id: a\n  language: python\n  additional_dependencies: [tool]\n- id: b\n  language: system\n  description: >\n    folded\n    text\n";
         let mut entry = entry(
-            [(HookId::parse("a").unwrap(), PinValue::Many(vec!["t==1".into(), "u==2".into()]))]
-                .into_iter()
-                .collect(),
+            [(
+                HookId::parse("a").unwrap(),
+                PinValue::Many(vec!["t==1".into(), "u==2".into()]),
+            )]
+            .into_iter()
+            .collect(),
             Vec::new(),
         );
         entry.overrides = indexmap! {
@@ -405,7 +431,11 @@ mod tests {
         assert_eq!(hooks.len(), 2);
         assert_eq!(hooks[0].additional_dependencies(), ["t==1", "u==2"]);
         assert_eq!(hooks[1].fields["alias"], "bee");
-        assert_eq!(hooks[1].description(), "folded text\n", "a folded scalar keeps its final newline");
+        assert_eq!(
+            hooks[1].description(),
+            "folded text\n",
+            "a folded scalar keeps its final newline"
+        );
     }
 
     #[test]
@@ -414,7 +444,8 @@ mod tests {
     }
 
     #[test]
-    fn banner_states_provenance_and_header_states_ownership() -> Result<(), Box<dyn std::error::Error>> {
+    fn banner_states_provenance_and_header_states_ownership()
+    -> Result<(), Box<dyn std::error::Error>> {
         let slug = Slug::parse("org/tool")?;
         assert_eq!(slug.repo(), "tool");
         let source = Source {
@@ -426,9 +457,9 @@ mod tests {
             error: None,
         };
         let catalog = crate::domain::catalog::Catalog {
-            config: crate::infra::yaml::from_str(concat!(
-                "owner: ACME\nrepository_url: x\nsource_root: pre_commit_hooks\noutput: o\ndocs_output: d\n"
-            ))?,
+            config: crate::infra::yaml::from_str(
+                "owner: ACME\nrepository_url: x\nsource_root: pre_commit_hooks\noutput: o\ndocs_output: d\n",
+            )?,
             manifest: crate::infra::yaml::parse_manifest("mirrors: {}\n")?,
             sources: Vec::new(),
             mirrors: Vec::new(),
@@ -436,7 +467,10 @@ mod tests {
         };
         let banner = banner(&catalog, &source);
         assert!(banner.starts_with(&format!("# {}\n", "-".repeat(77))));
-        assert!(banner.contains("# Source:    pre_commit_hooks/python/originals (original, proprietary)"));
+        assert!(
+            banner
+                .contains("# Source:    pre_commit_hooks/python/originals (original, proprietary)")
+        );
         assert!(header(&catalog.config).contains("exported from `pre_commit_hooks/`."));
         assert!(header(&catalog.config).contains("owned by ACME."));
         Ok(())

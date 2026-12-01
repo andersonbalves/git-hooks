@@ -37,9 +37,10 @@ pub fn write_atomic(path: &Path, content: &str) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    let name = path
-        .file_name()
-        .map_or_else(|| "file".to_string(), |name| name.to_string_lossy().into_owned());
+    let name = path.file_name().map_or_else(
+        || "file".to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    );
     let temp = path.with_file_name(format!(".{name}.harness-tui-{parts}.tmp", parts = unique()));
     fs::write(&temp, content)?;
     match fs::rename(&temp, path) {
@@ -59,7 +60,10 @@ fn unique() -> u64 {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos() as u64);
-    nanos ^ COUNTER.fetch_add(1, Ordering::Relaxed).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+    nanos
+        ^ COUNTER
+            .fetch_add(1, Ordering::Relaxed)
+            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
 }
 
 /// Directories under `<root>/<source_root>` that hold a hooks file, as
@@ -69,7 +73,9 @@ pub fn hooks_dirs(root: &Path, source_root: &str) -> io::Result<Vec<String>> {
     let mut found = Vec::new();
     walk(&base, 0, &mut |dir| {
         if dir.join(HOOKS_FILE).is_file() {
-            found.push(crate::domain::catalog::posix(dir.strip_prefix(root).unwrap_or(dir)));
+            found.push(crate::domain::catalog::posix(
+                dir.strip_prefix(root).unwrap_or(dir),
+            ));
         }
     })?;
     found.sort();
@@ -86,7 +92,9 @@ pub fn empty_dirs(root: &Path, source_root: &str) -> io::Result<Vec<String>> {
             .map(|entries| entries.peekable().next().is_none())
             .unwrap_or(true);
         if empty {
-            found.push(crate::domain::catalog::posix(dir.strip_prefix(root).unwrap_or(dir)));
+            found.push(crate::domain::catalog::posix(
+                dir.strip_prefix(root).unwrap_or(dir),
+            ));
         }
     })?;
     found.sort();
@@ -129,10 +137,7 @@ pub fn remove_dir_and_empty_parent(dir: &Path) -> io::Result<()> {
 }
 
 /// The text and parsed hooks of every hooks file under `source_root`.
-pub fn load_hooks(
-    root: &Path,
-    source_root: &str,
-) -> Vec<crate::domain::catalog::LoadedSource> {
+pub fn load_hooks(root: &Path, source_root: &str) -> Vec<crate::domain::catalog::LoadedSource> {
     let Ok(dirs) = hooks_dirs(root, source_root) else {
         return Vec::new();
     };
@@ -140,9 +145,7 @@ pub fn load_hooks(
         .map(|rel| {
             let content = read(&root.join(&rel).join(HOOKS_FILE))
                 .map_err(|error| format!("{rel}/{HOOKS_FILE}: {error}"))
-                .and_then(|text| {
-                    crate::infra::yaml::parse_hooks(&text).map(|hooks| (text, hooks))
-                });
+                .and_then(|text| crate::infra::yaml::parse_hooks(&text).map(|hooks| (text, hooks)));
             crate::domain::catalog::LoadedSource { rel, content }
         })
         .collect()
@@ -187,7 +190,10 @@ mod tests {
                 "pre_commit_hooks/python/originals",
             ]
         );
-        assert_eq!(empty_dirs(root, "pre_commit_hooks")?, ["pre_commit_hooks/golang/org/leftover"]);
+        assert_eq!(
+            empty_dirs(root, "pre_commit_hooks")?,
+            ["pre_commit_hooks/golang/org/leftover"]
+        );
         Ok(())
     }
 

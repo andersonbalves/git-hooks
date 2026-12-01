@@ -101,7 +101,12 @@ pub fn plans(
             continue;
         };
         let target = to.unwrap_or(target);
-        plans.push(UpdatePlan::plan(mirror, target, commit.clone(), date.clone()));
+        plans.push(UpdatePlan::plan(
+            mirror,
+            target,
+            commit.clone(),
+            date.clone(),
+        ));
     }
     plans
 }
@@ -121,7 +126,8 @@ pub fn apply(
     let changes: Vec<Change> = plans.iter().flat_map(UpdatePlan::changes).collect();
     let text = load::manifest_text(root).map_err(|error| error.to_string())?;
     let edit = ManifestEdit::plan(&text, &changes).map_err(|error| error.to_string())?;
-    edit.write(&paths::manifest_path(root)).map_err(|error| error.to_string())?;
+    edit.write(&paths::manifest_path(root))
+        .map_err(|error| error.to_string())?;
     progress("mirrors.yaml updated");
 
     Ok(plans
@@ -214,7 +220,10 @@ mod tests {
         let downloader = FakeDownloader::serving(
             &archive_url("org/tagged", "v1.1.0"),
             &[
-                ("tagged-v1.1.0/.pre-commit-hooks.yaml", &b"- id: check\n  language: python\n"[..]),
+                (
+                    "tagged-v1.1.0/.pre-commit-hooks.yaml",
+                    &b"- id: check\n  language: python\n"[..],
+                ),
                 ("tagged-v1.1.0/LICENSE", b"MIT License\n"),
             ],
         );
@@ -235,19 +244,27 @@ mod tests {
         let parsed: crate::domain::manifest::MirrorsFile =
             crate::infra::yaml::parse_manifest(&manifest).expect("parses");
         let tagged = &parsed.mirrors[&Slug::parse("org/tagged").expect("slug")];
-        assert_eq!(tagged.reference.as_ref().map(RefName::as_str), Some("v1.1.0"));
+        assert_eq!(
+            tagged.reference.as_ref().map(RefName::as_str),
+            Some("v1.1.0")
+        );
         assert_eq!(
             tagged.pins[&crate::domain::ids::HookId::parse("check").expect("hook")].to_list(),
             ["tool==1.1.0"]
         );
         let lock: crate::domain::lock::LockFile = crate::infra::yaml::from_str(
             &crate::infra::fs::read(
-                &dir.path().join("pre_commit_hooks/python/org/tagged/sync.lock.yaml"),
+                &dir.path()
+                    .join("pre_commit_hooks/python/org/tagged/sync.lock.yaml"),
             )
             .expect("lock"),
         )
         .expect("lock parses");
-        assert_eq!(lock.reference.as_str(), "v1.1.0", "the lock moved with the ref");
+        assert_eq!(
+            lock.reference.as_str(),
+            "v1.1.0",
+            "the lock moved with the ref"
+        );
         assert!(lock.files.contains_key("LICENSE"));
     }
 
@@ -257,8 +274,10 @@ mod tests {
         let catalog = catalog_fixture(dir.path());
         // A target whose version no pin mentions still applies, but a plan for
         // a mirror missing from the manifest cannot build changes.
-        let plans = vec![UpdatePlan::plan(
-            catalog.mirror(&Slug::parse("org/tagged").expect("slug")).expect("mirror"),
+        let plans = [UpdatePlan::plan(
+            catalog
+                .mirror(&Slug::parse("org/tagged").expect("slug"))
+                .expect("mirror"),
             "v1.1.0",
             None,
             None,

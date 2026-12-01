@@ -67,8 +67,12 @@ pub fn available(program: &str) -> bool {
 
 /// A finding for when a required tool is missing.
 pub fn missing_tool(name: &str, hint: &str) -> Finding {
-    Finding::error(Code::ToolUnavailable, Subject::Catalog, format!("`{name}` is not on PATH"))
-        .with_hint(hint.to_string())
+    Finding::error(
+        Code::ToolUnavailable,
+        Subject::Catalog,
+        format!("`{name}` is not on PATH"),
+    )
+    .with_hint(hint.to_string())
 }
 
 #[cfg(test)]

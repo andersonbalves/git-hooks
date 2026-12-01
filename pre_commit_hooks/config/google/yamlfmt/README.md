@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/google/y
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/google/yamlfmt/tags
+- **Diff since last sync:** https://github.com/google/yamlfmt/compare/v0.21.0...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/google/yamlfmt/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

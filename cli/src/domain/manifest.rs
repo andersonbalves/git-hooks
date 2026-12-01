@@ -269,7 +269,10 @@ mod tests {
     fn minimal_entry_follows_the_default_ref() {
         let file = entry("mirrors:\n  org/tool:\n    category: python\n");
         assert_eq!(file.effective_ref(&slug("org/tool")), "main");
-        assert_eq!(file.effective_mirror(&slug("org/tool")), "https://github.com");
+        assert_eq!(
+            file.effective_mirror(&slug("org/tool")),
+            "https://github.com"
+        );
         assert_eq!(
             file.archive_url(&slug("org/tool")),
             "https://github.com/org/tool/archive/main.zip"
@@ -332,8 +335,10 @@ mod tests {
         .to_string();
         assert!(typo.contains("licence"), "{typo}");
         assert!(
-            crate::infra::yaml::parse_manifest("mirrors:\n  org/../../etc:\n    category: python\n")
-                .is_err()
+            crate::infra::yaml::parse_manifest(
+                "mirrors:\n  org/../../etc:\n    category: python\n"
+            )
+            .is_err()
         );
         assert!(
             crate::infra::yaml::parse_manifest(

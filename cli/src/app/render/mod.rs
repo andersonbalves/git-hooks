@@ -44,7 +44,10 @@ pub fn groups<'a>(catalog: &'a Catalog, export: &'a Export) -> Vec<Vec<HookInfo<
         .iter()
         .zip(&export.hooks)
         .filter_map(|(source, hooks)| {
-            let mirror = match (&source.kind, source.slug().and_then(|slug| catalog.mirror(slug))) {
+            let mirror = match (
+                &source.kind,
+                source.slug().and_then(|slug| catalog.mirror(slug)),
+            ) {
                 (SourceKind::Mirror(_), Some(mirror)) => Some(MirrorInfo {
                     slug: &mirror.slug,
                     upstream: mirror.entry.upstream_url(&mirror.slug),

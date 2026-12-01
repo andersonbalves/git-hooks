@@ -31,10 +31,7 @@ impl TryFrom<HookMap> for Hook {
     type Error = HookError;
 
     fn try_from(fields: HookMap) -> Result<Self, Self::Error> {
-        let found = fields
-            .get("id")
-            .cloned()
-            .unwrap_or(serde_json::Value::Null);
+        let found = fields.get("id").cloned().unwrap_or(serde_json::Value::Null);
         let id = string_of(&found)
             .ok_or_else(|| HookError::MissingId {
                 found: found.to_string(),
@@ -178,7 +175,10 @@ mod tests {
             ("language_version", serde_json::json!(3.12)),
         ]);
         assert_eq!(hook.fields["verbose"], serde_json::json!(true));
-        assert_eq!(string_of(&hook.fields["language_version"]).as_deref(), Some("3.12"));
+        assert_eq!(
+            string_of(&hook.fields["language_version"]).as_deref(),
+            Some("3.12")
+        );
     }
 
     #[test]
@@ -190,7 +190,7 @@ mod tests {
                     .into_iter()
                     .collect::<HookMap>(),
             )
-                .is_err()
+            .is_err()
         );
     }
 
@@ -199,7 +199,10 @@ mod tests {
         let hook = hook(&[("language", "python".into()), ("id", "x".into())]);
         let json = serde_json::to_value(&hook)?;
         assert_eq!(json, serde_json::json!({"id": "x", "language": "python"}));
-        let keys: Vec<&String> = json.as_object().map(|o| o.keys().collect()).unwrap_or_default();
+        let keys: Vec<&String> = json
+            .as_object()
+            .map(|o| o.keys().collect())
+            .unwrap_or_default();
         assert_eq!(keys, ["id", "language"]);
         Ok(())
     }

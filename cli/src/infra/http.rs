@@ -47,10 +47,12 @@ impl Downloader for Http {
             }
         }
         let mut response = request.call().map_err(|error| describe(url, &error))?;
-        if let Some(length) = response.body().content_length() {
-            if length as usize > MAX_BYTES {
-                return Err(format!("{url}: {length} bytes exceeds the {MAX_BYTES} limit"));
-            }
+        if let Some(length) = response.body().content_length()
+            && length as usize > MAX_BYTES
+        {
+            return Err(format!(
+                "{url}: {length} bytes exceeds the {MAX_BYTES} limit"
+            ));
         }
         let mut bytes = Vec::new();
         response
@@ -68,9 +70,9 @@ impl Downloader for Http {
 /// Turns ureq's error enum into one message that says what to do.
 fn describe(url: &str, error: &ureq::Error) -> String {
     match error {
-        ureq::Error::StatusCode(401 | 403) => format!(
-            "{url}: HTTP 401/403; the mirror may need credentials (HARNESS_MIRROR_TOKEN)"
-        ),
+        ureq::Error::StatusCode(401 | 403) => {
+            format!("{url}: HTTP 401/403; the mirror may need credentials (HARNESS_MIRROR_TOKEN)")
+        }
         ureq::Error::StatusCode(404) => {
             format!("{url}: 404; does the ref exist upstream?")
         }

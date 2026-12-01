@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/streetsi
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/streetsidesoftware/cspell-cli/tags
+- **Diff since last sync:** https://github.com/streetsidesoftware/cspell-cli/compare/v10.5.0...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/streetsidesoftware/cspell-cli/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

@@ -98,10 +98,7 @@ pub fn render(groups: &[Vec<HookInfo>], config: &CatalogConfig) -> String {
                     out.push(String::new());
                     out.push(format!(
                         "Upstream {} · ref `{}`{commit} · license `{}` · directory `{}/`.",
-                        mirror.upstream,
-                        mirror.reference,
-                        mirror.license,
-                        first.source.rel
+                        mirror.upstream, mirror.reference, mirror.license, first.source.rel
                     ));
                 }
                 _ => {

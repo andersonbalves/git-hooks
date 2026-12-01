@@ -40,11 +40,7 @@ pub struct Ui {
 impl Ui {
     /// Resolves the theme from the command line, the user configuration and
     /// `NO_COLOR`.
-    pub fn new(
-        theme_choice: Option<&str>,
-        no_color: bool,
-        quiet: bool,
-    ) -> Result<Self, String> {
+    pub fn new(theme_choice: Option<&str>, no_color: bool, quiet: bool) -> Result<Self, String> {
         let env_no_color = std::env::var_os("NO_COLOR").is_some_and(|value| !value.is_empty());
         match no_color || env_no_color {
             true => Ok(Self {

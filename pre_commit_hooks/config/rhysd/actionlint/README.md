@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/rhysd/ac
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/rhysd/actionlint/tags
+- **Diff since last sync:** https://github.com/rhysd/actionlint/compare/v1.7.12...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/rhysd/actionlint/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

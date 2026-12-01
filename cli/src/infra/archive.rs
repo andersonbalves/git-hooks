@@ -20,7 +20,10 @@ static WHITELIST: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 /// The whitelisted files of one archive: name to bytes.
-pub fn whitelisted(blob: &[u8], extra: &[String]) -> Result<std::collections::BTreeMap<String, Vec<u8>>, String> {
+pub fn whitelisted(
+    blob: &[u8],
+    extra: &[String],
+) -> Result<std::collections::BTreeMap<String, Vec<u8>>, String> {
     let reader = std::io::Cursor::new(blob);
     let mut archive =
         zip::ZipArchive::new(reader).map_err(|error| format!("not a zip archive: {error}"))?;
@@ -45,7 +48,9 @@ pub fn whitelisted(blob: &[u8], extra: &[String]) -> Result<std::collections::BT
         files.insert(name, bytes);
     }
     if !files.contains_key(HOOKS_FILE) {
-        return Err(format!("the archive holds no {HOOKS_FILE} at its top level"));
+        return Err(format!(
+            "the archive holds no {HOOKS_FILE} at its top level"
+        ));
     }
     Ok(files)
 }
@@ -104,11 +109,15 @@ mod tests {
             Some("upstream-v1.0.0/COPYING"),
         );
         let files = whitelisted(&blob, &["setup.py".to_string()]).expect("files");
-        assert_eq!(files.keys().cloned().collect::<Vec<_>>(), [
-            ".pre-commit-hooks.yaml".to_string(),
-            "LICENSE".to_string(),
-            "NOTICE".to_string()
-        ], "symlinks are skipped, so COPYING is absent");
+        assert_eq!(
+            files.keys().cloned().collect::<Vec<_>>(),
+            [
+                ".pre-commit-hooks.yaml".to_string(),
+                "LICENSE".to_string(),
+                "NOTICE".to_string()
+            ],
+            "symlinks are skipped, so COPYING is absent"
+        );
     }
 
     #[test]

@@ -47,7 +47,7 @@ impl UserConfig {
         let text = match std::fs::read_to_string(&path) {
             Ok(text) => text,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return Ok(Self::default())
+                return Ok(Self::default());
             }
             Err(error) => return Err(ConfigError(format!("{}: {error}", path.display()))),
         };
@@ -72,12 +72,19 @@ mod tests {
             toml::from_str::<UserConfig>("").expect("empty file"),
             UserConfig::default()
         );
-        std::fs::write(&path, "theme = \"light\"\nsymbols = \"ascii\"\n[colors]\nerror = \"red\"\n").expect("write");
+        std::fs::write(
+            &path,
+            "theme = \"light\"\nsymbols = \"ascii\"\n[colors]\nerror = \"red\"\n",
+        )
+        .expect("write");
         let text = std::fs::read_to_string(&path).expect("read");
         let config: UserConfig = toml::from_str(&text).expect("valid config");
         assert_eq!(config.theme.as_deref(), Some("light"));
         assert_eq!(config.symbols, Symbols::Ascii);
         assert_eq!(config.colors.get("error").map(String::as_str), Some("red"));
-        assert!(toml::from_str::<UserConfig>("colour = \"red\"\n").is_err(), "typos are rejected");
+        assert!(
+            toml::from_str::<UserConfig>("colour = \"red\"\n").is_err(),
+            "typos are rejected"
+        );
     }
 }

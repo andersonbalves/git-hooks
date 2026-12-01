@@ -33,7 +33,7 @@ pub fn run(
                 return Err(format!(
                     "`{slug}` is pinned at `{}`; pass the target with `--to`",
                     mirror.reference
-                ))
+                ));
             }
         },
     };

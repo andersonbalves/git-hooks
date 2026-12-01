@@ -42,7 +42,11 @@ pub fn run(
         )]);
     }
     let mirrors = catalog.select(selectors).map_err(|error| {
-        vec![Finding::error(Code::OperationFailed, Subject::Catalog, error.to_string())]
+        vec![Finding::error(
+            Code::OperationFailed,
+            Subject::Catalog,
+            error.to_string(),
+        )]
     })?;
 
     let mut answers: Vec<Option<MirrorCheck>> = Vec::with_capacity(mirrors.len());
@@ -128,16 +132,15 @@ fn check_one(
     // show what moving means before anything is written.
     if let Decision::UpdateAvailable { target, .. } = &mut status {
         let target = target.clone();
-        if let Ok(Some(Commit { sha, date, .. })) = github.commit_of(owner, repo, &target) {
-            if let Decision::UpdateAvailable {
+        if let Ok(Some(Commit { sha, date, .. })) = github.commit_of(owner, repo, &target)
+            && let Decision::UpdateAvailable {
                 commit: target_commit,
                 date: target_date,
                 ..
             } = &mut status
-            {
-                *target_commit = Some(sha);
-                *target_date = date;
-            }
+        {
+            *target_commit = Some(sha);
+            *target_date = date;
         }
     }
 
@@ -160,7 +163,6 @@ mod tests {
     use super::*;
     use crate::app::testing::fakes::FakeGitHub;
     use crate::app::testing::{archive_url, catalog_fixture};
-    use crate::infra::github::GitHubApi;
 
     #[test]
     fn tags_drive_the_decision_and_branches_read_the_head() {
@@ -169,12 +171,20 @@ mod tests {
         let github = FakeGitHub::default()
             .tags("org/tagged", &["v1.0.0", "v1.1.0"])
             .repo("org/branchy", "main")
-            .commit("org/branchy:main", "2222222222222222222222222222222222222222", "2026-11-30", "head")
+            .commit(
+                "org/branchy:main",
+                "2222222222222222222222222222222222222222",
+                "2026-11-30",
+                "head",
+            )
             .unreachable("org/broken", "rate limited");
 
-        let (checks, findings) =
-            run(&catalog, &github, &[]).expect("every mirror answers");
-        assert_eq!(findings.len(), 0, "unreachable mirrors are checks, not findings");
+        let (checks, findings) = run(&catalog, &github, &[]).expect("every mirror answers");
+        assert_eq!(
+            findings.len(),
+            0,
+            "unreachable mirrors are checks, not findings"
+        );
         let by_slug = |slug: &str| {
             checks
                 .iter()
@@ -197,14 +207,17 @@ mod tests {
     fn a_github_outage_is_a_finding_not_a_panic() {
         let dir = tempfile::tempdir().expect("dir");
         let catalog = catalog_fixture(dir.path());
-        let github = FakeGitHub::default().unreachable("org/tagged", "down").unreachable("org/branchy", "down");
+        let github = FakeGitHub::default()
+            .unreachable("org/tagged", "down")
+            .unreachable("org/branchy", "down");
         let (checks, findings) = run(&catalog, &github, &[]).expect("checks come back");
         assert_eq!(checks.len(), 2);
         assert_eq!(findings.len(), 0);
-        assert!(checks.iter().all(|check| matches!(
-            check.status,
-            Decision::Unreachable { .. }
-        )));
+        assert!(
+            checks
+                .iter()
+                .all(|check| matches!(check.status, Decision::Unreachable { .. }))
+        );
         let _ = archive_url("org/tagged", "v1.0.0");
     }
 }

@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/pre-comm
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/pre-commit/pygrep-hooks/tags
+- **Diff since last sync:** https://github.com/pre-commit/pygrep-hooks/compare/v1.10.0...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/pre-commit/pygrep-hooks/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

@@ -62,12 +62,11 @@ fn compare_identifier(x: &str, y: &str) -> Ordering {
         // those tags. Without leading digits the word sorts after, as semver
         // spells it.
         (Ok(xn), Err(_)) => {
-            return leading_number(y).map_or(Ordering::Less, |yn| xn.cmp(&yn).then(Ordering::Less))
+            return leading_number(y).map_or(Ordering::Less, |yn| xn.cmp(&yn).then(Ordering::Less));
         }
         (Err(_), Ok(yn)) => {
-            return leading_number(x).map_or(Ordering::Greater, |xn| {
-                xn.cmp(&yn).then(Ordering::Greater)
-            })
+            return leading_number(x)
+                .map_or(Ordering::Greater, |xn| xn.cmp(&yn).then(Ordering::Greater));
         }
         (Err(_), Err(_)) => {}
     }
@@ -82,7 +81,9 @@ fn leading_number(text: &str) -> Option<u64> {
 }
 
 fn digits_len(text: &str) -> usize {
-    text.chars().take_while(|character| character.is_ascii_digit()).count()
+    text.chars()
+        .take_while(|character| character.is_ascii_digit())
+        .count()
 }
 
 /// The first point in `tag` from which the rest parses as `major.minor.patch`.
@@ -90,7 +91,9 @@ fn digits_len(text: &str) -> usize {
 pub fn split_version(tag: &str) -> Option<(&str, Version)> {
     (0..tag.len()).find_map(|start| {
         let rest = tag.get(start..)?;
-        Version::parse(rest).ok().map(|version| (&tag[..start], version))
+        Version::parse(rest)
+            .ok()
+            .map(|version| (&tag[..start], version))
     })
 }
 
@@ -122,7 +125,7 @@ pub fn newer_tags<'a>(current: &str, tags: &[&'a str]) -> Vec<&'a str> {
             let eligible = tag_prefix == prefix
                 && compare(&version, &current_version) == Ordering::Greater
                 && (accept_pre_releases || version.pre.is_empty());
-            eligible.then(|| (version, *tag))
+            eligible.then_some((version, *tag))
         })
         .collect();
     newer.sort_by(|(a, ta), (b, tb)| compare(a, b).then(ta.cmp(tb)));
@@ -164,22 +167,26 @@ mod tests {
         values.to_vec()
     }
 
-#[test]
-fn dbg_order() {
-    let all = vec!["v4.0.0-alpha.3", "v4.0.0-alpha.3-1", "v4.0.0-alpha.8", "v4.0.0-alpha.10"];
-    let cur = super::split_version("v4.0.0-alpha.3").unwrap().1;
-    for tag in &all {
-        let v = super::split_version(tag).unwrap().1;
-        eprintln!("{tag}: {:?} vs current", super::compare(&v, &cur));
+    #[test]
+    fn dbg_order() {
+        let all = vec![
+            "v4.0.0-alpha.3",
+            "v4.0.0-alpha.3-1",
+            "v4.0.0-alpha.8",
+            "v4.0.0-alpha.10",
+        ];
+        let cur = super::split_version("v4.0.0-alpha.3").unwrap().1;
+        for tag in &all {
+            let v = super::split_version(tag).unwrap().1;
+            eprintln!("{tag}: {:?} vs current", super::compare(&v, &cur));
+        }
+        let a = super::split_version("v4.0.0-alpha.3-1").unwrap().1;
+        let b = super::split_version("v4.0.0-alpha.8").unwrap().1;
+        eprintln!("3-1 vs 8: {:?}", super::compare(&a, &b));
+        let c = super::split_version("v4.0.0-alpha.10").unwrap().1;
+        eprintln!("10 vs 3-1: {:?}", super::compare(&c, &a));
+        eprintln!("8 vs 3: {:?}", super::compare(&b, &cur));
     }
-    let a = super::split_version("v4.0.0-alpha.3-1").unwrap().1;
-    let b = super::split_version("v4.0.0-alpha.8").unwrap().1;
-    eprintln!("3-1 vs 8: {:?}", super::compare(&a, &b));
-    let c = super::split_version("v4.0.0-alpha.10").unwrap().1;
-    eprintln!("10 vs 3-1: {:?}", super::compare(&c, &a));
-    eprintln!("8 vs 3: {:?}", super::compare(&b, &cur));
-}
-
 
     #[test]
     fn version_is_found_after_any_prefix() {
@@ -189,22 +196,41 @@ fn dbg_order() {
         assert_eq!(version_text("v3.14.1-1"), Some("3.14.1-1"));
         assert_eq!(version_text("v4.0.0-alpha.8"), Some("4.0.0-alpha.8"));
         assert_eq!(split_version("latest"), None);
-        assert_eq!(split_version("v1.0"), None, "two components are not a release");
+        assert_eq!(
+            split_version("v1.0"),
+            None,
+            "two components are not a release"
+        );
     }
 
     #[test]
     fn newer_tags_stay_in_the_family_and_prefer_stable() {
         let all = tags(&[
-            "v0.17.6", "v0.17.10", "v0.18.0", "v0.9.0", "cli-v9.0.0", "v1.0.0-rc.1", "v0.18.1",
+            "v0.17.6",
+            "v0.17.10",
+            "v0.18.0",
+            "v0.9.0",
+            "cli-v9.0.0",
+            "v1.0.0-rc.1",
+            "v0.18.1",
         ]);
-        assert_eq!(newer_tags("v0.17.6", &all), ["v0.17.10", "v0.18.0", "v0.18.1"]);
+        assert_eq!(
+            newer_tags("v0.17.6", &all),
+            ["v0.17.10", "v0.18.0", "v0.18.1"]
+        );
         assert_eq!(latest_tag("v0.17.6", &all), Some("v0.18.1"));
         assert_eq!(newer_tags("v0.18.1", &all), Vec::<&str>::new());
     }
 
     #[test]
     fn pre_releases_are_only_proposed_to_pre_releases() {
-        let all = tags(&["v3.5.0", "v4.0.0-alpha.8", "v4.0.0-beta.1", "v4.0.0", "v5.0.0-rc.1"]);
+        let all = tags(&[
+            "v3.5.0",
+            "v4.0.0-alpha.8",
+            "v4.0.0-beta.1",
+            "v4.0.0",
+            "v5.0.0-rc.1",
+        ]);
         assert_eq!(newer_tags("v3.5.0", &all), ["v4.0.0"]);
         assert_eq!(
             newer_tags("v4.0.0-alpha.8", &all),
@@ -220,13 +246,22 @@ fn dbg_order() {
     fn a_dash_suffix_is_a_re_release_not_a_newer_version() {
         // mirrors-prettier publishes `v4.0.0-alpha.3-1` as a rebuilt alpha.3;
         // strict semver would rank it above alpha.8.
-        let all = tags(&["v4.0.0-alpha.3", "v4.0.0-alpha.3-1", "v4.0.0-alpha.8", "v4.0.0-alpha.10"]);
+        let all = tags(&[
+            "v4.0.0-alpha.3",
+            "v4.0.0-alpha.3-1",
+            "v4.0.0-alpha.8",
+            "v4.0.0-alpha.10",
+        ]);
         assert_eq!(newer_tags("v4.0.0-alpha.8", &all), ["v4.0.0-alpha.10"]);
         assert_eq!(
             newer_tags("v4.0.0-alpha.3", &all),
             ["v4.0.0-alpha.3-1", "v4.0.0-alpha.8", "v4.0.0-alpha.10"]
         );
-        assert_eq!(newest_stable(&all), None, "newest_stable ignores pre-releases");
+        assert_eq!(
+            newest_stable(&all),
+            None,
+            "newest_stable ignores pre-releases"
+        );
         let stable = tags(&["v1.0.0", "v1.0.0-2", "v2.0.0"]);
         assert_eq!(newest_stable(&stable), Some("v2.0.0".to_string()));
         let suffixed = tags(&["1.0.0", "1.0.0-1", "1.0.1"]);
@@ -236,12 +271,21 @@ fn dbg_order() {
     #[test]
     fn unversioned_and_unparsable_refs_never_compare() {
         assert!(newer_tags("main", &tags(&["v1.0.0"])).is_empty());
-        assert!(newer_tags("f10ac2774dac100dfdbf014647487520a8ffe08d", &tags(&["v1.0.0"])).is_empty());
+        assert!(
+            newer_tags(
+                "f10ac2774dac100dfdbf014647487520a8ffe08d",
+                &tags(&["v1.0.0"])
+            )
+            .is_empty()
+        );
     }
 
     #[test]
     fn refs_are_classified_against_the_tag_list() {
-        assert_eq!(RefKind::classify("v6.0.0", &tags(&["v6.0.0"])), RefKind::Tag);
+        assert_eq!(
+            RefKind::classify("v6.0.0", &tags(&["v6.0.0"])),
+            RefKind::Tag
+        );
         assert_eq!(RefKind::classify("v6.0.0", &tags(&[])), RefKind::Branch);
         assert_eq!(RefKind::classify("main", &tags(&[])), RefKind::Branch);
         assert_eq!(

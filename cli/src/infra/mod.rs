@@ -5,6 +5,7 @@
 //! use cases in `app` can run against fakes in tests.
 
 pub mod archive;
+pub mod clipboard;
 pub mod fs;
 pub mod github;
 pub mod http;

@@ -1,9 +1,9 @@
 //! The `theme` subcommand: inspect and export the color themes.
 
-use crate::infra::user_config::UserConfig;
-use crate::infra::paths;
-use crate::theme::Theme;
 use crate::headless::{stdout_line, stdout_raw};
+use crate::infra::paths;
+use crate::infra::user_config::UserConfig;
+use crate::theme::Theme;
 
 /// `theme list | show [NAME] | dump [NAME] | path`.
 pub fn run(command: ThemeCommand, ui: &crate::headless::Ui) -> Result<i32, String> {
@@ -39,7 +39,7 @@ pub fn run(command: ThemeCommand, ui: &crate::headless::Ui) -> Result<i32, Strin
         }
         ThemeCommand::Dump { name } => {
             let theme = named_or_active(name.as_deref(), ui)?;
-            stdout_raw(&format!("{}", theme.to_toml()));
+            stdout_raw(&theme.to_toml().to_string());
             Ok(0)
         }
         ThemeCommand::Path => match paths::user_config_path() {
@@ -55,8 +55,12 @@ pub fn run(command: ThemeCommand, ui: &crate::headless::Ui) -> Result<i32, Strin
 fn named_or_active(name: Option<&str>, ui: &crate::headless::Ui) -> Result<Theme, String> {
     match name {
         None => Ok(ui.theme.clone()),
-        Some(name) => Theme::resolve(Some(name), &UserConfig::default(), paths::themes_dir().as_deref())
-            .map_err(|error| error.to_string()),
+        Some(name) => Theme::resolve(
+            Some(name),
+            &UserConfig::default(),
+            paths::themes_dir().as_deref(),
+        )
+        .map_err(|error| error.to_string()),
     }
 }
 
