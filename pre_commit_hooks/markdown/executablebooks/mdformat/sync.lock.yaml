@@ -1,0 +1,9 @@
+# Managed by `harness-tui sync`. Do not edit by hand: change `ref` in
+# mirrors.yaml, then run `harness-tui sync` again.
+ref: 1.0.0
+commit: 82912cdaea4fb830f751504486a7879c70526547
+synced: "2026-11-28"
+license: MIT
+files:
+  ".pre-commit-hooks.yaml": a8142ba28acd5b10f33642881831dfe6334e362430ac4f362cb4081d49fce00e
+  LICENSE: b80816b0d530b8accb4c2211783790984a6e3b61922c2b5ee92f3372ab2742fe

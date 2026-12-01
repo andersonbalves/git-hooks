@@ -9,7 +9,7 @@
 #
 # The fixers exclude `pre_commit_hooks/` entirely: those directories hold
 # verbatim upstream copies, and rewriting them would break the checksums
-# recorded in every `sync.yaml`.
+# recorded in every `sync.lock.yaml`.
 
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 default_language_version:
@@ -26,15 +26,22 @@ repos:
   # ------------------------------------------------- this repository (local)
   - repo: local
     hooks:
-      # Catalog consistency: the generated outputs must match the sources.
-      # `python -m` because local hooks do not install this repository as a
-      # package; runners/ is stdlib-only and resolves from the repo root.
+      # Catalog consistency: the generated outputs must match the sources, and
+      # the sources must satisfy the catalog rules. `harness-tui` (cli/) is the
+      # native tool; the wrapper sources rustup's env when cargo is not yet on
+      # PATH (non-interactive shells).
       - id: catalog-build-check
-        name: catalog build --check
-        entry: python -m runners.catalog
-        args: [build, --check]
-        language: python
-        additional_dependencies: [ruamel.yaml==0.19.1]
+        name: catalog verify (harness-tui)
+        entry: bash
+        args:
+          - -c
+          - >-
+            command -v cargo >/dev/null 2>&1 || [ -f "$HOME/.cargo/env" ] &&
+            . "$HOME/.cargo/env";
+            exec cargo run --quiet --manifest-path cli/Cargo.toml -- "$@"
+          - --
+          - verify
+        language: system
         pass_filenames: false
         always_run: true
 

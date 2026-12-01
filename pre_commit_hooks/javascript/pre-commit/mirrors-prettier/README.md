@@ -19,10 +19,10 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/pre-comm
 
 ## Synced Files & Local Modifications
 
-- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v4.0.0-alpha.8` (checksum recorded in `sync.yaml`).
+- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v4.0.0-alpha.8` (checksum recorded in `sync.lock.yaml`).
 - `LICENSE` — verbatim copy from upstream `v4.0.0-alpha.8`.
-- `sync.yaml` — sync metadata and the adaptations the build applies (pins, drops, overrides).
-- `README.md` — generated from `sync.yaml` by `harness-catalog build`; do not edit by hand.
+- `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
+- `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
 
 ### Pins
 
@@ -33,6 +33,6 @@ Injected as `additional_dependencies` when consolidating the root manifest, beca
 ## How to Update
 
 1. Open the **Diff since last sync** link above and inspect changes to `.pre-commit-hooks.yaml` (and license files).
-2. Run `harness-catalog sync --only pre-commit/mirrors-prettier` to refresh the mirrored files and the checksums in `sync.yaml`.
-3. Review the **Pins** below against the upstream change (tool versions may need a bump).
-4. Update the **Upstream Version / Tag** entry in the root `THIRD_PARTY_NOTICES.md` if the license changed, and run `harness-catalog build`.
+2. Run `harness-tui update pre-commit/mirrors-prettier` to move to a newer version (it moves `ref` and the pins in `mirrors.yaml`, syncs and rebuilds).
+3. Review the **Pins** above against the upstream change (tool versions may need a bump).
+4. Run `harness-tui build`.

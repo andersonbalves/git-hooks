@@ -16,3 +16,6 @@ build/
 
 # Rust build output of the placeholder crate
 /target/
+
+# Rust build output of the CLI crate
+/cli/target/
