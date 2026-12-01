@@ -54,6 +54,10 @@ cargo run --manifest-path cli/Cargo.toml -- update <org>/<repo>   # bump ref + p
 cargo run --manifest-path cli/Cargo.toml                # the TUI
 ```
 
+The full reference for the tool — building, installing, every command, the
+interface, themes and troubleshooting — is in
+[`cli/README.md`](cli/README.md).
+
 `mirrors.yaml` states the intent per mirror: upstream, category, `ref`
 (omitting it follows `default_ref`), license override, `pins`, `drop` and
 `overrides`. What that intent resolved to on the last sync lives in each
