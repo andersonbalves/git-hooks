@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/amperser
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/amperser/proselint/tags
+- **Diff since last sync:** https://github.com/amperser/proselint/compare/v0.16.0...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/amperser/proselint/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

@@ -193,7 +193,7 @@ Directory `pre_commit_hooks/config/originals/`.
 
 ### python-jsonschema/check-jsonschema (mirror)
 
-Upstream https://github.com/python-jsonschema/check-jsonschema · ref `0.39.0` · commit `a76b92851fc9` · license `Apache-2.0` · directory `pre_commit_hooks/config/python-jsonschema/check-jsonschema/`.
+Upstream https://github.com/python-jsonschema/check-jsonschema · ref `0.40.0` · commit `5cd68003238a` · license `Apache-2.0` · directory `pre_commit_hooks/config/python-jsonschema/check-jsonschema/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -213,6 +213,7 @@ Upstream https://github.com/python-jsonschema/check-jsonschema · ref `0.39.0` �
 | `check-drone-ci` | Validate Drone-CI Config against the schema provided by SchemaStore | `python` | all | `check-jsonschema --builtin-schema vendor.drone-ci` |
 | `check-github-actions` | Validate GitHub Actions against the schema provided by SchemaStore | `python` | all | `check-jsonschema --builtin-schema vendor.github-actions` |
 | `check-github-discussion` | Validate GitHub discussion against the schema provided by SchemaStore | `python` | all | `check-jsonschema --builtin-schema vendor.github-discussion` |
+| `check-github-funding` | Validate GitHub Funding config against the schema provided by SchemaStore | `python` | all | `check-jsonschema --builtin-schema vendor.github-funding` |
 | `check-github-issue-config` | Validate GitHub issue config against the schema provided by SchemaStore | `python` | all | `check-jsonschema --builtin-schema vendor.github-issue-config` |
 | `check-github-issue-forms` | Validate GitHub issue forms against the schema provided by SchemaStore | `python` | all | `check-jsonschema --builtin-schema vendor.github-issue-forms` |
 | `check-github-workflows` | Validate GitHub Workflows against the schema provided by SchemaStore | `python` | all | `check-jsonschema --builtin-schema vendor.github-workflows` |
@@ -303,7 +304,7 @@ Directory `pre_commit_hooks/html/originals/`.
 
 ### bridgecrewio/checkov (mirror)
 
-Upstream https://github.com/bridgecrewio/checkov · ref `3.4.11` · commit `a8ee1c49faec` · license `Apache-2.0` · directory `pre_commit_hooks/iac/bridgecrewio/checkov/`.
+Upstream https://github.com/bridgecrewio/checkov · ref `3.4.12` · commit `f77bbb866c03` · license `Apache-2.0` · directory `pre_commit_hooks/iac/bridgecrewio/checkov/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -394,12 +395,12 @@ Upstream https://github.com/executablebooks/mdformat · ref `1.0.0` · commit `8
 
 ### lycheeverse/lychee (mirror)
 
-Upstream https://github.com/lycheeverse/lychee · ref `f10ac2774dac100dfdbf014647487520a8ffe08d` · commit `f10ac2774dac` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/markdown/lycheeverse/lychee/`.
+Upstream https://github.com/lycheeverse/lychee · ref `lychee-v0.24.2` · commit `2bba271688c1` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/markdown/lycheeverse/lychee/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
 | `lychee-system` | Run 'lychee' using system installation (requires: cargo install lychee) | `system` | all | `lychee --no-progress` |
-| `lychee-docker` | Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs) | `docker_image` | all | `lycheeverse/lychee:0.24.2 --no-progress` |
+| `lychee-docker` | Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs) | `docker_image` | all | `lycheeverse/lychee:0.23.0 --no-progress` |
 
 ### tcort/markdown-link-check (mirror)
 

@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/biomejs/
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/biomejs/pre-commit/tags
+- **Diff since last sync:** https://github.com/biomejs/pre-commit/compare/v2.6.9...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/biomejs/pre-commit/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

@@ -15,9 +15,12 @@ use std::time::{Duration, Instant};
 use ratatui::Terminal;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
+use crate::domain::catalog::Catalog;
 use crate::domain::check::Decision;
 use crate::domain::finding::Severity;
 use crate::domain::ids::Slug;
+use crate::domain::ids::{Category, HookId, RefName};
+use crate::domain::manifest::{PinValue, Pins};
 use crate::infra::github::GhApi;
 use crate::infra::http::Http;
 use crate::infra::paths;
@@ -28,6 +31,7 @@ use crate::tui::state::{
     App, BumpToggle, Busy, CursorMove, Message, OpResult, Overlay, PendingAction, Tab, WizardStep,
     WizardTarget,
 };
+use crate::tui::state::{Input, OpSender};
 
 /// Runs the interface until the user quits.
 pub fn run(
@@ -41,7 +45,12 @@ pub fn run(
 }
 
 /// Renders one frame into a file, without a terminal (`--dump-frame`).
-pub fn dump_frame(root: PathBuf, theme: Theme, path: &std::path::Path) -> Result<(), String> {
+pub fn dump_frame(
+    root: PathBuf,
+    theme: Theme,
+    path: &std::path::Path,
+    tab: Option<&str>,
+) -> Result<(), String> {
     let mut app = App::new(
         root.clone(),
         theme,
@@ -50,6 +59,17 @@ pub fn dump_frame(root: PathBuf, theme: Theme, path: &std::path::Path) -> Result
     app.reload()?;
     app.branch = git_branch(&root);
     app.viewport = 30;
+    match tab {
+        Some("hooks") => app.tab = Tab::Hooks,
+        Some("doctor") => {
+            app.tab = Tab::Doctor;
+            app.doctor = Some(crate::app::doctor::run(
+                &root,
+                app.catalog.as_ref().expect("catalog loaded"),
+            ));
+        }
+        _ => {}
+    }
     // `TestBackend::new` cannot fail (its error type is `!`).
     let mut terminal = Terminal::new(ratatui::backend::TestBackend::new(120, 38)).unwrap();
     // The test backend cannot fail, so the result carries no information.
@@ -185,15 +205,9 @@ fn handle_key(
     key: ratatui::crossterm::event::KeyEvent,
     sender: &mpsc::Sender<Message>,
 ) {
-    // `gg` jumps to the top when the previous press was `g`.
-    let gg = match (key.code, app.last_key.take()) {
-        (KeyCode::Char('g'), Some(('g', instant))) => {
-            instant.elapsed() < Duration::from_millis(500)
-        }
-        _ => false,
-    };
-    if let KeyCode::Char(character) = key.code {
-        app.last_key = Some((character, Instant::now()));
+    // Typing into a dialog eats everything but its keys.
+    if dialog_key(app, &key, sender) {
+        return;
     }
 
     // Typing into the filter eats everything but enter/esc.
@@ -227,7 +241,6 @@ fn handle_key(
             Some(Action::PageDown)
         }
         KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => Some(Action::PageUp),
-        KeyCode::Char('g') if gg => Some(Action::CursorHome),
         KeyCode::Char(character) => char_action(app, character),
         KeyCode::Up => Some(Action::CursorUp),
         KeyCode::Down => Some(Action::CursorDown),
@@ -256,11 +269,11 @@ fn char_action(app: &App, character: char) -> Option<Action> {
                 (_, 'j') => Some(Action::CursorDown),
                 (_, 'k') => Some(Action::CursorUp),
                 (_, 'G') => Some(Action::CursorEnd),
+                (_, 'h') if app.tab == Tab::Hooks => Some(Action::Collapse),
+                (_, 'l') if app.tab == Tab::Hooks => Some(Action::Expand),
+                (_, 'g') => Some(Action::Build),
                 (_, '/') => Some(Action::Filter),
                 (_, ' ') => Some(Action::ToggleMark),
-                (_, 'g') if matches!(app.overlay, Overlay::None) && app.tab == Tab::Mirrors => {
-                    Some(Action::Build)
-                }
                 (Tab::Mirrors, 'r') => Some(Action::CheckSelected),
                 (Tab::Mirrors, 'R') => Some(Action::CheckAll),
                 (Tab::Mirrors, 'u') => Some(Action::UpdateSelected),
@@ -273,6 +286,7 @@ fn char_action(app: &App, character: char) -> Option<Action> {
                 (Tab::Mirrors, 'e') => Some(Action::EditManifest),
                 (Tab::Mirrors, 'o') => Some(Action::OpenUpstream),
                 (Tab::Hooks, 'y') => Some(Action::Copy),
+                (Tab::Doctor, 'r') | (Tab::Doctor, 'R') => Some(Action::DoctorRun),
                 (Tab::Doctor, 'f') => Some(Action::DoctorFix),
                 _ => None,
             },
@@ -321,6 +335,9 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
                 Tab::Hooks => Tab::Doctor,
                 Tab::Doctor => Tab::Mirrors,
             };
+            if app.tab == Tab::Doctor && app.doctor.is_none() {
+                start_doctor(app, sender);
+            }
         }
         Action::CursorDown => app.move_cursor(CursorMove::Next, app.viewport),
         Action::CursorUp => app.move_cursor(CursorMove::Previous, app.viewport),
@@ -364,14 +381,12 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
             };
         }
         Action::AddMirror => {
-            app.overlay = Overlay::Confirm {
-                title: "add a mirror".to_string(),
-                lines: vec![
-                    "headless only in this version:".to_string(),
-                    "  harness-tui add <owner>/<repo> --category <cat>".to_string(),
-                    "(the TUI dialog lands with the pins editor.)".to_string(),
-                ],
-                action: PendingAction::Sync(Slug::parse("none/none").expect("internal")),
+            app.overlay = Overlay::AddDialog {
+                slug: crate::tui::state::Input::default(),
+                category: crate::tui::state::Input::default(),
+                reference: crate::tui::state::Input::default(),
+                focus: 0,
+                error: None,
             };
         }
         Action::RemoveMirror => {
@@ -390,18 +405,10 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
                 action: PendingAction::RemoveMirror(slug),
             };
         }
-        Action::EditPins => {
-            let notice = match app.selected_mirror() {
-                Some(mirror) if mirror.entry.pins.is_empty() => {
-                    "this mirror has no pins; edit mirrors.yaml (e)"
-                }
-                Some(_) => {
-                    "the pins editor lands in the next iteration; press e to edit mirrors.yaml"
-                }
-                None => "no mirror selected",
-            };
-            notify(app, ColorKey::Info, notice);
-        }
+        Action::EditPins => match open_mirror_editor(app) {
+            Ok(()) => {}
+            Err(message) => notify(app, ColorKey::Warning, &message),
+        },
         Action::EditManifest => edit_manifest(app),
         Action::Build => start_build(app, sender),
         Action::ThemePicker => {
@@ -422,6 +429,8 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
         }
         Action::Copy => copy_selection(app),
         Action::DoctorFix => start_doctor_fix(app, sender),
+        Action::DoctorRun => start_doctor(app, sender),
+        Action::Collapse | Action::Expand => app.toggle_fold(),
     }
 }
 
@@ -464,6 +473,46 @@ fn toggle_in_overlay(app: &mut App) {
 }
 
 fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
+    // Tab-local behavior when nothing is open: hooks groups fold, doctor
+    // findings open their full detail.
+    if matches!(app.overlay, Overlay::None) {
+        match app.tab {
+            Tab::Hooks => {
+                if let Some(crate::tui::state::HooksRow::Group { .. }) = app.selected_tree_row() {
+                    app.toggle_fold();
+                }
+                return;
+            }
+            Tab::Doctor => {
+                let detail = app.doctor.as_ref().and_then(|findings| {
+                    findings.get(app.doctor_cursor).map(|finding| {
+                        let mut lines = vec![
+                            format!("severity: {}", finding.severity.label()),
+                            format!("code:    {:?}", finding.code),
+                            format!("subject: {}", finding.subject),
+                            String::new(),
+                            finding.message.clone(),
+                        ];
+                        if let Some(hint) = &finding.hint {
+                            lines.push(String::new());
+                            lines.push(format!("hint: {hint}"));
+                        }
+                        (finding.subject.to_string(), lines)
+                    })
+                });
+                if let Some((title, lines)) = detail {
+                    app.overlay = Overlay::Reader {
+                        title,
+                        lines,
+                        scroll: 0,
+                    };
+                }
+                return;
+            }
+            _ => {}
+        }
+    }
+
     match &app.overlay {
         Overlay::Palette { query, cursor } => {
             let matches: Vec<Action> = keys::all_actions()
@@ -530,10 +579,11 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
                     .map(|mirror| {
                         let mut pins = mirror.entry.pins.clone();
                         for bump in bumps.iter().filter(|bump| bump.accepted) {
-                            pins.insert(
-                                bump.hook.clone(),
-                                crate::domain::manifest::PinValue::Many(bump.to.clone()),
-                            );
+                            let value = match bump.to.as_slice() {
+                                [one] => crate::domain::manifest::PinValue::One(one.clone()),
+                                _ => crate::domain::manifest::PinValue::Many(bump.to.clone()),
+                            };
+                            pins.insert(bump.hook.clone(), value);
                         }
                         pins
                     }),
@@ -680,7 +730,74 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                 },
             );
         }
-        PendingAction::AddMirror { .. } => {}
+        PendingAction::AddMirror {
+            slug,
+            category,
+            reference,
+        } => {
+            let Some(catalog) = app.catalog.clone() else {
+                return;
+            };
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                format!("adding {slug}"),
+                true,
+                move |progress| {
+                    let parsed = Slug::parse(&slug).map_err(|e| e.to_string())?;
+                    let category = crate::domain::ids::Category::parse(&category)
+                        .map_err(|e| e.to_string())?;
+                    let resolved = crate::app::add_remove::resolve_ref(
+                        &GhApi,
+                        &parsed,
+                        match reference.trim().is_empty() {
+                            true => None,
+                            false => Some(reference.trim()),
+                        },
+                    )?;
+                    let new = crate::app::add_remove::NewMirror {
+                        slug: parsed,
+                        category,
+                        reference: resolved,
+                        license: None,
+                    };
+                    let added = crate::app::add_remove::add(
+                        &root,
+                        &catalog,
+                        &new,
+                        &Http,
+                        &GhApi,
+                        &Default::default(),
+                        &mut |line| progress.progress(line),
+                    )?;
+                    Ok(format!(
+                        "added {} at `{}`; license {} — now set its pins (e)",
+                        added.slug, added.reference, added.license
+                    ))
+                },
+            );
+        }
+        PendingAction::EditMirror {
+            slug,
+            reference,
+            license,
+            pins,
+        } => {
+            let Some(catalog) = app.catalog.clone() else {
+                return;
+            };
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                format!("editing {slug}"),
+                true,
+                move |progress| {
+                    apply_edit(&root, &catalog, &slug, reference, license, pins, progress)
+                },
+            );
+        }
     }
 }
 
@@ -968,7 +1085,7 @@ fn copy_selection(app: &mut App) {
             .map(|mirror| format!("  - id: {}", mirror.slug.repo())),
         Tab::Hooks => app
             .selected_hook()
-            .map(|info| format!("      - id: {}", info.hook.id)),
+            .map(|row| format!("      - id: {}", row.id)),
         Tab::Doctor => None,
     };
     match copied {
@@ -1039,4 +1156,332 @@ fn git_dirty(root: &Path) -> bool {
     crate::infra::process::run(Some(root), "git", &["status", "--porcelain"])
         .map(|output| !output.stdout.trim().is_empty())
         .unwrap_or(false)
+}
+
+/// Routes a key into the add or edit dialog. Returns whether the key was
+/// consumed.
+#[allow(clippy::too_many_lines)]
+fn dialog_key(
+    app: &mut App,
+    key: &ratatui::crossterm::event::KeyEvent,
+    sender: &mpsc::Sender<Message>,
+) -> bool {
+    let mut consumed = false;
+    match app.overlay.clone() {
+        Overlay::AddDialog {
+            mut slug,
+            mut category,
+            mut reference,
+            mut focus,
+            mut error,
+        } => {
+            let fields = 3;
+            match key.code {
+                KeyCode::Esc => app.overlay = Overlay::None,
+                KeyCode::Tab | KeyCode::Down => focus = (focus + 1) % fields,
+                KeyCode::Up => focus = (focus + fields - 1) % fields,
+                KeyCode::Enter => {
+                    let problem = Slug::parse(slug.text.trim())
+                        .err()
+                        .map(|e| e.to_string())
+                        .or_else(|| {
+                            Category::parse(category.text.trim())
+                                .err()
+                                .map(|e| e.to_string())
+                        });
+                    match problem {
+                        Some(message) => error = Some(message),
+                        None => {
+                            let pending = PendingAction::AddMirror {
+                                slug: slug.text.trim().to_string(),
+                                category: category.text.trim().to_string(),
+                                reference: reference.text.trim().to_string(),
+                            };
+                            app.overlay = Overlay::None;
+                            run_pending(app, pending, sender);
+                        }
+                    }
+                }
+                KeyCode::Backspace => match focus {
+                    0 => slug.pop(),
+                    1 => category.pop(),
+                    _ => reference.pop(),
+                },
+                KeyCode::Char(character) if key.modifiers.is_empty() => match focus {
+                    0 => slug.push(character),
+                    1 => category.push(character),
+                    _ => reference.push(character),
+                },
+                _ => {}
+            }
+            app.overlay = Overlay::AddDialog {
+                slug,
+                category,
+                reference,
+                focus,
+                error,
+            };
+            consumed = true;
+        }
+        Overlay::EditMirror {
+            slug,
+            mut reference,
+            mut license,
+            mut pins,
+            mut new_pin,
+            mut focus,
+            original_license,
+            original_reference,
+            mut error,
+        } => {
+            let fields = 2 + pins.len() + 1;
+            let pin_focus = |focus: usize| focus.checked_sub(2);
+            match key.code {
+                KeyCode::Esc => app.overlay = Overlay::None,
+                KeyCode::Tab | KeyCode::Down => focus = (focus + 1) % fields,
+                KeyCode::Up => focus = (focus + fields - 1) % fields,
+                KeyCode::Char('n') => {
+                    pins.push((
+                        HookId::parse(&new_pin.text)
+                            .unwrap_or_else(|_| HookId::parse("new-hook").expect("constant")),
+                        Input::default(),
+                    ));
+                    new_pin.clear();
+                    focus = 2 + pins.len() - 1;
+                }
+                KeyCode::Char('x') if pin_focus(focus).is_some() => {
+                    let index = pin_focus(focus).expect("checked");
+                    if index < pins.len() {
+                        let _ = pins.remove(index);
+                        focus = focus.min(2 + pins.len());
+                    }
+                }
+                KeyCode::Enter => {
+                    let reference_text = reference.text.trim().to_string();
+                    let mut problem = if reference_text.is_empty() {
+                        Some("`ref` cannot be empty".to_string())
+                    } else {
+                        RefName::parse(&reference_text).err().map(|e| e.to_string())
+                    };
+                    // A new pin must read `hook: requirement`.
+                    if problem.is_none() && !new_pin.text.trim().is_empty() {
+                        problem = parse_new_pin(&new_pin.text).err().map(|e| e.to_string());
+                    }
+                    match problem {
+                        Some(message) => error = Some(message),
+                        None => {
+                            let mut next_pins = Pins::new();
+                            for (hook, value) in &pins {
+                                let text = value.text.trim().to_string();
+                                if text.is_empty() {
+                                    continue; // an emptied value removes the pin
+                                }
+                                next_pins.insert(hook.clone(), PinValue::One(text));
+                            }
+                            if !new_pin.text.trim().is_empty()
+                                && let Ok((hook, value)) = parse_new_pin(&new_pin.text)
+                            {
+                                next_pins.insert(hook, PinValue::One(value));
+                            }
+                            let reference_changed = reference_text != original_reference;
+                            let license_changed =
+                                license.text.trim() != original_license.clone().unwrap_or_default();
+                            let license_change = if !license_changed {
+                                None
+                            } else if license.text.trim().is_empty() {
+                                Some(None)
+                            } else {
+                                Some(Some(license.text.trim().to_string()))
+                            };
+                            let pending = PendingAction::EditMirror {
+                                slug: slug.clone(),
+                                reference: reference_changed
+                                    .then(|| RefName::parse(&reference_text).expect("validated")),
+                                license: license_change,
+                                pins: Some(next_pins),
+                            };
+                            app.overlay = Overlay::None;
+                            run_pending(app, pending, sender);
+                        }
+                    }
+                }
+                KeyCode::Backspace => match focus {
+                    0 => reference.pop(),
+                    1 => license.pop(),
+                    other => {
+                        if let Some(index) = pin_focus(other)
+                            && let Some((_, value)) = pins.get_mut(index)
+                        {
+                            value.pop();
+                        }
+                    }
+                },
+                KeyCode::Char(character) if key.modifiers.is_empty() => match focus {
+                    0 => reference.push(character),
+                    1 => license.push(character),
+                    other => {
+                        if let Some(index) = pin_focus(other)
+                            && let Some((_, value)) = pins.get_mut(index)
+                        {
+                            value.push(character);
+                        }
+                    }
+                },
+                _ => {}
+            }
+            app.overlay = Overlay::EditMirror {
+                slug,
+                reference,
+                license,
+                pins,
+                new_pin,
+                focus,
+                original_license,
+                original_reference,
+                error,
+            };
+            consumed = true;
+        }
+        _ => {}
+    }
+    consumed
+}
+
+/// `hook: requirement` from the new-pin field.
+fn parse_new_pin(text: &str) -> Result<(HookId, String), String> {
+    let (hook, value) = text
+        .trim()
+        .split_once(':')
+        .ok_or_else(|| format!("{text:?}: expected `hook: requirement`"))?;
+    let hook = HookId::parse(hook.trim()).map_err(|error| error.to_string())?;
+    let value = value.trim().to_string();
+    if value.is_empty() {
+        return Err(format!("{text:?}: the requirement is empty"));
+    }
+    Ok((hook, value))
+}
+
+/// Opens the in-place editor for the mirror under the cursor.
+fn open_mirror_editor(app: &mut App) -> Result<(), String> {
+    let Some(mirror) = app.selected_mirror() else {
+        return Err("no mirror selected".to_string());
+    };
+    let entry = &mirror.entry;
+    app.overlay = Overlay::EditMirror {
+        slug: mirror.slug.clone(),
+        reference: Input {
+            text: mirror.reference.clone(),
+        },
+        license: Input {
+            text: entry.license.clone().unwrap_or_default(),
+        },
+        pins: entry
+            .pins
+            .iter()
+            .map(|(hook, pin)| {
+                let value = match pin {
+                    PinValue::One(one) => one.clone(),
+                    PinValue::Many(many) => many.join(", "),
+                };
+                (
+                    hook.clone(),
+                    Input {
+                        text: value.clone(),
+                    },
+                )
+            })
+            .collect(),
+        new_pin: Input::default(),
+        focus: 0,
+        original_license: entry.license.clone(),
+        original_reference: mirror.reference.clone(),
+        error: None,
+    };
+    Ok(())
+}
+
+/// Applies an edit-mirror confirmation: verified manifest edit, re-sync when
+/// the ref moved, rebuild.
+fn apply_edit(
+    root: &Path,
+    catalog: &Catalog,
+    slug: &Slug,
+    reference: Option<RefName>,
+    license: Option<Option<String>>,
+    pins: Option<Pins>,
+    progress: &OpSender,
+) -> Result<String, String> {
+    let mirror = catalog.mirror(slug).ok_or("mirror vanished")?;
+    let mut changes: Vec<crate::app::edit::Change> = Vec::new();
+    let mut ref_moved = false;
+    if let Some(reference) = &reference
+        && reference.as_str() != mirror.reference
+    {
+        changes.push(crate::app::edit::Change::SetRef {
+            slug: slug.clone(),
+            reference: reference.clone(),
+        });
+        ref_moved = true;
+    }
+    if let Some(license) = &license {
+        changes.push(crate::app::edit::Change::SetLicense {
+            slug: slug.clone(),
+            license: license.clone(),
+        });
+    }
+    if let Some(pins) = &pins {
+        changes.push(crate::app::edit::Change::SetPins {
+            slug: slug.clone(),
+            pins: pins.clone(),
+        });
+    }
+    if changes.is_empty() {
+        return Ok("nothing to change".to_string());
+    }
+    let text = crate::app::load::manifest_text(root).map_err(|error| error.to_string())?;
+    let edit =
+        crate::app::edit::ManifestEdit::plan(&text, &changes).map_err(|error| error.to_string())?;
+    edit.write(&paths::manifest_path(root))
+        .map_err(|error| error.to_string())?;
+    progress.progress("mirrors.yaml updated");
+
+    let summary = match ref_moved {
+        true => {
+            let mut updated = mirror.clone();
+            updated.reference = reference.expect("checked").to_string();
+            let synced = crate::app::sync::run(
+                root,
+                &catalog.manifest,
+                &updated,
+                &Http,
+                &GhApi,
+                &Default::default(),
+                &mut |line| progress.progress(line),
+            )
+            .map_err(|error| format!("{}: {error}", slug))?;
+            format!(
+                "{}: moved to `{}` ({} files)",
+                synced.slug,
+                synced.reference,
+                synced.written.len()
+            )
+        }
+        false => format!("{}: mirrors.yaml updated", slug),
+    };
+    let license_texts = crate::app::load::license_texts(root, catalog);
+    let generation = crate::app::build::generate(catalog, &license_texts);
+    if !generation.is_ok() {
+        return Err(format!(
+            "{} — the build still refuses:\n{}",
+            summary,
+            generation
+                .errors()
+                .iter()
+                .map(|finding| finding.line())
+                .collect::<Vec<_>>()
+                .join("\n")
+        ));
+    }
+    let written = crate::app::build::write(root, &generation).map_err(|error| error.to_string())?;
+    Ok(format!("{summary}; rebuilt {} outputs", written.len()))
 }

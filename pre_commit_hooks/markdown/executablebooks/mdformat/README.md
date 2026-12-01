@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/executab
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/executablebooks/mdformat/tags
+- **Diff since last sync:** https://github.com/executablebooks/mdformat/compare/1.0.0...master
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/executablebooks/mdformat/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

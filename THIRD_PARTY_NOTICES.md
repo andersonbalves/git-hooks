@@ -20,16 +20,16 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [pre-commit/pygrep-hooks](https://github.com/pre-commit/pygrep-hooks) | `pre_commit_hooks/commons/pre-commit/pygrep-hooks/` | `v1.10.0` (`3a6eb0fadf60`) | `MIT` |
 | [streetsidesoftware/cspell-cli](https://github.com/streetsidesoftware/cspell-cli) | `pre_commit_hooks/commons/streetsidesoftware/cspell-cli/` | `v10.5.0` (`30de585c7ffa`) | `MIT` |
 | [google/yamlfmt](https://github.com/google/yamlfmt) | `pre_commit_hooks/config/google/yamlfmt/` | `v0.21.0` (`21ca5323a9c8`) | `Apache-2.0` |
-| [python-jsonschema/check-jsonschema](https://github.com/python-jsonschema/check-jsonschema) | `pre_commit_hooks/config/python-jsonschema/check-jsonschema/` | `0.39.0` (`a76b92851fc9`) | `Apache-2.0` |
+| [python-jsonschema/check-jsonschema](https://github.com/python-jsonschema/check-jsonschema) | `pre_commit_hooks/config/python-jsonschema/check-jsonschema/` | `0.40.0` (`5cd68003238a`) | `Apache-2.0` |
 | [rhysd/actionlint](https://github.com/rhysd/actionlint) | `pre_commit_hooks/config/rhysd/actionlint/` | `v1.7.12` (`914e7df21a07`) | `MIT` |
-| [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.11` (`a8ee1c49faec`) | `Apache-2.0` |
+| [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.12` (`f77bbb866c03`) | `Apache-2.0` |
 | [biomejs/pre-commit](https://github.com/biomejs/pre-commit) | `pre_commit_hooks/javascript/biomejs/pre-commit/` | `v2.6.9` (`53e7cebd064f`) | `Apache-2.0 OR MIT` |
 | [pre-commit/mirrors-eslint](https://github.com/pre-commit/mirrors-eslint) | `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/` | `v10.16.0` (`3b1ad41f0c7d`) | `MIT` |
 | [pre-commit/mirrors-prettier](https://github.com/pre-commit/mirrors-prettier) | `pre_commit_hooks/javascript/pre-commit/mirrors-prettier/` | `v4.0.0-alpha.8` (`f12edd9c7be1`) | `MIT` |
 | [DavidAnson/markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) | `pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2/` | `v0.24.2` (`d4df4cec471c`) | `MIT` |
 | [amperser/proselint](https://github.com/amperser/proselint) | `pre_commit_hooks/markdown/amperser/proselint/` | `v0.16.0` (`a83a61649998`) | `BSD-3-Clause` |
 | [executablebooks/mdformat](https://github.com/executablebooks/mdformat) | `pre_commit_hooks/markdown/executablebooks/mdformat/` | `1.0.0` (`82912cdaea4f`) | `MIT` |
-| [lycheeverse/lychee](https://github.com/lycheeverse/lychee) | `pre_commit_hooks/markdown/lycheeverse/lychee/` | `f10ac2774dac100dfdbf014647487520a8ffe08d` (`f10ac2774dac`) | `Apache-2.0 OR MIT` |
+| [lycheeverse/lychee](https://github.com/lycheeverse/lychee) | `pre_commit_hooks/markdown/lycheeverse/lychee/` | `lychee-v0.24.2` (`2bba271688c1`) | `Apache-2.0 OR MIT` |
 | [tcort/markdown-link-check](https://github.com/tcort/markdown-link-check) | `pre_commit_hooks/markdown/tcort/markdown-link-check/` | `v3.15.0` (`275c27c5035a`) | `ISC` |
 | [kynan/nbstripout](https://github.com/kynan/nbstripout) | `pre_commit_hooks/notebooks/kynan/nbstripout/` | `0.9.2` (`512fa4ac6e46`) | `MIT` |
 | [nbQA-dev/nbQA](https://github.com/nbQA-dev/nbQA) | `pre_commit_hooks/notebooks/nbQA-dev/nbQA/` | `1.10.0` (`32aa5f28a7ce`) | `MIT` |

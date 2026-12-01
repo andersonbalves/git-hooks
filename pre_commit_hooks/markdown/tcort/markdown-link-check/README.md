@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/tcort/ma
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/tcort/markdown-link-check/tags
+- **Diff since last sync:** https://github.com/tcort/markdown-link-check/compare/v3.15.0...master
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/tcort/markdown-link-check/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

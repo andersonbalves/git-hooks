@@ -13,7 +13,7 @@ use ratatui::widgets::{
 use crate::domain::check::Decision;
 use crate::domain::finding::Severity;
 use crate::tui::keys::{self, Action, Context};
-use crate::tui::state::{App, Overlay, OwnedMirrorRow, Tab, WizardStep};
+use crate::tui::state::{App, HooksRow, Overlay, OwnedMirrorRow, Tab, WizardStep};
 use ratatui::style::Color;
 
 use crate::theme::ColorKey;
@@ -328,46 +328,55 @@ fn hooks_tab(frame: &mut Frame, app: &mut App, area: Rect) {
 }
 
 fn hook_list(frame: &mut Frame, app: &mut App, area: Rect) {
-    let rows: Vec<(String, String, String)> = app
-        .filtered_hooks()
-        .iter()
-        .map(|info| {
-            (
-                info.hook.id.to_string(),
-                info.hook.language().to_string(),
-                info.category.to_string(),
-            )
-        })
-        .collect();
+    let tree = app.hooks_tree();
     let inner_height = area.height.saturating_sub(2) as usize;
     let (cursor, mut offset) = (app.hooks.cursor, app.hooks.offset);
-    scroll_offset(cursor, &mut offset, inner_height, rows.len());
+    scroll_offset(cursor, &mut offset, inner_height, tree.len());
     app.hooks.offset = offset;
 
-    let items: Vec<ListItem> = rows
+    let items: Vec<ListItem> = tree
         .iter()
         .enumerate()
-        .skip(app.hooks.offset)
+        .skip(offset)
         .take(inner_height)
-        .map(|(index, (id, language, category))| {
+        .map(|(index, row)| {
             let selected = index == app.hooks.cursor;
-            ListItem::new(Line::from(vec![
-                styled(app, ColorKey::Base, pad(id, 34)),
-                Span::raw(" "),
-                styled(app, ColorKey::Muted, pad(language, 8)),
-                Span::raw(" "),
-                styled(app, ColorKey::Pending, category.clone()),
-            ]))
-            .style(match selected {
+            let line = match row {
+                HooksRow::Group {
+                    label,
+                    depth,
+                    folded,
+                    count,
+                    ..
+                } => {
+                    let marker = if *folded { "▸" } else { "▾" };
+                    let indent = "  ".repeat(*depth);
+                    Line::from(vec![
+                        styled(
+                            app,
+                            ColorKey::Header,
+                            format!("{indent}{marker} {}", label.clone()),
+                        ),
+                        styled(app, ColorKey::Muted, format!("  {}", count)),
+                    ])
+                }
+                HooksRow::Leaf(row) => Line::from(vec![
+                    styled(app, ColorKey::Base, pad(&format!("    {}", row.id), 38)),
+                    Span::raw(" "),
+                    styled(app, ColorKey::Muted, row.language.clone()),
+                ]),
+            };
+            ListItem::new(line).style(match selected {
                 true => Style::default().bg(paint(app, ColorKey::Accent)),
                 false => Style::default(),
             })
         })
         .collect();
 
+    let hooks = app.filtered_hooks().len();
     let title = match app.filter.text.is_empty() {
-        true => format!("hooks ({})", rows.len()),
-        false => format!("hooks /{} ({})", app.filter.text, rows.len()),
+        true => format!("hooks ({})", hooks),
+        false => format!("hooks /{} ({} of {})", app.filter.text, hooks, tree.len()),
     };
     let block = Block::bordered()
         .title(styled(app, ColorKey::Header, title))
@@ -378,58 +387,53 @@ fn hook_list(frame: &mut Frame, app: &mut App, area: Rect) {
 fn hook_details(frame: &mut Frame, app: &App, area: Rect) {
     let mut lines: Vec<Line> = Vec::new();
     match app.selected_hook() {
-        None => lines.push(styled(app, ColorKey::Muted, "no hooks match the filter").into()),
-        Some(info) => {
-            let hook = info.hook;
-            lines.push(Line::from(styled(
+        None => lines.push(
+            styled(
                 app,
-                ColorKey::Title,
-                hook.id.to_string(),
-            )));
-            lines.push(Line::from(styled(app, ColorKey::Muted, hook.name())));
+                ColorKey::Muted,
+                "select a hook; enter folds or unfolds the group under the cursor",
+            )
+            .into(),
+        ),
+        Some(row) => {
+            lines.push(Line::from(styled(app, ColorKey::Title, row.id.to_string())));
+            lines.push(Line::from(styled(app, ColorKey::Muted, row.name.clone())));
             lines.push(Line::from(""));
-            lines.push(field(app, "description", hook.description()));
-            lines.push(field(app, "language", hook.language()));
-            lines.push(field(
-                app,
-                "entry",
-                &match hook.entry() {
-                    Some(entry) => format!("{entry} {}", hook.args().join(" ")),
-                    None => hook.args().join(" "),
-                },
-            ));
+            lines.push(field(app, "description", &row.description));
+            lines.push(field(app, "language", &row.language));
+            lines.push(field(app, "entry", &row.entry));
             lines.push(field(
                 app,
                 "stages",
-                &match hook.stages().is_empty() {
+                &match row.stages.is_empty() {
                     true => "all".to_string(),
-                    false => hook.stages().join(", "),
+                    false => row.stages.join(", "),
                 },
             ));
             lines.push(field(
                 app,
                 "pass_filenames",
-                &hook.pass_filenames().to_string(),
+                &row.pass_filenames.to_string(),
             ));
-            lines.push(field(app, "always_run", &hook.always_run().to_string()));
-            match &info.mirror {
-                Some(mirror) => {
-                    lines.push(field(
-                        app,
-                        "source",
-                        &format!("{} ({})", mirror.slug, mirror.reference),
-                    ));
-                    lines.push(field(app, "license", &mirror.license));
-                }
-                None => lines.push(field(app, "source", "original, proprietary")),
+            lines.push(field(app, "always_run", &row.always_run.to_string()));
+            if row.is_mirror {
+                lines.push(field(
+                    app,
+                    "source",
+                    &format!("{} ({})", row.source_label, row.source_reference),
+                ));
+                lines.push(field(app, "license", &row.license));
+            } else {
+                lines.push(field(app, "source", "original, proprietary"));
             }
-            let dependencies = hook.additional_dependencies();
-            if !dependencies.is_empty() {
+            if !row.dependencies.is_empty() {
                 lines.push(styled(app, ColorKey::HelpGroup, "installs").into());
-                for dependency in dependencies {
+                for dependency in &row.dependencies {
                     lines.push(styled(app, ColorKey::Base, format!("  {dependency}")).into());
                 }
             }
+            lines.push(Line::from(""));
+            lines.push(field(app, "directory", &row.source_dir));
         }
     }
     render_pane(frame, app, area, "hook", lines);
@@ -570,6 +574,27 @@ fn draw_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
         }
         Overlay::Wizard { step, .. } => wizard_overlay(frame, app, area, &step),
         Overlay::Confirm { title, lines, .. } => confirm_overlay(frame, app, area, &title, &lines),
+        Overlay::AddDialog {
+            slug,
+            category,
+            reference,
+            focus,
+            error,
+        } => add_dialog(
+            frame, app, area, &slug, &category, &reference, focus, &error,
+        ),
+        Overlay::EditMirror {
+            slug,
+            reference,
+            license,
+            pins,
+            new_pin,
+            focus,
+            error,
+            ..
+        } => edit_mirror_overlay(
+            frame, app, area, &slug, &reference, &license, &pins, &new_pin, focus, &error,
+        ),
         Overlay::Reader {
             title,
             lines,
@@ -791,6 +816,122 @@ fn confirm_overlay(frame: &mut Frame, app: &App, area: Rect, title: &str, lines:
     text.push(styled(app, ColorKey::Key, "enter confirms · esc cancels").into());
     let block = overlay_block(app, &format!("{title} — enter confirms"));
     frame.render_widget(Paragraph::new(text).block(block), popup);
+}
+
+fn input_field<'a>(app: &'a App, label: &str, text: &str, focused: bool) -> Line<'a> {
+    let marker = match focused {
+        true => "> ",
+        false => "  ",
+    };
+    let cursor = match focused {
+        true => "\u{2588}",
+        false => "",
+    };
+    Line::from(vec![
+        styled(app, ColorKey::Muted, format!("{marker}{label:<11}")),
+        styled(app, ColorKey::Base, format!("{text}{cursor}")),
+    ])
+}
+
+fn add_dialog(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    slug: &crate::tui::state::Input,
+    category: &crate::tui::state::Input,
+    reference: &crate::tui::state::Input,
+    focus: usize,
+    error: &Option<String>,
+) {
+    let popup = centered(area, 55, 32);
+    frame.render_widget(Clear, popup);
+    let fields = [
+        ("<owner>/<repo>", slug),
+        ("category", category),
+        ("ref (empty=new)", reference),
+    ];
+    let mut lines: Vec<Line> = Vec::new();
+    for (index, (label, input)) in fields.iter().enumerate() {
+        lines.push(input_field(app, label, &input.text, index == focus));
+    }
+    lines.push(Line::from(""));
+    match error {
+        Some(message) => lines.push(styled(app, ColorKey::Error, message.clone()).into()),
+        None => lines.push(
+            styled(
+                app,
+                ColorKey::Muted,
+                "tab cycles \u{b7} enter adds \u{b7} esc cancels",
+            )
+            .into(),
+        ),
+    }
+    let block = overlay_block(app, "add a mirror");
+    frame.render_widget(Paragraph::new(lines).block(block), popup);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn edit_mirror_overlay(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    slug: &crate::domain::ids::Slug,
+    reference: &crate::tui::state::Input,
+    license: &crate::tui::state::Input,
+    pins: &[(crate::domain::ids::HookId, crate::tui::state::Input)],
+    new_pin: &crate::tui::state::Input,
+    focus: usize,
+    error: &Option<String>,
+) {
+    let popup = centered(area, 60, 70);
+    frame.render_widget(Clear, popup);
+    let mut lines: Vec<Line> = vec![
+        input_field(app, "ref", &reference.text, focus == 0),
+        input_field(app, "license", &license.text, focus == 1),
+        Line::from(""),
+        styled(
+            app,
+            ColorKey::HelpGroup,
+            "pins \u{2014} x removes the focused one",
+        )
+        .into(),
+    ];
+    for (index, (hook, input)) in pins.iter().enumerate() {
+        let focused = focus == 2 + index;
+        let marker = match focused {
+            true => "> ",
+            false => "  ",
+        };
+        let cursor = match focused {
+            true => "\u{2588}",
+            false => "",
+        };
+        lines.push(Line::from(vec![
+            styled(app, ColorKey::Muted, marker),
+            styled(app, ColorKey::Base, format!("{:<34}", hook.to_string())),
+            styled(app, ColorKey::Base, format!("{}{cursor}", input.text)),
+        ]));
+    }
+    lines.push(input_field(
+        app,
+        "new pin",
+        &format!("hook: req \u{2014} {}", new_pin.text),
+        focus == 2 + pins.len(),
+    ));
+    lines.push(Line::from(""));
+    match error {
+        Some(message) => lines.push(styled(app, ColorKey::Error, message.clone()).into()),
+        None => lines.push(
+            styled(
+                app,
+                ColorKey::Muted,
+                "tab cycles \u{b7} n new pin \u{b7} x remove \u{b7} enter saves \u{b7} esc cancels",
+            )
+            .into(),
+        ),
+    }
+    let block = overlay_block(app, &format!("edit {}", slug));
+    frame.render_widget(Paragraph::new(lines).block(block), popup);
 }
 
 fn reader_overlay(

@@ -245,25 +245,28 @@ count. `theme list` prints every color role with a swatch and its purpose;
 
 Run without a subcommand. Three tabs, `1`/`2`/`3` or `Tab`:
 
-- **Mirrors** — the list with a filter (`/`), status symbols and a details
-  pane (upstream, pinned ref and target, commit, sync date, license, pins
-  with the proposed bump, dropped hooks). `u` opens the update wizard
-  (choose the target, review the diff, toggle the pin bumps, confirm);
-  `U` updates every outdated mirror in one verified edit; `d` shows the
-  upstream compare in a scrollable reader; `r`/`R` check one or all;
-  `s` re-syncs; `x` removes after confirmation; `o` opens the upstream in a
-  browser; `y` copies the slug.
-- **Hooks** — all exported hooks with search over id, name, description,
-  language and category; the detail pane shows what pre-commit will run;
-  `y` copies the consumer snippet (`      - id: ...`).
-- **Doctor** — the findings from `doctor`, with `f` applying the available
-  fix and `g` rebuilding.
+- **Mirrors** — alphabetical, with a filter (`/`), status symbols and a
+  details pane (upstream, pinned ref and target, commit, sync date,
+  license, pins with the proposed bump, dropped hooks). `u` opens the
+  update wizard (choose the target, review the diff, toggle the pin bumps,
+  confirm); `U` updates every outdated mirror in one verified edit; `d`
+  shows the upstream compare in a scrollable reader; `r`/`R` check one or
+  all; `s` re-syncs; `a` adds a mirror (slug, category, ref); `p` edits the
+  mirror in place — ref, license and pins, then sync + rebuild; `x` removes
+  after confirmation; `o` opens the upstream in a browser; `y` copies the
+  slug; `e` opens `mirrors.yaml` in `$EDITOR`; `g` builds.
+- **Hooks** — a tree: category → source → hooks, with `h`/`l` (or `enter`
+  on a group) folding and unfolding and search over id, name, description
+  and language. The detail pane shows what pre-commit will run; `y` copies
+  the consumer snippet (`      - id: ...`).
+- **Doctor** — the findings from `doctor`, `r`/`R` re-runs them, `enter`
+  opens the full detail of a finding, `f` applies the available fix and
+  `g` rebuilds.
 
 Global keys: `?` help (grouped, with the symbol legend), `:` command
 palette (searchable, runs any action), `t` theme picker with live preview
-(`Enter` persists to `config.toml`), `e` opens `mirrors.yaml` in `$EDITOR`
-(the interface suspends and reloads on return), `g` builds, `j`/`k` or
-arrows move, `gg`/`G` jump, `Ctrl-d`/`Ctrl-u` half page, `q` quits, `Esc`
+(`Enter` persists to `config.toml`), `g` builds from any tab, `j`/`k` or
+arrows move, `home`/`G` jump, `Ctrl-d`/`Ctrl-u` half page, `q` quits, `Esc`
 closes whatever is open. Nothing is written without a preview and a
 confirmation; every long operation shows a spinner, streams its progress
 into the log line and can fail without losing the interface.

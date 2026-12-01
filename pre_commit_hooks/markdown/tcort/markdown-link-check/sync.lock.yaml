@@ -3,6 +3,7 @@
 ref: v3.15.0
 commit: 275c27c5035a5b4a656fe0e21a4c1403c118c767
 synced: "2026-11-28"
+branch: master
 license: ISC
 files:
   ".pre-commit-hooks.yaml": a68bce109688e4c83ece59a9a96eb5dc170677fb6505a52d0a60d8246ee63e6d

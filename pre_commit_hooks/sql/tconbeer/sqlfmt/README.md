@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/tconbeer
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/tconbeer/sqlfmt/tags
+- **Diff since last sync:** https://github.com/tconbeer/sqlfmt/compare/v0.32.0...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/tconbeer/sqlfmt/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

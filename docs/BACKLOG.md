@@ -89,8 +89,8 @@ against the corporate proxies: cached/air-gapped database modes
   reachable (currently only the branch compare link comes from the API).
 - Skill asset: `.pre-commit-config.yaml` renderer that emits the consumer
   config directly from the catalog (currently assembled by the skill).
-- TUI: pins editor inside the interface (currently `e` opens mirrors.yaml),
-  batch update from the wizard, add-mirror dialog.
+- TUI: batch update from the update wizard (currently `U` applies the
+  default targets; per-mirror target choice is in the wizard already).
 
 ## Small items
 

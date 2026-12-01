@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/sqlfluff
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/sqlfluff/sqlfluff/tags
+- **Diff since last sync:** https://github.com/sqlfluff/sqlfluff/compare/4.5.0...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/sqlfluff/sqlfluff/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

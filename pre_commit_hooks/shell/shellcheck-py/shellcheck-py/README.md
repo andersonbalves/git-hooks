@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/shellche
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/shellcheck-py/shellcheck-py/tags
+- **Diff since last sync:** https://github.com/shellcheck-py/shellcheck-py/compare/v0.11.0.1...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/shellcheck-py/shellcheck-py/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

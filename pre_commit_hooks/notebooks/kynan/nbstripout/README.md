@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/kynan/nb
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/kynan/nbstripout/tags
+- **Diff since last sync:** https://github.com/kynan/nbstripout/compare/0.9.2...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/kynan/nbstripout/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

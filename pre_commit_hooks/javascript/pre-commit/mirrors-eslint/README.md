@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/pre-comm
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/pre-commit/mirrors-eslint/tags
+- **Diff since last sync:** https://github.com/pre-commit/mirrors-eslint/compare/v10.16.0...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/pre-commit/mirrors-eslint/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

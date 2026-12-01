@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/scop/pre
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/scop/pre-commit-shfmt/tags
+- **Diff since last sync:** https://github.com/scop/pre-commit-shfmt/compare/v3.14.1-1...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/scop/pre-commit-shfmt/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

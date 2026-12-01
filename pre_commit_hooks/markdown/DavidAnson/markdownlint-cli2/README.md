@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/DavidAns
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/DavidAnson/markdownlint-cli2/tags
+- **Diff since last sync:** https://github.com/DavidAnson/markdownlint-cli2/compare/v0.24.2...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/DavidAnson/markdownlint-cli2/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

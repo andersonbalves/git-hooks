@@ -117,38 +117,39 @@ mirrors:
   # python-jsonschema/check-jsonschema
   python-jsonschema/check-jsonschema:
     category: config
-    ref: 0.39.0
+    ref: 0.40.0
     license: Apache-2.0
     pins:
-      check-jsonschema: check-jsonschema==0.39.0
-      check-metaschema: check-jsonschema==0.39.0
-      check-azure-pipelines: check-jsonschema==0.39.0
-      check-bamboo-spec: check-jsonschema==0.39.0
-      check-bitbucket-pipelines: check-jsonschema==0.39.0
-      check-buildkite: check-jsonschema==0.39.0
-      check-changie: check-jsonschema==0.39.0
-      check-circle-ci: check-jsonschema==0.39.0
-      check-citation-file-format: check-jsonschema==0.39.0
-      check-cloudbuild: check-jsonschema==0.39.0
-      check-codecov: check-jsonschema==0.39.0
-      check-compose-spec: check-jsonschema==0.39.0
-      check-dependabot: check-jsonschema==0.39.0
-      check-drone-ci: check-jsonschema==0.39.0
-      check-github-actions: check-jsonschema==0.39.0
-      check-github-discussion: check-jsonschema==0.39.0
-      check-github-issue-config: check-jsonschema==0.39.0
-      check-github-issue-forms: check-jsonschema==0.39.0
-      check-github-workflows: check-jsonschema==0.39.0
-      check-gitlab-ci: check-jsonschema==0.39.0
-      check-meltano: check-jsonschema==0.39.0
-      check-mergify: check-jsonschema==0.39.0
-      check-readthedocs: check-jsonschema==0.39.0
-      check-renovate: check-jsonschema==0.39.0
-      check-snapcraft: check-jsonschema==0.39.0
-      check-taskfile: check-jsonschema==0.39.0
-      check-travis: check-jsonschema==0.39.0
-      check-woodpecker-ci: check-jsonschema==0.39.0
-      check-github-workflows-require-timeout: check-jsonschema==0.39.0
+      check-jsonschema: [check-jsonschema==0.40.0]
+      check-metaschema: [check-jsonschema==0.40.0]
+      check-azure-pipelines: [check-jsonschema==0.40.0]
+      check-bamboo-spec: [check-jsonschema==0.40.0]
+      check-bitbucket-pipelines: [check-jsonschema==0.40.0]
+      check-buildkite: [check-jsonschema==0.40.0]
+      check-changie: [check-jsonschema==0.40.0]
+      check-circle-ci: [check-jsonschema==0.40.0]
+      check-citation-file-format: [check-jsonschema==0.40.0]
+      check-cloudbuild: [check-jsonschema==0.40.0]
+      check-codecov: [check-jsonschema==0.40.0]
+      check-compose-spec: [check-jsonschema==0.40.0]
+      check-dependabot: [check-jsonschema==0.40.0]
+      check-drone-ci: [check-jsonschema==0.40.0]
+      check-github-actions: [check-jsonschema==0.40.0]
+      check-github-discussion: [check-jsonschema==0.40.0]
+      check-github-issue-config: [check-jsonschema==0.40.0]
+      check-github-issue-forms: [check-jsonschema==0.40.0]
+      check-github-workflows: [check-jsonschema==0.40.0]
+      check-gitlab-ci: [check-jsonschema==0.40.0]
+      check-meltano: [check-jsonschema==0.40.0]
+      check-mergify: [check-jsonschema==0.40.0]
+      check-readthedocs: [check-jsonschema==0.40.0]
+      check-renovate: [check-jsonschema==0.40.0]
+      check-snapcraft: [check-jsonschema==0.40.0]
+      check-taskfile: [check-jsonschema==0.40.0]
+      check-travis: [check-jsonschema==0.40.0]
+      check-woodpecker-ci: [check-jsonschema==0.40.0]
+      check-github-workflows-require-timeout: [check-jsonschema==0.40.0]
+      check-github-funding: [check-jsonschema==0.40.0]
   # rhysd/actionlint
   rhysd/actionlint:
     category: config
@@ -159,12 +160,12 @@ mirrors:
   # bridgecrewio/checkov
   bridgecrewio/checkov:
     category: iac
-    ref: 3.4.11
+    ref: 3.4.12
     license: Apache-2.0
     pins:
-      checkov: checkov==3.4.11
-      checkov_diff: checkov==3.4.11
-      checkov_secrets: checkov==3.4.11
+      checkov: [checkov==3.4.12]
+      checkov_diff: [checkov==3.4.12]
+      checkov_secrets: [checkov==3.4.12]
   # biomejs/pre-commit
   biomejs/pre-commit:
     category: javascript
@@ -211,7 +212,7 @@ mirrors:
   # lycheeverse/lychee
   lycheeverse/lychee:
     category: markdown
-    ref: f10ac2774dac100dfdbf014647487520a8ffe08d
+    ref: lychee-v0.24.2
     license: Apache-2.0 OR MIT
     drop:
       - id: lychee

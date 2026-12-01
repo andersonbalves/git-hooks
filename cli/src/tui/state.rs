@@ -3,7 +3,7 @@
 //!
 //! The state is plain data, so transitions are testable without a terminal.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -12,6 +12,7 @@ use crate::domain::catalog::{Catalog, Mirror};
 use crate::domain::check::Decision;
 use crate::domain::finding::Finding;
 use crate::domain::ids::{HookId, Slug};
+use crate::domain::manifest::Pins;
 use crate::domain::policy::Export;
 use crate::infra::user_config::Symbols;
 use crate::theme::Theme;
@@ -56,6 +57,28 @@ pub enum Overlay {
     Wizard {
         slug: Slug,
         step: WizardStep,
+    },
+    /// Create a mirror from three fields.
+    AddDialog {
+        slug: Input,
+        category: Input,
+        reference: Input,
+        focus: usize,
+        error: Option<String>,
+    },
+    /// Edit an existing mirror's ref, license and pins in place.
+    EditMirror {
+        slug: Slug,
+        reference: Input,
+        license: Input,
+        /// The pins as they are being edited; absent rows are removed.
+        pins: Vec<(HookId, Input)>,
+        /// An empty scratch row for a new pin, written `hook: requirement`.
+        new_pin: Input,
+        focus: usize,
+        original_license: Option<String>,
+        original_reference: String,
+        error: Option<String>,
     },
     Confirm {
         title: String,
@@ -119,6 +142,55 @@ pub enum PendingAction {
     },
     /// Sync the mirror at its pinned ref.
     Sync(Slug),
+    /// Apply an in-place mirror edit (ref, license, pins).
+    EditMirror {
+        slug: Slug,
+        /// Set when the ref changed.
+        reference: Option<crate::domain::ids::RefName>,
+        /// `Some(None)` clears the license override, `Some(Some(x))` sets it.
+        license: Option<Option<String>>,
+        /// The whole pins map after the edit.
+        pins: Option<Pins>,
+    },
+}
+
+/// A hook as the interface shows it: an owned snapshot, so tree rows,
+/// cursors and dialogs never borrow the catalog.
+#[derive(Debug, Clone, PartialEq)]
+pub struct HookRow {
+    pub id: HookId,
+    pub name: String,
+    pub description: String,
+    pub language: String,
+    pub entry: String,
+    pub args: Vec<String>,
+    pub stages: Vec<String>,
+    pub dependencies: Vec<String>,
+    pub pass_filenames: bool,
+    pub always_run: bool,
+    pub category: String,
+    /// Directory of the source, `/`-separated.
+    pub source_dir: String,
+    /// The mirror's slug, or `originals`.
+    pub source_label: String,
+    pub source_reference: String,
+    pub license: String,
+    pub is_mirror: bool,
+}
+
+/// One row of the hooks tree: a foldable group or a selectable hook.
+#[derive(Debug, Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)]
+pub enum HooksRow {
+    Group {
+        label: String,
+        /// Fold key: a category, or `category/source`.
+        key: String,
+        depth: usize,
+        folded: bool,
+        count: usize,
+    },
+    Leaf(HookRow),
 }
 
 /// A line editor for filters, dialogs and the palette.
@@ -179,6 +251,8 @@ pub struct App {
     pub filtering: bool,
 
     pub overlay: Overlay,
+    /// Folded group keys of the hooks tree: a category, or `category/source`.
+    pub hooks_collapsed: HashSet<String>,
     pub log: Vec<String>,
     pub busy: Option<Busy>,
     pub should_quit: bool,
@@ -243,6 +317,7 @@ impl App {
             filter: Input::default(),
             filtering: false,
             overlay: Overlay::None,
+            hooks_collapsed: HashSet::new(),
             log: Vec::new(),
             busy: None,
             should_quit: false,
@@ -302,12 +377,12 @@ impl App {
         }
     }
 
-    /// The visible mirror rows, after the filter.
+    /// The visible mirror rows, after the filter, alphabetical by slug.
     pub fn filtered_mirrors(&self) -> Vec<MirrorRow<'_>> {
         let Some(catalog) = &self.catalog else {
             return Vec::new();
         };
-        catalog
+        let mut rows: Vec<MirrorRow<'_>> = catalog
             .mirrors
             .iter()
             .filter(|mirror| self.filter.matches(mirror.slug.as_str()))
@@ -323,7 +398,9 @@ impl App {
                     .unwrap_or(0),
                 mirror,
             })
-            .collect()
+            .collect();
+        rows.sort_by(|a, b| a.mirror.slug.cmp(&b.mirror.slug));
+        rows
     }
 
     /// The selected mirror, if any.
@@ -334,31 +411,153 @@ impl App {
 
     /// The visible hook rows after the filter: `(hook, source directory,
     /// category, mirror slug)`.
-    pub fn filtered_hooks(&self) -> Vec<crate::app::render::HookInfo<'_>> {
+    pub fn filtered_hooks(&self) -> Vec<HookRow> {
+        self.hooks_tree()
+            .into_iter()
+            .filter_map(|row| match row {
+                HooksRow::Leaf(row) => Some(row),
+                HooksRow::Group { .. } => None,
+            })
+            .collect()
+    }
+
+    /// The hooks tab as a tree: category → source → hooks. Categories and
+    /// sources sort alphabetically; hooks keep the file's order. A filter
+    /// flattens the tree to the paths leading to matching hooks. Groups fold
+    /// through `hooks_collapsed`.
+    pub fn hooks_tree(&self) -> Vec<HooksRow> {
         let Some(catalog) = &self.catalog else {
             return Vec::new();
         };
         let Some(export) = &self.export else {
             return Vec::new();
         };
+        let filtering = !self.filter.text.is_empty();
+        let leaf_matches = |row: &HookRow| {
+            self.filter.matches(row.id.as_str())
+                || self.filter.matches(&row.name)
+                || self.filter.matches(&row.description)
+                || self.filter.matches(&row.language)
+        };
+
         let groups = crate::app::render::groups(catalog, export);
-        groups
-            .into_iter()
-            .flatten()
-            .filter(|info| {
-                self.filter.matches(info.hook.id.as_str())
-                    || self.filter.matches(info.hook.name())
-                    || self.filter.matches(info.hook.description())
-                    || self.filter.matches(info.hook.language())
-                    || self.filter.matches(info.category)
-            })
-            .collect()
+        let mut categories: Vec<&str> = groups.iter().map(|group| group[0].category).collect();
+        categories.sort();
+        categories.dedup();
+
+        let snapshot = |info: &crate::app::render::HookInfo| HookRow {
+            id: info.hook.id.clone(),
+            name: info.hook.name().to_string(),
+            description: info.hook.description().to_string(),
+            language: info.hook.language().to_string(),
+            entry: match info.hook.entry() {
+                Some(entry) => format!("{entry} {}", info.hook.args().join(" ")),
+                None => info.hook.args().join(" "),
+            },
+            args: info.hook.args(),
+            stages: info.hook.stages(),
+            dependencies: info.hook.additional_dependencies(),
+            pass_filenames: info.hook.pass_filenames(),
+            always_run: info.hook.always_run(),
+            category: info.category.to_string(),
+            source_dir: info.source.rel.clone(),
+            source_label: match &info.mirror {
+                Some(mirror) => mirror.slug.to_string(),
+                None => "originals".to_string(),
+            },
+            source_reference: info
+                .mirror
+                .as_ref()
+                .map(|mirror| mirror.reference.to_string())
+                .unwrap_or_default(),
+            license: info
+                .mirror
+                .as_ref()
+                .map(|mirror| mirror.license.clone())
+                .unwrap_or_default(),
+            is_mirror: info.mirror.is_some(),
+        };
+
+        let mut rows = Vec::new();
+        for category in categories {
+            let mut sources: Vec<&Vec<crate::app::render::HookInfo>> = groups
+                .iter()
+                .filter(|group| group[0].category == category)
+                .collect();
+            sources.sort_by_key(|group| group[0].source.rel.as_str());
+
+            let category_key = category.to_string();
+            let category_folded = !filtering && self.hooks_collapsed.contains(&category_key);
+            let mut category_rows: Vec<HooksRow> = Vec::new();
+            let mut any_leaf = false;
+
+            for group in &sources {
+                let info = &group[0];
+                let source_label = match &info.mirror {
+                    Some(mirror) => mirror.slug.to_string(),
+                    None => "originals".to_string(),
+                };
+                let source_key = format!("{category}/{source_label}");
+                let leaves: Vec<HookRow> = group
+                    .iter()
+                    .map(snapshot)
+                    .filter(|row| !filtering || leaf_matches(row))
+                    .collect();
+                if filtering && leaves.is_empty() {
+                    continue;
+                }
+                any_leaf = true;
+                let source_folded = !filtering && self.hooks_collapsed.contains(&source_key);
+                category_rows.push(HooksRow::Group {
+                    label: source_label,
+                    key: source_key.clone(),
+                    depth: 1,
+                    folded: source_folded,
+                    count: leaves.len(),
+                });
+                if !source_folded {
+                    category_rows.extend(leaves.into_iter().map(HooksRow::Leaf));
+                }
+            }
+            if filtering && !any_leaf {
+                continue;
+            }
+            rows.push(HooksRow::Group {
+                label: category.to_string(),
+                key: category_key,
+                depth: 0,
+                folded: category_folded,
+                count: category_rows.len(),
+            });
+            if !category_folded {
+                rows.append(&mut category_rows);
+            }
+        }
+        rows
     }
 
-    /// The selected hook.
-    pub fn selected_hook(&self) -> Option<crate::app::render::HookInfo<'_>> {
-        let hooks = self.filtered_hooks();
-        hooks.get(self.hooks.cursor).cloned()
+    /// The tree row under the cursor. Owned, because the tree is rebuilt per
+    /// frame.
+    pub fn selected_tree_row(&self) -> Option<HooksRow> {
+        self.hooks_tree().into_iter().nth(self.hooks.cursor)
+    }
+
+    /// The selected hook, when the cursor sits on a leaf.
+    pub fn selected_hook(&self) -> Option<HookRow> {
+        match self.selected_tree_row() {
+            Some(HooksRow::Leaf(row)) => Some(row),
+            _ => None,
+        }
+    }
+
+    /// Folds or unfolds the group under the cursor. The cursor stays where it
+    /// is: the group row remains in the tree, folded or not.
+    pub fn toggle_fold(&mut self) {
+        if let Some(HooksRow::Group { key, .. }) = self.selected_tree_row()
+            && !self.hooks_collapsed.remove(&key)
+        {
+            self.hooks_collapsed.insert(key);
+        }
     }
 
     /// The mirror the pending operation acts on: the one under the cursor.
@@ -530,6 +729,153 @@ mod tests {
         };
         app.move_cursor(CursorMove::End, 10);
         assert_eq!(app.mirrors.cursor, 0);
+    }
+
+    #[test]
+    fn mirrors_are_listed_alphabetically() {
+        let (_dir, app) = app();
+        let slugs: Vec<String> = app
+            .filtered_mirrors()
+            .iter()
+            .map(|row| row.mirror.slug.to_string())
+            .collect();
+        let mut sorted = slugs.clone();
+        sorted.sort();
+        assert_eq!(slugs, sorted);
+    }
+
+    #[test]
+    fn the_hooks_tree_groups_by_category_then_source() {
+        let dir = tempfile::tempdir().expect("dir");
+        let root = dir.path();
+        crate::infra::fs::write_atomic(
+            &root.join("catalog.yaml"),
+            "owner: A\nrepository_url: x\nsource_root: pre_commit_hooks\noutput: o\ndocs_output: d\n",
+        )
+        .expect("config");
+        crate::infra::fs::write_atomic(
+            &root.join("mirrors.yaml"),
+            "mirrors:\n  zeta/tool:\n    category: python\n    ref: v1.0.0\n    pins:\n      a: a==1.0.0\n  acme/tool:\n    category: python\n    ref: v1.0.0\n    pins:\n      a: a==1.0.0\n",
+        )
+        .expect("manifest");
+        for org in ["zeta", "acme"] {
+            crate::infra::fs::write_atomic(
+                &root.join(format!(
+                    "pre_commit_hooks/python/{org}/tool/.pre-commit-hooks.yaml"
+                )),
+                "- id: hook-a\n  language: python\n",
+            )
+            .expect("hooks");
+            crate::infra::fs::write_atomic(
+                &root.join(format!("pre_commit_hooks/python/{org}/tool/LICENSE")),
+                "MIT License\n",
+            )
+            .expect("license");
+            let digest = crate::infra::fs::sha256_hex(b"- id: hook-a\n  language: python\n");
+            let license_digest = crate::infra::fs::sha256_hex(b"MIT License\n");
+            crate::infra::fs::write_atomic(
+                &root.join(format!("pre_commit_hooks/python/{org}/tool/sync.lock.yaml")),
+                &format!(
+                    "ref: v1.0.0\ncommit: 1111111111111111111111111111111111111111\nlicense: MIT\nfiles:\n  .pre-commit-hooks.yaml: {digest}\n  LICENSE: {license_digest}\n"
+                ),
+            )
+            .expect("lock");
+        }
+
+        let mut app = App::new(root.to_path_buf(), Theme::plain(), Symbols::Unicode);
+        app.reload().expect("loads");
+        let tree = app.hooks_tree();
+        let groups: Vec<&str> = tree
+            .iter()
+            .filter_map(|row| match row {
+                HooksRow::Group {
+                    depth: 0, label, ..
+                } => Some(label.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(groups, ["python"], "one header per category");
+        let sources: Vec<&str> = tree
+            .iter()
+            .filter_map(|row| match row {
+                HooksRow::Group {
+                    depth: 1, label, ..
+                } => Some(label.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(sources, ["acme/tool", "zeta/tool"], "sources alphabetical");
+        let leaves: Vec<String> = tree
+            .iter()
+            .filter_map(|row| match row {
+                HooksRow::Leaf(row) => Some(row.source_label.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(leaves, ["acme/tool", "zeta/tool"]);
+    }
+
+    #[test]
+    fn folding_a_source_hides_its_leaves_but_keeps_the_cursor_valid() {
+        // Reuses the fixture from the previous test through a fresh run.
+        let dir = tempfile::tempdir().expect("dir");
+        let root = dir.path();
+        crate::infra::fs::write_atomic(
+            &root.join("catalog.yaml"),
+            "owner: A\nrepository_url: x\nsource_root: pre_commit_hooks\noutput: o\ndocs_output: d\n",
+        )
+        .expect("config");
+        crate::infra::fs::write_atomic(
+            &root.join("mirrors.yaml"),
+            "mirrors:\n  org/tool:\n    category: python\n    ref: v1.0.0\n    pins:\n      a: a==1.0.0\n",
+        )
+        .expect("manifest");
+        crate::infra::fs::write_atomic(
+            &root.join("pre_commit_hooks/python/org/tool/.pre-commit-hooks.yaml"),
+            "- id: hook-a\n  language: python\n",
+        )
+        .expect("hooks");
+        crate::infra::fs::write_atomic(
+            &root.join("pre_commit_hooks/python/org/tool/LICENSE"),
+            "MIT License\n",
+        )
+        .expect("license");
+        let digest = crate::infra::fs::sha256_hex(b"- id: hook-a\n  language: python\n");
+        let license_digest = crate::infra::fs::sha256_hex(b"MIT License\n");
+        crate::infra::fs::write_atomic(
+            &root.join("pre_commit_hooks/python/org/tool/sync.lock.yaml"),
+            &format!(
+                "ref: v1.0.0\ncommit: 1111111111111111111111111111111111111111\nlicense: MIT\nfiles:\n  .pre-commit-hooks.yaml: {digest}\n  LICENSE: {license_digest}\n"
+            ),
+        )
+        .expect("lock");
+
+        let mut app = App::new(root.to_path_buf(), Theme::plain(), Symbols::Unicode);
+        app.reload().expect("loads");
+        for row in app.hooks_tree() {
+            eprintln!(
+                "row: {:?}",
+                match &row {
+                    HooksRow::Group {
+                        label,
+                        count,
+                        folded,
+                        ..
+                    } => {
+                        format!("group {label} count={count} folded={folded}")
+                    }
+                    HooksRow::Leaf(row) => format!("leaf {} ({})", row.id, row.source_label),
+                }
+            );
+        }
+        let total = app.hooks_tree().len();
+        assert_eq!(total, 3, "category, source, hook");
+
+        app.hooks.cursor = 1; // the source group
+        app.toggle_fold();
+        assert_eq!(app.hooks_tree().len(), 2, "the leaf folded away");
+        app.toggle_fold();
+        assert_eq!(app.hooks_tree().len(), total);
     }
 
     #[test]

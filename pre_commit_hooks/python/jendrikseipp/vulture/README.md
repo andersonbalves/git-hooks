@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/jendriks
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/jendrikseipp/vulture/tags
+- **Diff since last sync:** https://github.com/jendrikseipp/vulture/compare/v2.16...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/jendrikseipp/vulture/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

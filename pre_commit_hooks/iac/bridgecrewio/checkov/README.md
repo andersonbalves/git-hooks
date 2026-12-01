@@ -7,28 +7,29 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/bridgecr
 | Field | Value |
 | :--- | :--- |
 | **Upstream Repository** | https://github.com/bridgecrewio/checkov |
-| **Synced Version / Tag** | `3.4.11` |
-| **Synced Commit SHA** | `a8ee1c49faec` |
-| **Last Synced Date** | 2026-11-28 |
+| **Synced Version / Tag** | `3.4.12` |
+| **Synced Commit SHA** | `f77bbb866c03` |
+| **Last Synced Date** | 2026-11-30 |
 | **License** | `Apache-2.0` (mirrored `LICENSE*` files below) |
 
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/bridgecrewio/checkov/tags
+- **Diff since last sync:** https://github.com/bridgecrewio/checkov/compare/3.4.12...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/bridgecrewio/checkov/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications
 
-- `.pre-commit-hooks.yaml` — verbatim copy from upstream `3.4.11` (checksum recorded in `sync.lock.yaml`).
-- `LICENSE` — verbatim copy from upstream `3.4.11`.
+- `.pre-commit-hooks.yaml` — verbatim copy from upstream `3.4.12` (checksum recorded in `sync.lock.yaml`).
+- `LICENSE` — verbatim copy from upstream `3.4.12`.
 - `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
 - `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
 
 ### Pins
 
-- `checkov`: `checkov==3.4.11`
-- `checkov_diff`: `checkov==3.4.11`
-- `checkov_secrets`: `checkov==3.4.11`
+- `checkov`: `checkov==3.4.12`
+- `checkov_diff`: `checkov==3.4.12`
+- `checkov_secrets`: `checkov==3.4.12`
 
 Injected as `additional_dependencies` when consolidating the root manifest, because the upstream repository installs its own tool through its own package, which is not mirrored here.
 

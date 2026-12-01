@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/pre-comm
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/pre-commit/mirrors-mypy/tags
+- **Diff since last sync:** https://github.com/pre-commit/mirrors-mypy/compare/v2.4.1...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/pre-commit/mirrors-mypy/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

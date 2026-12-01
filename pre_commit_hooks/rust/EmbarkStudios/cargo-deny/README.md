@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/EmbarkSt
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/EmbarkStudios/cargo-deny/tags
+- **Diff since last sync:** https://github.com/EmbarkStudios/cargo-deny/compare/0.22.2...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/EmbarkStudios/cargo-deny/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

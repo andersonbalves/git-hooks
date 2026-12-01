@@ -3,6 +3,7 @@
 ref: 1.10.0
 commit: 32aa5f28a7ce8a5b386159581d99798c6b87c5e3
 synced: "2026-11-28"
+branch: main
 license: MIT
 files:
   ".pre-commit-hooks.yaml": aecdb2e79c66fd606573ab24eaacf6557b18d1ba215af0fdace033a732fa873d

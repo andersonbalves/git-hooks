@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/PyCQA/ba
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/PyCQA/bandit/tags
+- **Diff since last sync:** https://github.com/PyCQA/bandit/compare/1.9.4...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/PyCQA/bandit/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

@@ -41,6 +41,12 @@ pub enum Action {
     OpenUpstream,
     Copy,
     DoctorFix,
+    /// Hooks tab: fold the selected group.
+    Collapse,
+    /// Hooks tab: unfold the selected group.
+    Expand,
+    /// Doctor tab: run the checks again.
+    DoctorRun,
 }
 
 impl Action {
@@ -57,7 +63,7 @@ impl Action {
             Self::NextTab => "tab",
             Self::CursorDown => "j/↓",
             Self::CursorUp => "k/↑",
-            Self::CursorHome => "gg",
+            Self::CursorHome => "home",
             Self::CursorEnd => "G",
             Self::PageDown => "ctrl-d",
             Self::PageUp => "ctrl-u",
@@ -79,6 +85,9 @@ impl Action {
             Self::OpenUpstream => "o",
             Self::Copy => "y",
             Self::DoctorFix => "f",
+            Self::Collapse => "h",
+            Self::Expand => "l",
+            Self::DoctorRun => "r",
         }
     }
 
@@ -116,6 +125,9 @@ impl Action {
             Self::OpenUpstream => "open the upstream in a browser",
             Self::Copy => "copy to clipboard",
             Self::DoctorFix => "apply the available fix",
+            Self::Collapse => "fold the selected group",
+            Self::Expand => "unfold the selected group",
+            Self::DoctorRun => "run the checks again",
         }
     }
 
@@ -125,6 +137,7 @@ impl Action {
         match self {
             Self::CursorDown => &["j", "down"],
             Self::CursorUp => &["k", "up"],
+            Self::CursorHome => &["home"],
             Self::PageDown => &["ctrl-d"],
             Self::PageUp => &["ctrl-u"],
             _ => &[],
@@ -194,6 +207,8 @@ pub fn bindings(context: Context) -> Vec<Action> {
             Action::CursorEnd,
             Action::PageDown,
             Action::PageUp,
+            Action::Collapse,
+            Action::Expand,
             Action::Filter,
             Action::ToggleMark,
             Action::Copy,
@@ -201,6 +216,8 @@ pub fn bindings(context: Context) -> Vec<Action> {
         Context::Doctor => vec![
             Action::CursorDown,
             Action::CursorUp,
+            Action::DoctorRun,
+            Action::OpenDetail,
             Action::DoctorFix,
             Action::Build,
         ],

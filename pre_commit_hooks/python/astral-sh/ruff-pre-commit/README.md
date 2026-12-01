@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/astral-s
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/astral-sh/ruff-pre-commit/tags
+- **Diff since last sync:** https://github.com/astral-sh/ruff-pre-commit/compare/v0.17.6...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/astral-sh/ruff-pre-commit/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

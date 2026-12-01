@@ -3,6 +3,7 @@
 ref: 1.9.4
 commit: 92ae8b82fb422a639f0ed8d99e96cea769594e08
 synced: "2026-11-28"
+branch: main
 license: Apache-2.0
 files:
   ".pre-commit-hooks.yaml": c20c1e389ae618995bdb140cbaf65e764fb1f2d02555c570e0ec30139f9543c7

@@ -15,6 +15,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/pre-comm
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/pre-commit/mirrors-prettier/tags
+- **Diff since last sync:** https://github.com/pre-commit/mirrors-prettier/compare/v4.0.0-alpha.8...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/pre-commit/mirrors-prettier/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications

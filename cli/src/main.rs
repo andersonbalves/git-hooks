@@ -30,6 +30,10 @@ struct Cli {
     #[arg(long, value_name = "FILE", global = true)]
     dump_frame: Option<PathBuf>,
 
+    /// Which tab --dump-frame renders (mirrors, hooks or doctor)
+    #[arg(long, value_name = "TAB", global = true)]
+    dump_tab: Option<String>,
+
     /// Theme name or theme file (default: from the user config, else dark)
     #[arg(long, global = true)]
     theme: Option<String>,
@@ -203,7 +207,7 @@ fn dispatch(cli: Cli) -> Result<i32, String> {
             harness_tui::infra::user_config::UserConfig::themes_dir().as_deref(),
         )
         .map_err(|error| error.to_string())?;
-        harness_tui::tui::dump_frame(root, theme, &path)?;
+        harness_tui::tui::dump_frame(root, theme, &path, cli.dump_tab.as_deref())?;
         return Ok(0);
     }
 
