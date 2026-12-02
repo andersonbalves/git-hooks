@@ -128,8 +128,13 @@ fn walk(dir: &Path, depth: usize, visit: &mut dyn FnMut(&Path)) -> io::Result<()
 }
 
 /// Removes a directory and, when its parent is left empty, the parent too.
+/// Succeeds if `dir` is already absent.
 pub fn remove_dir_and_empty_parent(dir: &Path) -> io::Result<()> {
-    fs::remove_dir_all(dir)?;
+    match fs::remove_dir_all(dir) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    }
     if let Some(parent) = dir.parent() {
         let _ = fs::remove_dir(parent);
     }

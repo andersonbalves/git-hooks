@@ -74,7 +74,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/crate-ci/typos
 # Upstream:  https://github.com/crate-ci/typos
-# Ref:       v1.52.2 (276087d9a4f0)
+# Ref:       v1.53.0 (530a344fe896)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 - id: typos
@@ -85,7 +85,7 @@
   args: [--write-changes, --force-exclude]
   types: [text]
   stages: [pre-commit, pre-merge-commit, pre-push, manual]
-  additional_dependencies: [typos==1.52.2]
+  additional_dependencies: [typos==1.53.0]
 
 - id: typos-src
   name: typos
@@ -95,7 +95,7 @@
   args: [--write-changes, --force-exclude]
   types: [text]
   stages: [pre-commit, pre-merge-commit, pre-push, manual]
-  additional_dependencies: [cli:typos-cli:1.52.2]
+  additional_dependencies: [cli:typos-cli:1.53.0]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/gitleaks/gitleaks
 # Upstream:  https://github.com/gitleaks/gitleaks
@@ -1412,7 +1412,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/iac/bridgecrewio/checkov
 # Upstream:  https://github.com/bridgecrewio/checkov
-# Ref:       3.4.12 (f77bbb866c03)
+# Ref:       3.4.14 (e03636b3ef72)
 # License:   Apache-2.0
 # -----------------------------------------------------------------------------
 
@@ -1429,7 +1429,7 @@
     files: \.tf$
     exclude: \.+.terraform\/.*$
     require_serial: true
-    additional_dependencies: [checkov==3.4.12]
+    additional_dependencies: [checkov==3.4.14]
 
 -   id: checkov_container
     name: Checkov
@@ -1450,7 +1450,7 @@
     args: ["-f"] # required and must come last
     language: python
     require_serial: true
-    additional_dependencies: [checkov==3.4.12]
+    additional_dependencies: [checkov==3.4.14]
 
 -   id: checkov_diff_container
     name: Checkov Diff
@@ -1468,7 +1468,7 @@
     language: python
     always_run: true
     require_serial: true
-    additional_dependencies: [checkov==3.4.12]
+    additional_dependencies: [checkov==3.4.14]
 
 -   id: checkov_secrets_container
     name: Checkov Secrets
@@ -1903,7 +1903,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/astral-sh/uv-pre-commit
 # Upstream:  https://github.com/astral-sh/uv-pre-commit
-# Ref:       0.13.10 (81f5f4cd875c)
+# Ref:       0.13.12 (0948b7db0bf7)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 - id: pip-compile
@@ -1914,7 +1914,7 @@
   files: ^requirements\.(in|txt)$
   args: []
   pass_filenames: false
-  additional_dependencies: [uv==0.13.10]
+  additional_dependencies: [uv==0.13.12]
   minimum_pre_commit_version: "2.9.2"
 - id: uv-lock
   name: uv-lock
@@ -1924,7 +1924,7 @@
   files: ^(uv\.lock|pyproject\.toml|uv\.toml)$
   args: []
   pass_filenames: false
-  additional_dependencies: [uv==0.13.10]
+  additional_dependencies: [uv==0.13.12]
   minimum_pre_commit_version: "2.9.2"
 - id: uv-export
   name: uv-export
@@ -1934,7 +1934,7 @@
   files: ^uv\.lock$
   args: ["--frozen", "--output-file=requirements.txt", "--quiet"]
   pass_filenames: false
-  additional_dependencies: [uv==0.13.10]
+  additional_dependencies: [uv==0.13.12]
   minimum_pre_commit_version: "2.9.2"
 - id: uv-sync
   name: uv-sync
@@ -1946,7 +1946,7 @@
   pass_filenames: false
   stages: [post-checkout, post-merge, post-rewrite]
   minimum_pre_commit_version: "2.9.2"
-  additional_dependencies: [uv==0.13.10]
+  additional_dependencies: [uv==0.13.12]
 - id: uv-audit
   name: uv-audit
   description: "Automatically run 'uv audit' on your project dependencies"
@@ -1955,7 +1955,7 @@
   files: ^(uv\.lock|pyproject\.toml|uv\.toml)$
   args: []
   pass_filenames: false
-  additional_dependencies: [uv==0.13.10]
+  additional_dependencies: [uv==0.13.12]
   minimum_pre_commit_version: "2.9.2"
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/jendrikseipp/vulture
@@ -2096,7 +2096,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/shell/scop/pre-commit-shfmt
 # Upstream:  https://github.com/scop/pre-commit-shfmt
-# Ref:       v3.14.1-1 (479be5958357)
+# Ref:       v3.15.0-1 (f610ff2b04f2)
 # License:   MIT
 # -----------------------------------------------------------------------------
 - id: shfmt-src
@@ -2104,7 +2104,7 @@
   description: Shell source code formatter (build from source)
   language: golang
   # Note: keep Go version in `go.mod` in sync with shfmt's required Go version
-  additional_dependencies: [mvdan.cc/sh/v3/cmd/shfmt@v3.14.1]
+  additional_dependencies: [mvdan.cc/sh/v3/cmd/shfmt@v3.15.0]
   entry: shfmt
   args: [--write]
   types: [shell]
@@ -2117,7 +2117,7 @@
   description: Shell source code formatter (Docker image)
   language: docker_image
   # Note: use the top level multiplatform image digest here
-  entry: --net none mvdan/shfmt:v3.14.1@sha256:8c06884a35683d8763fba6c0d9484d11a61a96da65f8d497d6f625825a6043f2
+  entry: --net none mvdan/shfmt:v3.15.0@sha256:4c931dbe323812524e4ca7bd8d845eca0733067ad89123d518d2a4aa5c886a25
   args: [--write]
   types: [shell]
   exclude_types: [csh, tcsh]

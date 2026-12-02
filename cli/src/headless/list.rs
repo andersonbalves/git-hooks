@@ -88,7 +88,9 @@ fn row(catalog: &Catalog, export: &policy::Export, mirror: &Mirror) -> Row {
         finding.severity == Severity::Error
             && finding.subject == Subject::Mirror(mirror.slug.clone())
     });
-    let status = if mirror.source.is_none() {
+    let status = if !mirror.entry.enabled {
+        "disabled"
+    } else if mirror.source.is_none() {
         "no hooks file"
     } else if mirror.lock.is_none() {
         "unsynced"
@@ -133,6 +135,7 @@ fn print_table(ui: &Ui, rows: &[Row]) {
     for row in rows {
         let status_key = match row.status.as_str() {
             "ok" => ColorKey::Success,
+            "disabled" => ColorKey::Muted,
             "error" | "stale lock" | "no hooks file" => ColorKey::Error,
             _ => ColorKey::Pending,
         };

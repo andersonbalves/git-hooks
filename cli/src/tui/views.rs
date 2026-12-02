@@ -61,6 +61,22 @@ fn styled<'a>(app: &App, key: ColorKey, text: impl Into<String>) -> Span<'a> {
     Span::styled(text.into(), Style::default().fg(paint(app, key)))
 }
 
+fn dimmed<'a>(app: &App, text: impl Into<String>) -> Span<'a> {
+    Span::styled(
+        text.into(),
+        Style::default()
+            .fg(paint(app, ColorKey::Muted))
+            .add_modifier(Modifier::DIM),
+    )
+}
+
+fn toggle_icons(app: &App) -> (&'static str, &'static str) {
+    match app.symbols {
+        crate::infra::user_config::Symbols::Unicode => ("◉", "○"),
+        crate::infra::user_config::Symbols::Ascii => ("*", "o"),
+    }
+}
+
 fn title_bar(frame: &mut Frame, app: &App, area: Rect, spinner: usize) {
     let style = Style::default().bg(paint(app, ColorKey::BgTitle));
     let mut spans = vec![
@@ -139,6 +155,7 @@ fn mirror_list(frame: &mut Frame, app: &mut App, area: Rect) {
         .into_iter()
         .map(|row| OwnedMirrorRow {
             slug: row.mirror.slug.clone(),
+            enabled: row.mirror.entry.enabled,
             reference: row.mirror.reference.clone(),
             status: row.status.cloned(),
             exported: row.exported,
@@ -149,6 +166,8 @@ fn mirror_list(frame: &mut Frame, app: &mut App, area: Rect) {
     scroll_offset(cursor, &mut offset, inner_height, rows.len());
     app.mirrors.offset = offset;
 
+    let (on_icon, off_icon) = toggle_icons(app);
+
     let items: Vec<ListItem> = rows
         .iter()
         .enumerate()
@@ -156,26 +175,43 @@ fn mirror_list(frame: &mut Frame, app: &mut App, area: Rect) {
         .take(inner_height)
         .map(|(index, row)| {
             let selected = index == app.mirrors.cursor;
-            let status = row.status.as_ref();
-            let (symbol, key) = app.status_symbol(status);
-            let mut spans = vec![
-                styled(app, key, symbol),
-                Span::raw(" "),
-                styled(app, ColorKey::Base, pad(row.slug.as_str(), 36)),
-                Span::raw(" "),
-                styled(app, ColorKey::Muted, format!("{:>3}", row.exported)),
-                Span::raw(" "),
-            ];
-            spans.push(match status {
-                Some(Decision::UpdateAvailable { target, .. }) => {
-                    styled(app, ColorKey::Warning, format!("→ {target}"))
-                }
-                Some(Decision::Unreachable { .. }) => styled(app, ColorKey::Error, "unreachable"),
-                Some(Decision::UpToDate) => {
-                    styled(app, ColorKey::Muted, format!("at {}", row.reference))
-                }
-                None => styled(app, ColorKey::Pending, "not checked"),
-            });
+            let spans = if !row.enabled {
+                vec![
+                    dimmed(app, off_icon),
+                    Span::raw(" "),
+                    dimmed(app, pad(row.slug.as_str(), 34)),
+                    Span::raw(" "),
+                    dimmed(app, "  -"),
+                    Span::raw(" "),
+                    dimmed(app, format!("at {}", row.reference)),
+                ]
+            } else {
+                let status = row.status.as_ref();
+                let (symbol, key) = app.status_symbol(status);
+                let mut spans = vec![
+                    styled(app, ColorKey::Success, on_icon),
+                    Span::raw(" "),
+                    styled(app, ColorKey::Base, pad(row.slug.as_str(), 34)),
+                    Span::raw(" "),
+                    styled(app, ColorKey::Muted, format!("{:>3}", row.exported)),
+                    Span::raw(" "),
+                    styled(app, key, symbol),
+                    Span::raw(" "),
+                ];
+                spans.push(match status {
+                    Some(Decision::UpdateAvailable { target, .. }) => {
+                        styled(app, ColorKey::Warning, format!("→ {target}"))
+                    }
+                    Some(Decision::Unreachable { .. }) => {
+                        styled(app, ColorKey::Error, "unreachable")
+                    }
+                    Some(Decision::UpToDate) => {
+                        styled(app, ColorKey::Muted, format!("at {}", row.reference))
+                    }
+                    None => styled(app, ColorKey::Pending, "not checked"),
+                });
+                spans
+            };
             ListItem::new(Line::from(spans)).style(match selected {
                 true => Style::default().bg(paint(app, ColorKey::Accent)),
                 false => Style::default(),
@@ -183,12 +219,9 @@ fn mirror_list(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
-    let title = match app.filtering {
-        true => format!("mirrors /{}█", app.filter.text),
-        false => match app.filter.text.is_empty() {
-            true => "mirrors".to_string(),
-            false => format!("mirrors /{}", app.filter.text),
-        },
+    let title = match app.filter.text.is_empty() {
+        true => "mirrors".to_string(),
+        false => format!("mirrors /{}█", app.filter.text),
     };
     let block = Block::bordered()
         .title(styled(app, ColorKey::Header, title))
@@ -212,26 +245,36 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
     let slug = &mirror.slug;
     let check = app.checks.get(slug);
 
+    lines.push(field(
+        app,
+        "state",
+        match mirror.entry.enabled {
+            true => "active (space disables)",
+            false => "disabled — local files removed (space enables)",
+        },
+    ));
     lines.push(field(app, "upstream", &mirror.entry.upstream_url(slug)));
     lines.push(field(app, "category", mirror.entry.category.as_str()));
     lines.push(field(app, "pinned at", &mirror.reference));
-    match check.map(|check| &check.status) {
-        Some(Decision::UpdateAvailable {
-            target,
-            commit,
-            date,
-        }) => {
-            lines.push(field(app, "target", target));
-            if let Some(date) = date {
-                lines.push(field(app, "released", date));
+    if mirror.entry.enabled {
+        match check.map(|check| &check.status) {
+            Some(Decision::UpdateAvailable {
+                target,
+                commit,
+                date,
+            }) => {
+                lines.push(field(app, "target", target));
+                if let Some(date) = date {
+                    lines.push(field(app, "released", date));
+                }
+                if let Some(sha) = commit {
+                    lines.push(field(app, "target commit", &sha[..sha.len().min(12)]));
+                }
             }
-            if let Some(sha) = commit {
-                lines.push(field(app, "target commit", &sha[..sha.len().min(12)]));
-            }
+            Some(Decision::UpToDate) => lines.push(field(app, "status", "up to date")),
+            Some(Decision::Unreachable { reason }) => lines.push(field(app, "unreachable", reason)),
+            None => lines.push(field(app, "status", "not checked yet (ctrl-r)")),
         }
-        Some(Decision::UpToDate) => lines.push(field(app, "status", "up to date")),
-        Some(Decision::Unreachable { reason }) => lines.push(field(app, "unreachable", reason)),
-        None => lines.push(field(app, "status", "not checked yet (press r)")),
     }
     if let Some(lock) = &mirror.lock {
         lines.push(field(
@@ -295,6 +338,12 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
             ]));
         }
     }
+    if !mirror.entry.disabled_hooks.is_empty() {
+        lines.push(styled(app, ColorKey::HelpGroup, "disabled hooks").into());
+        for hook in &mirror.entry.disabled_hooks {
+            lines.push(styled(app, ColorKey::Muted, format!("  {hook}")).into());
+        }
+    }
     if !mirror.entry.drop.is_empty() {
         lines.push(styled(app, ColorKey::HelpGroup, "dropped").into());
         for drop in &mirror.entry.drop {
@@ -334,6 +383,8 @@ fn hook_list(frame: &mut Frame, app: &mut App, area: Rect) {
     scroll_offset(cursor, &mut offset, inner_height, tree.len());
     app.hooks.offset = offset;
 
+    let (on_symbol, off_symbol) = toggle_icons(app);
+
     let items: Vec<ListItem> = tree
         .iter()
         .enumerate()
@@ -347,24 +398,46 @@ fn hook_list(frame: &mut Frame, app: &mut App, area: Rect) {
                     depth,
                     folded,
                     count,
+                    active_count,
                     ..
                 } => {
                     let marker = if *folded { "▸" } else { "▾" };
                     let indent = "  ".repeat(*depth);
-                    Line::from(vec![
-                        styled(
-                            app,
-                            ColorKey::Header,
-                            format!("{indent}{marker} {}", label.clone()),
-                        ),
-                        styled(app, ColorKey::Muted, format!("  {}", count)),
-                    ])
+                    if *active_count == 0 && *count > 0 {
+                        Line::from(vec![
+                            dimmed(app, format!("{indent}{marker} {label}")),
+                            dimmed(app, format!("  0/{count}")),
+                        ])
+                    } else {
+                        let badge = if *active_count == *count {
+                            styled(app, ColorKey::Muted, format!("  {count}"))
+                        } else {
+                            styled(app, ColorKey::Muted, format!("  {active_count}/{count}"))
+                        };
+                        Line::from(vec![
+                            styled(app, ColorKey::Header, format!("{indent}{marker} {label}")),
+                            badge,
+                        ])
+                    }
                 }
-                HooksRow::Leaf(row) => Line::from(vec![
-                    styled(app, ColorKey::Base, pad(&format!("    {}", row.id), 38)),
-                    Span::raw(" "),
-                    styled(app, ColorKey::Muted, row.language.clone()),
-                ]),
+                HooksRow::Leaf(row) => match row.enabled {
+                    true => Line::from(vec![
+                        Span::raw("    "),
+                        styled(app, ColorKey::Success, on_symbol),
+                        Span::raw(" "),
+                        styled(app, ColorKey::Base, pad(row.id.as_str(), 32)),
+                        Span::raw(" "),
+                        styled(app, ColorKey::Muted, row.language.clone()),
+                    ]),
+                    false => Line::from(vec![
+                        Span::raw("    "),
+                        dimmed(app, off_symbol),
+                        Span::raw(" "),
+                        dimmed(app, pad(row.id.as_str(), 32)),
+                        Span::raw(" "),
+                        dimmed(app, row.language.clone()),
+                    ]),
+                },
             };
             ListItem::new(line).style(match selected {
                 true => Style::default().bg(paint(app, ColorKey::Accent)),
@@ -373,15 +446,27 @@ fn hook_list(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
-    let hooks = app.filtered_hooks().len();
+    let all_leaves = app.filtered_hooks();
+    let total_shown = all_leaves.len();
+    let active_shown = all_leaves.iter().filter(|row| row.enabled).count();
+    let counts = match active_shown == total_shown {
+        true => format!("{total_shown}"),
+        false => format!("{active_shown}/{total_shown} active"),
+    };
     let title = match app.filter.text.is_empty() {
-        true => format!("hooks ({})", hooks),
-        false => format!("hooks /{} ({} of {})", app.filter.text, hooks, tree.len()),
+        true => format!("hooks ({counts})"),
+        false => format!("hooks /{}█ ({counts})", app.filter.text),
     };
     let block = Block::bordered()
         .title(styled(app, ColorKey::Header, title))
         .border_style(Style::default().fg(paint(app, ColorKey::Border)));
     frame.render_widget(List::new(items).block(block), area);
+    frame.render_stateful_widget(
+        Scrollbar::new(ScrollbarOrientation::VerticalRight)
+            .style(Style::default().fg(paint(app, ColorKey::ScrollbarThumb))),
+        area,
+        &mut ScrollbarState::new(tree.len()).position(app.hooks.offset),
+    );
 }
 
 fn hook_details(frame: &mut Frame, app: &App, area: Rect) {
@@ -391,7 +476,7 @@ fn hook_details(frame: &mut Frame, app: &App, area: Rect) {
             styled(
                 app,
                 ColorKey::Muted,
-                "select a hook; enter folds or unfolds the group under the cursor",
+                "select a hook; enter folds/unfolds groups, space enables/disables",
             )
             .into(),
         ),
@@ -399,6 +484,14 @@ fn hook_details(frame: &mut Frame, app: &App, area: Rect) {
             lines.push(Line::from(styled(app, ColorKey::Title, row.id.to_string())));
             lines.push(Line::from(styled(app, ColorKey::Muted, row.name.clone())));
             lines.push(Line::from(""));
+            lines.push(field(
+                app,
+                "state",
+                match row.enabled {
+                    true => "active (space disables)",
+                    false => "disabled — excluded from generated catalog (space enables)",
+                },
+            ));
             lines.push(field(app, "description", &row.description));
             lines.push(field(app, "language", &row.language));
             lines.push(field(app, "entry", &row.entry));
@@ -482,7 +575,7 @@ fn doctor_tab(frame: &mut Frame, app: &mut App, area: Rect) {
                 findings.len() - errors
             )
         }
-        None => "doctor — press R in this tab to run the checks".to_string(),
+        None => "doctor — press ctrl-r in this tab to run the checks".to_string(),
     };
     let block = Block::bordered()
         .title(styled(app, ColorKey::Header, title))
@@ -546,18 +639,41 @@ fn footer(frame: &mut Frame, app: &App, area: Rect) {
         },
         _ => Context::Overlay,
     };
-    let spans: Vec<Span> = keys::bindings(context)
-        .iter()
-        .flat_map(|action| {
-            vec![
-                Span::styled(
-                    format!(" {}", action.key()),
-                    Style::default().fg(paint(app, ColorKey::Key)),
-                ),
-                styled(app, ColorKey::Muted, format!(" {}", action.label())),
-            ]
-        })
-        .collect();
+    let mut spans: Vec<Span> = Vec::new();
+    let mut actions = keys::bindings(context);
+    if matches!(app.overlay, Overlay::None) {
+        actions.extend(keys::bindings(Context::Global));
+    }
+    spans.extend(
+        actions
+            .into_iter()
+            .filter(|action| action.show_in_footer())
+            .flat_map(|action| {
+                let label = match action {
+                    Action::CloseOrClear => "back",
+                    other => other.label(),
+                };
+                vec![
+                    Span::styled(
+                        format!(" {}", action.key()),
+                        Style::default().fg(paint(app, ColorKey::Key)),
+                    ),
+                    styled(app, ColorKey::Muted, format!(" {label}")),
+                ]
+            }),
+    );
+    if matches!(app.overlay, Overlay::None) {
+        let esc_label =
+            match matches!(app.tab, Tab::Mirrors | Tab::Hooks) && !app.filter.text.is_empty() {
+                true => "clear filter",
+                false => "quit",
+            };
+        spans.push(Span::styled(
+            " esc",
+            Style::default().fg(paint(app, ColorKey::Key)),
+        ));
+        spans.push(styled(app, ColorKey::Muted, format!(" {esc_label}")));
+    }
     frame.render_widget(
         Paragraph::new(Line::from(spans)).alignment(Alignment::Left),
         area,
@@ -633,11 +749,17 @@ fn overlay_block<'a>(app: &'a App, title: &str) -> Block<'a> {
 fn help_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
     let popup = centered(area, 70, 85);
     frame.render_widget(Clear, popup);
-    let mut lines = vec![Line::from(styled(
-        app,
-        ColorKey::HelpGroup,
-        "navigate & tabs",
-    ))];
+    let mut lines = vec![
+        Line::from(styled(app, ColorKey::HelpGroup, "navigate & tabs")),
+        Line::from(vec![
+            styled(app, ColorKey::Key, "     type"),
+            styled(
+                app,
+                ColorKey::Base,
+                "  filter mirrors/hooks directly (backspace edits, esc clears)",
+            ),
+        ]),
+    ];
     for action in keys::bindings(Context::Global) {
         lines.push(help_line(app, action));
     }
@@ -866,7 +988,7 @@ fn add_dialog(
             .into(),
         ),
     }
-    let block = overlay_block(app, "add a mirror");
+    let block = overlay_block(app, "install a mirror");
     frame.render_widget(Paragraph::new(lines).block(block), popup);
 }
 
@@ -883,21 +1005,39 @@ fn edit_mirror_overlay(
     focus: usize,
     error: &Option<String>,
 ) {
-    let popup = centered(area, 60, 70);
+    let popup = centered(area, 62, 72);
     frame.render_widget(Clear, popup);
-    let mut lines: Vec<Line> = vec![
-        input_field(app, "ref", &reference.text, focus == 0),
-        input_field(app, "license", &license.text, focus == 1),
-        Line::from(""),
+    let idx_new_pin = 2 + pins.len();
+    let idx_save = idx_new_pin + 1;
+    let idx_uninstall = idx_new_pin + 2;
+
+    let mut focused_line: usize = 0;
+    let mut lines: Vec<Line> = Vec::new();
+
+    if focus == 0 {
+        focused_line = lines.len();
+    }
+    lines.push(input_field(app, "ref", &reference.text, focus == 0));
+
+    if focus == 1 {
+        focused_line = lines.len();
+    }
+    lines.push(input_field(app, "license", &license.text, focus == 1));
+    lines.push(Line::from(""));
+    lines.push(
         styled(
             app,
             ColorKey::HelpGroup,
-            "pins \u{2014} x removes the focused one",
+            "pins \u{2014} ctrl-d removes focused, empty value clears",
         )
         .into(),
-    ];
+    );
+
     for (index, (hook, input)) in pins.iter().enumerate() {
         let focused = focus == 2 + index;
+        if focused {
+            focused_line = lines.len();
+        }
         let marker = match focused {
             true => "> ",
             false => "  ",
@@ -912,12 +1052,51 @@ fn edit_mirror_overlay(
             styled(app, ColorKey::Base, format!("{}{cursor}", input.text)),
         ]));
     }
+    if focus == idx_new_pin {
+        focused_line = lines.len();
+    }
     lines.push(input_field(
         app,
         "new pin",
         &format!("hook: req \u{2014} {}", new_pin.text),
-        focus == 2 + pins.len(),
+        focus == idx_new_pin,
     ));
+
+    lines.push(Line::from(""));
+    lines.push(styled(app, ColorKey::HelpGroup, "actions").into());
+
+    if focus == idx_save {
+        focused_line = lines.len();
+    }
+    let save_line = Line::from(vec![
+        styled(
+            app,
+            ColorKey::Muted,
+            if focus == idx_save { "> " } else { "  " },
+        ),
+        styled(app, ColorKey::Success, "[ save changes ]"),
+    ]);
+    lines.push(match focus == idx_save {
+        true => save_line.style(Style::default().bg(paint(app, ColorKey::Accent))),
+        false => save_line,
+    });
+
+    if focus == idx_uninstall {
+        focused_line = lines.len();
+    }
+    let uninstall_line = Line::from(vec![
+        styled(
+            app,
+            ColorKey::Muted,
+            if focus == idx_uninstall { "> " } else { "  " },
+        ),
+        styled(app, ColorKey::Error, format!("[ uninstall {slug} ]")),
+    ]);
+    lines.push(match focus == idx_uninstall {
+        true => uninstall_line.style(Style::default().bg(paint(app, ColorKey::Accent))),
+        false => uninstall_line,
+    });
+
     lines.push(Line::from(""));
     match error {
         Some(message) => lines.push(styled(app, ColorKey::Error, message.clone()).into()),
@@ -925,13 +1104,29 @@ fn edit_mirror_overlay(
             styled(
                 app,
                 ColorKey::Muted,
-                "tab cycles \u{b7} n new pin \u{b7} x remove \u{b7} enter saves \u{b7} esc cancels",
+                "tab/\u{2191}\u{2193} navigate \u{b7} ctrl-n add pin \u{b7} ctrl-x uninstall \u{b7} enter confirm \u{b7} esc close",
             )
             .into(),
         ),
     }
-    let block = overlay_block(app, &format!("edit {}", slug));
-    frame.render_widget(Paragraph::new(lines).block(block), popup);
+
+    let inner_height = popup.height.saturating_sub(2) as usize;
+    let mut scroll = 0;
+    scroll_offset(focused_line, &mut scroll, inner_height, lines.len());
+
+    let block = overlay_block(app, &format!("mirror \u{2014} {slug}"));
+    frame.render_widget(
+        Paragraph::new(lines)
+            .block(block)
+            .scroll((scroll as u16, 0)),
+        popup,
+    );
+    frame.render_stateful_widget(
+        Scrollbar::new(ScrollbarOrientation::VerticalRight)
+            .style(Style::default().fg(paint(app, ColorKey::ScrollbarThumb))),
+        popup,
+        &mut ScrollbarState::new(focused_line.max(inner_height)).position(scroll),
+    );
 }
 
 fn reader_overlay(
@@ -957,7 +1152,7 @@ fn reader_overlay(
             },
         })
         .collect();
-    let block = overlay_block(app, &format!("{title} — ctrl-d/u scrolls, esc closes"));
+    let block = overlay_block(app, &format!("{title} — ↑↓/pgup/pgdn scrolls, esc closes"));
     frame.render_widget(Paragraph::new(shown).block(block), popup);
     frame.render_stateful_widget(
         Scrollbar::new(ScrollbarOrientation::VerticalRight)

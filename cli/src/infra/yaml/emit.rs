@@ -72,6 +72,9 @@ pub fn pins(pins: &Pins) -> Vec<String> {
 /// A manifest entry as the children of its `<slug>:` key.
 pub fn manifest_entry(entry: &MirrorEntry) -> Vec<String> {
     let mut lines = vec![format!("category: {}", scalar(entry.category.as_str()))];
+    if !entry.enabled {
+        lines.push("enabled: false".to_string());
+    }
     let optional = |lines: &mut Vec<String>, key: &str, value: &Option<String>| {
         if let Some(value) = value {
             lines.push(format!("{key}: {}", scalar(value)));
@@ -86,6 +89,14 @@ pub fn manifest_entry(entry: &MirrorEntry) -> Vec<String> {
     if !entry.pins.is_empty() {
         lines.push("pins:".to_string());
         lines.extend(pins(&entry.pins).into_iter().map(indent));
+    }
+    if !entry.disabled_hooks.is_empty() {
+        let ids: Vec<String> = entry
+            .disabled_hooks
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        lines.push(format!("disabled_hooks: {}", flow_list(&ids)));
     }
     if !entry.drop.is_empty() {
         lines.push("drop:".to_string());
@@ -272,6 +283,7 @@ mod tests {
     fn manifest_entries_render_the_shape_the_editor_expects() {
         let entry = MirrorEntry {
             category: Category::parse("commons").unwrap(),
+            enabled: true,
             upstream: None,
             github_mirror_url: None,
             reference: Some(RefName::parse("v1.52.2").unwrap()),
@@ -280,6 +292,7 @@ mod tests {
                 HookId::parse("typos").unwrap() => PinValue::One("typos==1.52.2".into()),
                 HookId::parse("nbqa").unwrap() => PinValue::Many(vec!["a==1".into(), "b==2".into()]),
             },
+            disabled_hooks: Vec::new(),
             drop: Vec::new(),
             overrides: indexmap! {
                 HookId::parse("typos").unwrap() => serde_json::json!({"args": ["--format", "long"]}),

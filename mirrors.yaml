@@ -34,11 +34,11 @@ mirrors:
   # crate-ci/typos
   crate-ci/typos:
     category: commons
-    ref: v1.52.2
+    ref: v1.53.0
     license: Apache-2.0 OR MIT
     pins:
-      typos: typos==1.52.2
-      typos-src: cli:typos-cli:1.52.2
+      typos: typos==1.53.0
+      typos-src: cli:typos-cli:1.53.0
     drop:
       - id: typos-docker
         reason: language `docker` builds an image from the upstream repository itself
@@ -160,12 +160,12 @@ mirrors:
   # bridgecrewio/checkov
   bridgecrewio/checkov:
     category: iac
-    ref: 3.4.12
+    ref: 3.4.14
     license: Apache-2.0
     pins:
-      checkov: [checkov==3.4.12]
-      checkov_diff: [checkov==3.4.12]
-      checkov_secrets: [checkov==3.4.12]
+      checkov: [checkov==3.4.14]
+      checkov_diff: [checkov==3.4.14]
+      checkov_secrets: [checkov==3.4.14]
   # biomejs/pre-commit
   biomejs/pre-commit:
     category: javascript
@@ -270,14 +270,14 @@ mirrors:
   # astral-sh/uv-pre-commit
   astral-sh/uv-pre-commit:
     category: python
-    ref: 0.13.10
+    ref: 0.13.12
     license: Apache-2.0 OR MIT
     pins:
-      pip-compile: uv==0.13.10
-      uv-lock: uv==0.13.10
-      uv-export: uv==0.13.10
-      uv-sync: uv==0.13.10
-      uv-audit: uv==0.13.10
+      pip-compile: uv==0.13.12
+      uv-lock: uv==0.13.12
+      uv-export: uv==0.13.12
+      uv-sync: uv==0.13.12
+      uv-audit: uv==0.13.12
   # jendrikseipp/vulture
   jendrikseipp/vulture:
     category: python
@@ -309,7 +309,7 @@ mirrors:
   # scop/pre-commit-shfmt
   scop/pre-commit-shfmt:
     category: shell
-    ref: v3.14.1-1
+    ref: v3.15.0-1
     license: MIT
     drop:
       - id: shfmt

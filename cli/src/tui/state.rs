@@ -159,6 +159,7 @@ pub enum PendingAction {
 #[derive(Debug, Clone, PartialEq)]
 pub struct HookRow {
     pub id: HookId,
+    pub enabled: bool,
     pub name: String,
     pub description: String,
     pub language: String,
@@ -173,6 +174,8 @@ pub struct HookRow {
     pub source_dir: String,
     /// The mirror's slug, or `originals`.
     pub source_label: String,
+    /// `Some(slug)` for mirrored hooks, `None` for `originals`.
+    pub mirror_slug: Option<Slug>,
     pub source_reference: String,
     pub license: String,
     pub is_mirror: bool,
@@ -189,8 +192,16 @@ pub enum HooksRow {
         depth: usize,
         folded: bool,
         count: usize,
+        active_count: usize,
     },
     Leaf(HookRow),
+}
+
+/// What toggling a row on the Hooks tab changes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HookToggle {
+    pub targets: Vec<(Option<Slug>, HookId)>,
+    pub enabled: bool,
 }
 
 /// A line editor for filters, dialogs and the palette.
@@ -245,12 +256,12 @@ pub struct App {
     pub hooks: ListState,
     pub doctor_cursor: usize,
     pub doctor_offset: usize,
+    /// Shared live filter across Mirrors and Hooks: typing appends directly.
     pub filter: Input,
-    /// Whether the filter input is being typed right now (mirrors and hooks
-    /// share the filter).
-    pub filtering: bool,
 
     pub overlay: Overlay,
+    /// Previous overlays to return to when `Esc` steps back from a nested modal.
+    pub overlay_stack: Vec<Overlay>,
     /// Folded group keys of the hooks tree: a category, or `category/source`.
     pub hooks_collapsed: HashSet<String>,
     pub log: Vec<String>,
@@ -287,6 +298,7 @@ pub struct MirrorRow<'a> {
 #[derive(Debug, Clone, PartialEq)]
 pub struct OwnedMirrorRow {
     pub slug: Slug,
+    pub enabled: bool,
     pub reference: String,
     pub status: Option<Decision>,
     pub exported: usize,
@@ -315,8 +327,8 @@ impl App {
             doctor_cursor: 0,
             doctor_offset: 0,
             filter: Input::default(),
-            filtering: false,
             overlay: Overlay::None,
+            overlay_stack: Vec::new(),
             hooks_collapsed: HashSet::new(),
             log: Vec::new(),
             busy: None,
@@ -347,10 +359,10 @@ impl App {
         Ok(())
     }
 
-    fn clamp_cursors(&mut self) {
+    pub fn clamp_cursors(&mut self) {
         let mirrors = self.filtered_mirrors().len();
         self.mirrors.cursor = self.mirrors.cursor.min(mirrors.saturating_sub(1));
-        let hooks = self.filtered_hooks().len();
+        let hooks = self.hooks_tree().len();
         self.hooks.cursor = self.hooks.cursor.min(hooks.saturating_sub(1));
         let findings = self.doctor.as_ref().map_or(0, Vec::len);
         self.doctor_cursor = self.doctor_cursor.min(findings.saturating_sub(1));
@@ -422,14 +434,15 @@ impl App {
     }
 
     /// The hooks tab as a tree: category → source → hooks. Categories and
-    /// sources sort alphabetically; hooks keep the file's order. A filter
-    /// flattens the tree to the paths leading to matching hooks. Groups fold
-    /// through `hooks_collapsed`.
+    /// sources sort alphabetically; hooks keep the file's order. Disabled
+    /// hooks stay visible (marked inactive) so they can be toggled back on;
+    /// permanently `drop`ped hooks and disabled mirrors are omitted.
     pub fn hooks_tree(&self) -> Vec<HooksRow> {
+        self.build_hooks_tree(false)
+    }
+
+    fn build_hooks_tree(&self, ignore_folds: bool) -> Vec<HooksRow> {
         let Some(catalog) = &self.catalog else {
-            return Vec::new();
-        };
-        let Some(export) = &self.export else {
             return Vec::new();
         };
         let filtering = !self.filter.text.is_empty();
@@ -439,101 +452,210 @@ impl App {
                 || self.filter.matches(&row.description)
                 || self.filter.matches(&row.language)
         };
+        let disabled_originals: HashSet<&HookId> = catalog.manifest.disabled_hooks.iter().collect();
+        let envless: HashSet<&str> = crate::domain::policy::ENVLESS_LANGUAGES
+            .into_iter()
+            .collect();
 
-        let groups = crate::app::render::groups(catalog, export);
-        let mut categories: Vec<&str> = groups.iter().map(|group| group[0].category).collect();
+        let mut source_groups: Vec<(String, String, Vec<HookRow>)> = Vec::new();
+        for source in &catalog.sources {
+            let mirror = match &source.kind {
+                crate::domain::catalog::SourceKind::Mirror(slug) => {
+                    let Some(mirror) = catalog.mirror(slug) else {
+                        continue;
+                    };
+                    if !mirror.entry.enabled {
+                        continue;
+                    }
+                    Some(mirror)
+                }
+                crate::domain::catalog::SourceKind::Original => None,
+                crate::domain::catalog::SourceKind::Unknown => continue,
+            };
+
+            let dropped = mirror.map(|m| m.entry.dropped_ids()).unwrap_or_default();
+            let disabled_mirror = mirror
+                .map(|m| m.entry.disabled_hook_ids())
+                .unwrap_or_default();
+            let source_label = match mirror {
+                Some(m) => m.slug.to_string(),
+                None => "originals".to_string(),
+            };
+            let mirror_slug = mirror.map(|m| m.slug.clone());
+            let source_reference = mirror.map(|m| m.reference.clone()).unwrap_or_default();
+            let license = mirror
+                .and_then(|m| m.effective_license())
+                .unwrap_or_default();
+
+            let mut hooks = Vec::new();
+            for raw_hook in &source.hooks {
+                if dropped.contains(&raw_hook.id) {
+                    continue;
+                }
+                let enabled = match mirror {
+                    Some(_) => !disabled_mirror.contains(&raw_hook.id),
+                    None => !disabled_originals.contains(&raw_hook.id),
+                };
+                let mut adapted = raw_hook.clone();
+                if let Some(m) = mirror {
+                    if let Some(pin) = m.entry.pins.get(&raw_hook.id)
+                        && !envless.contains(raw_hook.language())
+                    {
+                        adapted.fields.insert(
+                            "additional_dependencies".to_string(),
+                            serde_json::Value::Array(
+                                pin.to_list()
+                                    .into_iter()
+                                    .map(serde_json::Value::String)
+                                    .collect(),
+                            ),
+                        );
+                    }
+                    if let Some(serde_json::Value::Object(overrides)) =
+                        m.entry.overrides.get(&raw_hook.id)
+                    {
+                        for (k, v) in overrides {
+                            adapted.fields.insert(k.clone(), v.clone());
+                        }
+                    }
+                }
+                let entry = match adapted.entry() {
+                    Some(entry) => {
+                        let args = adapted.args();
+                        match args.is_empty() {
+                            true => entry.to_string(),
+                            false => format!("{entry} {}", args.join(" ")),
+                        }
+                    }
+                    None => adapted.args().join(" "),
+                };
+                let row = HookRow {
+                    id: adapted.id.clone(),
+                    enabled,
+                    name: adapted.name().to_string(),
+                    description: adapted.description().to_string(),
+                    language: adapted.language().to_string(),
+                    entry,
+                    args: adapted.args(),
+                    stages: adapted.stages(),
+                    dependencies: adapted.additional_dependencies(),
+                    pass_filenames: adapted.pass_filenames(),
+                    always_run: adapted.always_run(),
+                    category: source.category.clone(),
+                    source_dir: source.rel.clone(),
+                    source_label: source_label.clone(),
+                    mirror_slug: mirror_slug.clone(),
+                    source_reference: source_reference.clone(),
+                    license: license.clone(),
+                    is_mirror: mirror.is_some(),
+                };
+                if !filtering || leaf_matches(&row) {
+                    hooks.push(row);
+                }
+            }
+            if !hooks.is_empty() {
+                source_groups.push((source.category.clone(), source.rel.clone(), hooks));
+            }
+        }
+
+        let mut categories: Vec<String> = source_groups
+            .iter()
+            .map(|(cat, _, _)| cat.clone())
+            .collect();
         categories.sort();
         categories.dedup();
 
-        let snapshot = |info: &crate::app::render::HookInfo| HookRow {
-            id: info.hook.id.clone(),
-            name: info.hook.name().to_string(),
-            description: info.hook.description().to_string(),
-            language: info.hook.language().to_string(),
-            entry: match info.hook.entry() {
-                Some(entry) => format!("{entry} {}", info.hook.args().join(" ")),
-                None => info.hook.args().join(" "),
-            },
-            args: info.hook.args(),
-            stages: info.hook.stages(),
-            dependencies: info.hook.additional_dependencies(),
-            pass_filenames: info.hook.pass_filenames(),
-            always_run: info.hook.always_run(),
-            category: info.category.to_string(),
-            source_dir: info.source.rel.clone(),
-            source_label: match &info.mirror {
-                Some(mirror) => mirror.slug.to_string(),
-                None => "originals".to_string(),
-            },
-            source_reference: info
-                .mirror
-                .as_ref()
-                .map(|mirror| mirror.reference.to_string())
-                .unwrap_or_default(),
-            license: info
-                .mirror
-                .as_ref()
-                .map(|mirror| mirror.license.clone())
-                .unwrap_or_default(),
-            is_mirror: info.mirror.is_some(),
-        };
-
         let mut rows = Vec::new();
         for category in categories {
-            let mut sources: Vec<&Vec<crate::app::render::HookInfo>> = groups
+            let mut sources: Vec<&(String, String, Vec<HookRow>)> = source_groups
                 .iter()
-                .filter(|group| group[0].category == category)
+                .filter(|(cat, _, _)| *cat == category)
                 .collect();
-            sources.sort_by_key(|group| group[0].source.rel.as_str());
+            sources.sort_by(|a, b| a.1.cmp(&b.1));
 
-            let category_key = category.to_string();
-            let category_folded = !filtering && self.hooks_collapsed.contains(&category_key);
+            let category_key = category.clone();
+            let category_folded =
+                !ignore_folds && !filtering && self.hooks_collapsed.contains(&category_key);
             let mut category_rows: Vec<HooksRow> = Vec::new();
-            let mut any_leaf = false;
+            let mut category_total = 0;
+            let mut category_active = 0;
 
-            for group in &sources {
-                let info = &group[0];
-                let source_label = match &info.mirror {
-                    Some(mirror) => mirror.slug.to_string(),
-                    None => "originals".to_string(),
-                };
+            for (_, _, leaves) in sources {
+                let source_label = leaves[0].source_label.clone();
                 let source_key = format!("{category}/{source_label}");
-                let leaves: Vec<HookRow> = group
-                    .iter()
-                    .map(snapshot)
-                    .filter(|row| !filtering || leaf_matches(row))
-                    .collect();
-                if filtering && leaves.is_empty() {
-                    continue;
-                }
-                any_leaf = true;
-                let source_folded = !filtering && self.hooks_collapsed.contains(&source_key);
+                let source_total = leaves.len();
+                let source_active = leaves.iter().filter(|row| row.enabled).count();
+                category_total += source_total;
+                category_active += source_active;
+
+                let source_folded =
+                    !ignore_folds && !filtering && self.hooks_collapsed.contains(&source_key);
                 category_rows.push(HooksRow::Group {
                     label: source_label,
-                    key: source_key.clone(),
+                    key: source_key,
                     depth: 1,
                     folded: source_folded,
-                    count: leaves.len(),
+                    count: source_total,
+                    active_count: source_active,
                 });
                 if !source_folded {
-                    category_rows.extend(leaves.into_iter().map(HooksRow::Leaf));
+                    category_rows.extend(leaves.iter().cloned().map(HooksRow::Leaf));
                 }
             }
-            if filtering && !any_leaf {
+            if category_total == 0 {
                 continue;
             }
             rows.push(HooksRow::Group {
-                label: category.to_string(),
+                label: category,
                 key: category_key,
                 depth: 0,
                 folded: category_folded,
-                count: category_rows.len(),
+                count: category_total,
+                active_count: category_active,
             });
             if !category_folded {
                 rows.append(&mut category_rows);
             }
         }
         rows
+    }
+
+    /// Returns the `(mirror_slug, hook_id)` targets and target `enabled` state
+    /// when toggling the row under the cursor on the Hooks tab. On a group row,
+    /// disables every hook in the group if any is active, else enables them all.
+    pub fn hooks_toggle_targets(&self) -> Option<HookToggle> {
+        match self.selected_tree_row()? {
+            HooksRow::Leaf(row) => Some(HookToggle {
+                targets: vec![(row.mirror_slug, row.id)],
+                enabled: !row.enabled,
+            }),
+            HooksRow::Group { key, depth, .. } => {
+                let leaves: Vec<HookRow> = self
+                    .build_hooks_tree(true)
+                    .into_iter()
+                    .filter_map(|row| match row {
+                        HooksRow::Leaf(leaf) => Some(leaf),
+                        HooksRow::Group { .. } => None,
+                    })
+                    .filter(|leaf| match depth {
+                        0 => leaf.category == key,
+                        _ => format!("{}/{}", leaf.category, leaf.source_label) == key,
+                    })
+                    .collect();
+                if leaves.is_empty() {
+                    return None;
+                }
+                let any_enabled = leaves.iter().any(|leaf| leaf.enabled);
+                let targets = leaves
+                    .into_iter()
+                    .map(|leaf| (leaf.mirror_slug, leaf.id))
+                    .collect();
+                Some(HookToggle {
+                    targets,
+                    enabled: !any_enabled,
+                })
+            }
+        }
     }
 
     /// The tree row under the cursor. Owned, because the tree is rebuilt per
@@ -557,6 +679,65 @@ impl App {
             && !self.hooks_collapsed.remove(&key)
         {
             self.hooks_collapsed.insert(key);
+        }
+        self.clamp_cursors();
+    }
+
+    /// Folds an open group under the cursor, or jumps to the enclosing parent
+    /// group when sitting on a leaf or an already-folded subgroup.
+    pub fn collapse_selected(&mut self) {
+        let tree = self.hooks_tree();
+        let current_depth = match tree.get(self.hooks.cursor) {
+            Some(HooksRow::Group {
+                key, folded: false, ..
+            }) => {
+                self.hooks_collapsed.insert(key.clone());
+                self.clamp_cursors();
+                return;
+            }
+            Some(HooksRow::Group {
+                depth,
+                folded: true,
+                ..
+            }) if *depth > 0 => *depth,
+            Some(HooksRow::Leaf(_)) => 2,
+            _ => return,
+        };
+        if let Some(parent_index) = tree[..self.hooks.cursor]
+            .iter()
+            .rposition(|row| matches!(row, HooksRow::Group { depth, .. } if *depth < current_depth))
+        {
+            self.hooks.cursor = parent_index;
+        }
+    }
+
+    /// Unfolds a folded group under the cursor, or steps into its first child
+    /// when already unfolded.
+    pub fn expand_selected(&mut self) {
+        let tree = self.hooks_tree();
+        match tree.get(self.hooks.cursor) {
+            Some(HooksRow::Group {
+                key, folded: true, ..
+            }) => {
+                self.hooks_collapsed.remove(key);
+            }
+            Some(HooksRow::Group {
+                depth,
+                folded: false,
+                ..
+            }) => {
+                let child_follows = match tree.get(self.hooks.cursor + 1) {
+                    Some(HooksRow::Group {
+                        depth: next_depth, ..
+                    }) => *next_depth > *depth,
+                    Some(HooksRow::Leaf(_)) => true,
+                    None => false,
+                };
+                if child_follows {
+                    self.hooks.cursor += 1;
+                }
+            }
+            _ => {}
         }
     }
 
@@ -583,7 +764,7 @@ impl App {
     pub fn move_cursor(&mut self, by: CursorMove, viewport: usize) {
         let (len, filtering_list) = match self.tab {
             Tab::Mirrors => (self.filtered_mirrors().len(), &mut self.mirrors.cursor),
-            Tab::Hooks => (self.filtered_hooks().len(), &mut self.hooks.cursor),
+            Tab::Hooks => (self.hooks_tree().len(), &mut self.hooks.cursor),
             Tab::Doctor => (
                 self.doctor.as_ref().map_or(0, Vec::len),
                 &mut self.doctor_cursor,
@@ -891,5 +1072,165 @@ mod tests {
         app.move_cursor(CursorMove::Home, 10);
         app.move_cursor(CursorMove::End, 10);
         assert_eq!(app.mirrors.cursor, 1);
+    }
+
+    #[test]
+    fn hooks_tab_cursor_reaches_every_tree_row_and_survives_folded_groups() {
+        let dir = tempfile::tempdir().expect("dir");
+        let root = dir.path();
+        crate::infra::fs::write_atomic(
+            &root.join("catalog.yaml"),
+            "owner: A\nrepository_url: x\nsource_root: pre_commit_hooks\noutput: o\ndocs_output: d\n",
+        )
+        .expect("config");
+        crate::infra::fs::write_atomic(
+            &root.join("mirrors.yaml"),
+            "mirrors:\n  acme/py:\n    category: python\n    ref: v1.0.0\n    pins:\n      hook-a: a==1.0.0\n  zeta/rs:\n    category: rust\n    ref: v1.0.0\n    pins:\n      hook-b: b==1.0.0\n",
+        )
+        .expect("manifest");
+        for (cat, org, repo, hook) in [
+            ("python", "acme", "py", "hook-a"),
+            ("rust", "zeta", "rs", "hook-b"),
+        ] {
+            let hooks_yaml = format!("- id: {hook}\n  language: python\n");
+            crate::infra::fs::write_atomic(
+                &root.join(format!(
+                    "pre_commit_hooks/{cat}/{org}/{repo}/.pre-commit-hooks.yaml"
+                )),
+                &hooks_yaml,
+            )
+            .expect("hooks");
+            crate::infra::fs::write_atomic(
+                &root.join(format!("pre_commit_hooks/{cat}/{org}/{repo}/LICENSE")),
+                "MIT License\n",
+            )
+            .expect("license");
+            let digest = crate::infra::fs::sha256_hex(hooks_yaml.as_bytes());
+            let license_digest = crate::infra::fs::sha256_hex(b"MIT License\n");
+            crate::infra::fs::write_atomic(
+                &root.join(format!(
+                    "pre_commit_hooks/{cat}/{org}/{repo}/sync.lock.yaml"
+                )),
+                &format!(
+                    "ref: v1.0.0\ncommit: 1111111111111111111111111111111111111111\nlicense: MIT\nfiles:\n  .pre-commit-hooks.yaml: {digest}\n  LICENSE: {license_digest}\n"
+                ),
+            )
+            .expect("lock");
+        }
+
+        let mut app = App::new(root.to_path_buf(), Theme::plain(), Symbols::Unicode);
+        app.reload().expect("loads");
+        app.tab = Tab::Hooks;
+
+        // 2 categories + 2 sources + 2 leaves = 6 tree rows, while leaf count is only 2.
+        let total_rows = app.hooks_tree().len();
+        assert_eq!(total_rows, 6);
+        assert_eq!(app.filtered_hooks().len(), 2);
+
+        for expected in 1..total_rows {
+            app.move_cursor(CursorMove::Next, 10);
+            assert_eq!(app.hooks.cursor, expected);
+        }
+        assert_eq!(
+            app.selected_hook().map(|h| h.id.to_string()),
+            Some("hook-b".to_string()),
+            "cursor reaches the very last leaf in the tree"
+        );
+
+        // Reload keeps the cursor on the last tree row instead of clamping to leaf count.
+        app.reload().expect("reload");
+        assert_eq!(app.hooks.cursor, total_rows - 1);
+
+        // Collapsing from a leaf jumps to its source group, then folds it, then jumps to category.
+        app.collapse_selected();
+        assert_eq!(app.hooks.cursor, 4, "leaf -> enclosing source group");
+        app.collapse_selected();
+        assert_eq!(app.hooks_tree().len(), 5, "rust/zeta/rs folded");
+        app.collapse_selected();
+        assert_eq!(app.hooks.cursor, 3, "folded source -> category group");
+        app.collapse_selected();
+        assert_eq!(app.hooks_tree().len(), 4, "rust category folded");
+
+        // Fold python too: 0 visible leaves, 2 category rows — cursor still moves between them.
+        app.move_cursor(CursorMove::Home, 10);
+        assert_eq!(app.hooks.cursor, 0);
+        app.collapse_selected();
+        assert_eq!(app.filtered_hooks().len(), 0);
+        assert_eq!(app.hooks_tree().len(), 2);
+        app.move_cursor(CursorMove::End, 10);
+        assert_eq!(app.hooks.cursor, 1);
+
+        // Expand unfolds the category and then steps into its child.
+        app.expand_selected();
+        assert!(app.hooks_tree().len() > 2);
+        app.expand_selected();
+        assert_eq!(app.hooks.cursor, 2);
+    }
+
+    #[test]
+    fn disabled_hooks_remain_visible_in_tree_for_reenabling() {
+        let dir = tempfile::tempdir().expect("dir");
+        let root = dir.path();
+        crate::infra::fs::write_atomic(
+            &root.join("catalog.yaml"),
+            "owner: A\nrepository_url: x\nsource_root: pre_commit_hooks\noutput: .pre-commit-hooks.yaml\ndocs_output: docs/HOOKS.md\n",
+        )
+        .expect("config");
+        crate::infra::fs::write_atomic(
+            &root.join("mirrors.yaml"),
+            "disabled_hooks: [orig-b]\nmirrors:\n  acme/py:\n    category: python\n    ref: v1.0.0\n    pins:\n      hook-a: a==1.0.0\n      hook-b: b==1.0.0\n    disabled_hooks: [hook-a]\n",
+        )
+        .expect("manifest");
+        let hooks_yaml = "- id: hook-a\n  language: python\n- id: hook-b\n  language: python\n";
+        crate::infra::fs::write_atomic(
+            &root.join("pre_commit_hooks/python/acme/py/.pre-commit-hooks.yaml"),
+            hooks_yaml,
+        )
+        .expect("hooks");
+        crate::infra::fs::write_atomic(
+            &root.join("pre_commit_hooks/python/acme/py/LICENSE"),
+            "MIT License\n",
+        )
+        .expect("license");
+        let digest = crate::infra::fs::sha256_hex(hooks_yaml.as_bytes());
+        let license_digest = crate::infra::fs::sha256_hex(b"MIT License\n");
+        crate::infra::fs::write_atomic(
+            &root.join("pre_commit_hooks/python/acme/py/sync.lock.yaml"),
+            &format!(
+                "ref: v1.0.0\ncommit: 1111111111111111111111111111111111111111\nlicense: MIT\nfiles:\n  .pre-commit-hooks.yaml: {digest}\n  LICENSE: {license_digest}\n"
+            ),
+        )
+        .expect("lock");
+        crate::infra::fs::write_atomic(
+            &root.join("pre_commit_hooks/python/originals/.pre-commit-hooks.yaml"),
+            "- id: orig-a\n  language: system\n- id: orig-b\n  language: system\n",
+        )
+        .expect("originals");
+
+        let mut app = App::new(root.to_path_buf(), Theme::plain(), Symbols::Unicode);
+        app.reload().expect("loads");
+        app.tab = Tab::Hooks;
+
+        // Export only emits the 2 enabled hooks, while the tree still shows all 4 leaves.
+        assert_eq!(app.export.as_ref().unwrap().len(), 2);
+        let leaves = app.filtered_hooks();
+        assert_eq!(leaves.len(), 4);
+        assert_eq!(leaves.iter().filter(|h| h.enabled).count(), 2);
+
+        // Cursor on category row (0): toggling disables the remaining active hooks in the category.
+        app.hooks.cursor = 0;
+        let toggle = app.hooks_toggle_targets().expect("group targets");
+        assert_eq!(toggle.targets.len(), 4);
+        assert!(
+            !toggle.enabled,
+            "since some hooks are active, group toggle disables all"
+        );
+
+        // Cursor on disabled leaf `hook-a` (index 2: python -> acme/py -> hook-a): toggling re-enables it.
+        app.hooks.cursor = 2;
+        let toggle = app.hooks_toggle_targets().expect("leaf target");
+        assert_eq!(toggle.targets.len(), 1);
+        assert_eq!(toggle.targets[0].1.as_str(), "hook-a");
+        assert!(toggle.enabled);
     }
 }

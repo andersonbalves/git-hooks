@@ -13,7 +13,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [Yelp/detect-secrets](https://github.com/Yelp/detect-secrets) | `pre_commit_hooks/commons/Yelp/detect-secrets/` | `v1.5.0` (`01886c8a910c`) | `Apache-2.0` |
 | [commitizen-tools/commitizen](https://github.com/commitizen-tools/commitizen) | `pre_commit_hooks/commons/commitizen-tools/commitizen/` | `v4.20.1` (`fb3d172721d6`) | `MIT` |
 | [compilerla/conventional-pre-commit](https://github.com/compilerla/conventional-pre-commit) | `pre_commit_hooks/commons/compilerla/conventional-pre-commit/` | `v4.5.0` (`33b50eb042be`) | `Apache-2.0` |
-| [crate-ci/typos](https://github.com/crate-ci/typos) | `pre_commit_hooks/commons/crate-ci/typos/` | `v1.52.2` (`276087d9a4f0`) | `Apache-2.0 OR MIT` |
+| [crate-ci/typos](https://github.com/crate-ci/typos) | `pre_commit_hooks/commons/crate-ci/typos/` | `v1.53.0` (`530a344fe896`) | `Apache-2.0 OR MIT` |
 | [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | `pre_commit_hooks/commons/gitleaks/gitleaks/` | `v8.30.1` (`83d9cd684c87`) | `MIT` |
 | [jorisroovers/gitlint](https://github.com/jorisroovers/gitlint) | `pre_commit_hooks/commons/jorisroovers/gitlint/` | `v0.19.1` (`acc9d9de6369`) | `MIT` |
 | [pre-commit/pre-commit-hooks](https://github.com/pre-commit/pre-commit-hooks) | `pre_commit_hooks/commons/pre-commit/pre-commit-hooks/` | `v6.0.0` (`3e8a8703264a`) | `MIT` |
@@ -22,7 +22,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [google/yamlfmt](https://github.com/google/yamlfmt) | `pre_commit_hooks/config/google/yamlfmt/` | `v0.21.0` (`21ca5323a9c8`) | `Apache-2.0` |
 | [python-jsonschema/check-jsonschema](https://github.com/python-jsonschema/check-jsonschema) | `pre_commit_hooks/config/python-jsonschema/check-jsonschema/` | `0.40.0` (`5cd68003238a`) | `Apache-2.0` |
 | [rhysd/actionlint](https://github.com/rhysd/actionlint) | `pre_commit_hooks/config/rhysd/actionlint/` | `v1.7.12` (`914e7df21a07`) | `MIT` |
-| [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.12` (`f77bbb866c03`) | `Apache-2.0` |
+| [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.14` (`e03636b3ef72`) | `Apache-2.0` |
 | [biomejs/pre-commit](https://github.com/biomejs/pre-commit) | `pre_commit_hooks/javascript/biomejs/pre-commit/` | `v2.6.9` (`53e7cebd064f`) | `Apache-2.0 OR MIT` |
 | [pre-commit/mirrors-eslint](https://github.com/pre-commit/mirrors-eslint) | `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/` | `v10.16.0` (`3b1ad41f0c7d`) | `MIT` |
 | [pre-commit/mirrors-prettier](https://github.com/pre-commit/mirrors-prettier) | `pre_commit_hooks/javascript/pre-commit/mirrors-prettier/` | `v4.0.0-alpha.8` (`f12edd9c7be1`) | `MIT` |
@@ -35,12 +35,12 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [nbQA-dev/nbQA](https://github.com/nbQA-dev/nbQA) | `pre_commit_hooks/notebooks/nbQA-dev/nbQA/` | `1.10.0` (`32aa5f28a7ce`) | `MIT` |
 | [PyCQA/bandit](https://github.com/PyCQA/bandit) | `pre_commit_hooks/python/PyCQA/bandit/` | `1.9.4` (`92ae8b82fb42`) | `Apache-2.0` |
 | [astral-sh/ruff-pre-commit](https://github.com/astral-sh/ruff-pre-commit) | `pre_commit_hooks/python/astral-sh/ruff-pre-commit/` | `v0.17.6` (`9026c9127e15`) | `Apache-2.0 OR MIT` |
-| [astral-sh/uv-pre-commit](https://github.com/astral-sh/uv-pre-commit) | `pre_commit_hooks/python/astral-sh/uv-pre-commit/` | `0.13.10` (`81f5f4cd875c`) | `Apache-2.0 OR MIT` |
+| [astral-sh/uv-pre-commit](https://github.com/astral-sh/uv-pre-commit) | `pre_commit_hooks/python/astral-sh/uv-pre-commit/` | `0.13.12` (`0948b7db0bf7`) | `Apache-2.0 OR MIT` |
 | [jendrikseipp/vulture](https://github.com/jendrikseipp/vulture) | `pre_commit_hooks/python/jendrikseipp/vulture/` | `v2.16` (`b0f67ba00446`) | `MIT` |
 | [pre-commit/mirrors-mypy](https://github.com/pre-commit/mirrors-mypy) | `pre_commit_hooks/python/pre-commit/mirrors-mypy/` | `v2.4.1` (`ad26ebfa797f`) | `MIT` |
 | [pypa/pip-audit](https://github.com/pypa/pip-audit) | `pre_commit_hooks/python/pypa/pip-audit/` | `v2.10.1` (`8894eb8cee03`) | `Apache-2.0` |
 | [EmbarkStudios/cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | `pre_commit_hooks/rust/EmbarkStudios/cargo-deny/` | `0.22.2` (`a3bae08d718f`) | `Apache-2.0 OR MIT` |
-| [scop/pre-commit-shfmt](https://github.com/scop/pre-commit-shfmt) | `pre_commit_hooks/shell/scop/pre-commit-shfmt/` | `v3.14.1-1` (`479be5958357`) | `MIT` |
+| [scop/pre-commit-shfmt](https://github.com/scop/pre-commit-shfmt) | `pre_commit_hooks/shell/scop/pre-commit-shfmt/` | `v3.15.0-1` (`f610ff2b04f2`) | `MIT` |
 | [shellcheck-py/shellcheck-py](https://github.com/shellcheck-py/shellcheck-py) | `pre_commit_hooks/shell/shellcheck-py/shellcheck-py/` | `v0.11.0.1` (`745eface02ae`) | `MIT` |
 | [sqlfluff/sqlfluff](https://github.com/sqlfluff/sqlfluff) | `pre_commit_hooks/sql/sqlfluff/sqlfluff/` | `4.5.0` (`0a7c698408dc`) | `MIT` |
 | [tconbeer/sqlfmt](https://github.com/tconbeer/sqlfmt) | `pre_commit_hooks/sql/tconbeer/sqlfmt/` | `v0.32.0` (`448ce4b6e3ee`) | `Apache-2.0` |

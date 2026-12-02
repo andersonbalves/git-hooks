@@ -52,7 +52,9 @@ pub fn generate(catalog: &Catalog, license_texts: &LicenseTexts) -> Generation {
     let mut findings = catalog.findings.clone();
     findings.extend(export.findings.iter().cloned());
     for mirror in &catalog.mirrors {
-        findings.extend(policy::license_findings(mirror));
+        if mirror.entry.enabled {
+            findings.extend(policy::license_findings(mirror));
+        }
     }
     sort(&mut findings);
     if findings
@@ -89,12 +91,12 @@ pub fn generate(catalog: &Catalog, license_texts: &LicenseTexts) -> Generation {
         });
     }
 
-    // A mirror is documented only once both halves are known: the manifest
-    // entry and what `sync` resolved it into.
+    // A mirror is documented only once it is active and both halves are known:
+    // the manifest entry and what `sync` resolved it into.
     let documented: Vec<&Mirror> = catalog
         .mirrors
         .iter()
-        .filter(|mirror| mirror.source.is_some() && mirror.lock.is_some())
+        .filter(|mirror| mirror.entry.enabled && mirror.source.is_some() && mirror.lock.is_some())
         .collect();
     if let Some(notices) = &catalog.config.notices_output
         && !documented.is_empty()
@@ -159,6 +161,7 @@ fn readme_input(mirror: &Mirror, lock: &LockFile) -> render::readme::ReadmeInput
         license: mirror.effective_license().unwrap_or_default(),
         branch: lock.branch.clone(),
         pins: entry.pins.clone(),
+        disabled_hooks: entry.disabled_hooks.clone(),
         dropped: entry.drop.clone(),
         overrides: entry.overrides.clone(),
         mirrored: lock.files.clone(),

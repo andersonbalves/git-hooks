@@ -17,13 +17,13 @@ pub enum Action {
     TabHooks,
     TabDoctor,
     NextTab,
+    PrevTab,
     CursorDown,
     CursorUp,
     CursorHome,
     CursorEnd,
     PageDown,
     PageUp,
-    Filter,
     ToggleMark,
     OpenDetail,
     CheckSelected,
@@ -34,7 +34,7 @@ pub enum Action {
     SyncSelected,
     AddMirror,
     RemoveMirror,
-    EditPins,
+    EditMirror,
     EditManifest,
     Build,
     ThemePicker,
@@ -53,95 +53,123 @@ impl Action {
     /// The key that triggers the action, as shown to the user.
     pub fn key(self) -> &'static str {
         match self {
-            Self::Quit => "q",
+            Self::Quit => "ctrl-q",
             Self::CloseOrClear => "esc",
-            Self::Help => "?",
-            Self::Palette => ":",
-            Self::TabMirrors => "1",
-            Self::TabHooks => "2",
-            Self::TabDoctor => "3",
+            Self::Help => "f1",
+            Self::Palette => "ctrl-p",
+            Self::TabMirrors => "alt-1",
+            Self::TabHooks => "alt-2",
+            Self::TabDoctor => "alt-3",
             Self::NextTab => "tab",
-            Self::CursorDown => "j/↓",
-            Self::CursorUp => "k/↑",
+            Self::PrevTab => "shift-tab",
+            Self::CursorDown => "↓",
+            Self::CursorUp => "↑",
             Self::CursorHome => "home",
-            Self::CursorEnd => "G",
-            Self::PageDown => "ctrl-d",
-            Self::PageUp => "ctrl-u",
-            Self::Filter => "/",
+            Self::CursorEnd => "end",
+            Self::PageDown => "pgdn",
+            Self::PageUp => "pgup",
             Self::ToggleMark => "space",
             Self::OpenDetail => "enter",
-            Self::CheckSelected => "r",
-            Self::CheckAll => "R",
-            Self::UpdateSelected => "u",
-            Self::UpdateAllOutdated => "U",
-            Self::ShowDiff => "d",
-            Self::SyncSelected => "s",
-            Self::AddMirror => "a",
-            Self::RemoveMirror => "x",
-            Self::EditPins => "p",
-            Self::EditManifest => "e",
-            Self::Build => "g",
-            Self::ThemePicker => "t",
-            Self::OpenUpstream => "o",
-            Self::Copy => "y",
-            Self::DoctorFix => "f",
-            Self::Collapse => "h",
-            Self::Expand => "l",
-            Self::DoctorRun => "r",
+            Self::CheckSelected => "ctrl-f",
+            Self::CheckAll => "ctrl-r",
+            Self::UpdateSelected => "ctrl-a",
+            Self::UpdateAllOutdated => "ctrl-u",
+            Self::ShowDiff => "ctrl-d",
+            Self::SyncSelected => "ctrl-s",
+            Self::AddMirror => "ctrl-n",
+            Self::RemoveMirror => "ctrl-x",
+            Self::EditMirror => "enter",
+            Self::EditManifest => "ctrl-e",
+            Self::Build => "ctrl-g",
+            Self::ThemePicker => "ctrl-t",
+            Self::OpenUpstream => "ctrl-o",
+            Self::Copy => "ctrl-y",
+            Self::DoctorFix => "ctrl-f",
+            Self::Collapse => "←",
+            Self::Expand => "→",
+            Self::DoctorRun => "ctrl-r",
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Quit => "quit",
-            Self::CloseOrClear => "close / clear",
+            Self::CloseOrClear => "back / quit",
             Self::Help => "help",
-            Self::Palette => "command palette",
+            Self::Palette => "palette",
             Self::TabMirrors => "mirrors tab",
             Self::TabHooks => "hooks tab",
             Self::TabDoctor => "doctor tab",
             Self::NextTab => "next tab",
+            Self::PrevTab => "previous tab",
             Self::CursorDown => "cursor down",
             Self::CursorUp => "cursor up",
             Self::CursorHome => "cursor to top",
             Self::CursorEnd => "cursor to end",
-            Self::PageDown => "half page down",
-            Self::PageUp => "half page up",
-            Self::Filter => "filter",
-            Self::ToggleMark => "mark / unmark",
-            Self::OpenDetail => "open details",
-            Self::CheckSelected => "check for updates",
-            Self::CheckAll => "check everything",
-            Self::UpdateSelected => "update this mirror",
-            Self::UpdateAllOutdated => "update every outdated mirror",
-            Self::ShowDiff => "see what changed upstream",
-            Self::SyncSelected => "re-download verbatim files",
-            Self::AddMirror => "add a mirror",
-            Self::RemoveMirror => "remove this mirror",
-            Self::EditPins => "edit pins",
-            Self::EditManifest => "edit mirrors.yaml in $EDITOR",
-            Self::Build => "generate the catalog files",
-            Self::ThemePicker => "pick a theme",
-            Self::OpenUpstream => "open the upstream in a browser",
-            Self::Copy => "copy to clipboard",
-            Self::DoctorFix => "apply the available fix",
-            Self::Collapse => "fold the selected group",
-            Self::Expand => "unfold the selected group",
-            Self::DoctorRun => "run the checks again",
+            Self::PageDown => "page down",
+            Self::PageUp => "page up",
+            Self::ToggleMark => "toggle",
+            Self::OpenDetail => "details",
+            Self::CheckSelected => "check selected",
+            Self::CheckAll => "check all",
+            Self::UpdateSelected => "update selected",
+            Self::UpdateAllOutdated => "update all",
+            Self::ShowDiff => "diff",
+            Self::SyncSelected => "sync",
+            Self::AddMirror => "install",
+            Self::RemoveMirror => "uninstall mirror",
+            Self::EditMirror => "edit",
+            Self::EditManifest => "edit yaml",
+            Self::Build => "build",
+            Self::ThemePicker => "theme",
+            Self::OpenUpstream => "open url",
+            Self::Copy => "copy",
+            Self::DoctorFix => "apply fix",
+            Self::Collapse => "fold group",
+            Self::Expand => "unfold group",
+            Self::DoctorRun => "run checks",
         }
     }
 
-    /// Which keys trigger it. Two names for the same action (vim and arrows)
-    /// share one entry in the help.
+    /// Which keys trigger it.
     pub fn aliases(self) -> &'static [&'static str] {
         match self {
-            Self::CursorDown => &["j", "down"],
-            Self::CursorUp => &["k", "up"],
+            Self::Quit => &["ctrl-c"],
+            Self::CursorDown => &["down"],
+            Self::CursorUp => &["up"],
             Self::CursorHome => &["home"],
-            Self::PageDown => &["ctrl-d"],
-            Self::PageUp => &["ctrl-u"],
+            Self::CursorEnd => &["end"],
+            Self::PageDown => &["pgdn"],
+            Self::PageUp => &["pgup"],
             _ => &[],
         }
+    }
+
+    /// Obvious navigation and secondary batch/config keys stay in `f1` help and
+    /// `ctrl-p` palette so the single-line footer always fits cleanly.
+    pub fn show_in_footer(self) -> bool {
+        !matches!(
+            self,
+            Self::CursorDown
+                | Self::CursorUp
+                | Self::CursorHome
+                | Self::CursorEnd
+                | Self::PageDown
+                | Self::PageUp
+                | Self::Collapse
+                | Self::Expand
+                | Self::TabMirrors
+                | Self::TabHooks
+                | Self::TabDoctor
+                | Self::NextTab
+                | Self::PrevTab
+                | Self::CheckSelected
+                | Self::UpdateSelected
+                | Self::EditManifest
+                | Self::OpenUpstream
+                | Self::ThemePicker
+                | Self::Quit
+        )
     }
 }
 
@@ -161,10 +189,12 @@ pub enum Context {
 pub fn bindings(context: Context) -> Vec<Action> {
     match context {
         Context::Global => vec![
+            Action::NextTab,
+            Action::PrevTab,
             Action::TabMirrors,
             Action::TabHooks,
             Action::TabDoctor,
-            Action::NextTab,
+            Action::Build,
             Action::Help,
             Action::Palette,
             Action::ThemePicker,
@@ -184,21 +214,18 @@ pub fn bindings(context: Context) -> Vec<Action> {
             Action::CursorEnd,
             Action::PageDown,
             Action::PageUp,
-            Action::Filter,
             Action::ToggleMark,
-            Action::CheckSelected,
+            Action::EditMirror,
+            Action::AddMirror,
             Action::CheckAll,
-            Action::UpdateSelected,
             Action::UpdateAllOutdated,
+            Action::CheckSelected,
+            Action::UpdateSelected,
             Action::ShowDiff,
             Action::SyncSelected,
-            Action::AddMirror,
-            Action::RemoveMirror,
-            Action::EditPins,
             Action::EditManifest,
             Action::OpenUpstream,
             Action::Copy,
-            Action::Build,
         ],
         Context::Hooks => vec![
             Action::CursorDown,
@@ -209,7 +236,6 @@ pub fn bindings(context: Context) -> Vec<Action> {
             Action::PageUp,
             Action::Collapse,
             Action::Expand,
-            Action::Filter,
             Action::ToggleMark,
             Action::Copy,
         ],
@@ -219,7 +245,6 @@ pub fn bindings(context: Context) -> Vec<Action> {
             Action::DoctorRun,
             Action::OpenDetail,
             Action::DoctorFix,
-            Action::Build,
         ],
     }
 }

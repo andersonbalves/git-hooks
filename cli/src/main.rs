@@ -145,8 +145,16 @@ enum Cmd {
         #[arg(long)]
         yes: bool,
     },
-    /// Remove a mirror: its manifest entry and its directory
+    /// Remove a mirror: its manifest entry, its directory and generated entries
     Remove {
+        slug: String,
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Enable a disabled mirror, downloading its files and regenerating outputs
+    Enable { slug: String },
+    /// Disable a mirror: keep its manifest entry, remove local files and regenerate outputs
+    Disable {
         slug: String,
         #[arg(long)]
         yes: bool,
@@ -391,9 +399,26 @@ fn dispatch(cli: Cli) -> Result<i32, String> {
             no_resolve,
         } => {
             let catalog = load::catalog(&root).map_err(|error| error.to_string())?;
-            let mirrors = catalog
+            let selected = catalog
                 .select(&selectors)
                 .map_err(|error| error.to_string())?;
+            let mirrors: Vec<&harness_tui::domain::catalog::Mirror> = match selectors.is_empty() {
+                true => selected
+                    .into_iter()
+                    .filter(|mirror| mirror.entry.enabled)
+                    .collect(),
+                false => {
+                    for mirror in &selected {
+                        if !mirror.entry.enabled {
+                            return Err(format!(
+                                "`{}` is disabled in mirrors.yaml; run `harness-tui enable {}` first",
+                                mirror.slug, mirror.slug
+                            ));
+                        }
+                    }
+                    selected
+                }
+            };
             let options = harness_tui::app::sync::Overrides {
                 commit: parse_pairs(&commits)?,
                 branch: parse_pairs(&branches)?,
@@ -488,11 +513,16 @@ fn dispatch(cli: Cli) -> Result<i32, String> {
                 "created {} at `{}`; license: {}",
                 added.slug, added.reference, added.license
             ));
-            ui.out(&format!(
-                "next: set `pins` under `{}` in mirrors.yaml (the upstream tool is not mirrored), \
-                 then `harness-tui build`",
-                added.slug
-            ));
+            match harness_tui::app::add_remove::rebuild_outputs(&root) {
+                Ok((written, hooks)) => ui.out(&format!(
+                    "rebuilt {written} outputs ({hooks} hooks)"
+                )),
+                Err(_) => ui.out(&format!(
+                    "next: set `pins` under `{}` in mirrors.yaml (the upstream tool is not mirrored), \
+                     then `harness-tui build`",
+                    added.slug
+                )),
+            }
             Ok(0)
         }
         Cmd::Doctor { fix, json } => {
@@ -546,10 +576,44 @@ fn dispatch(cli: Cli) -> Result<i32, String> {
             if !confirm(&ui, yes)? {
                 return Ok(2);
             }
-            for line in harness_tui::app::add_remove::remove(&root, &catalog, &parsed)? {
-                ui.out(&line);
+            let summary = harness_tui::app::add_remove::uninstall(&root, &catalog, &parsed)?;
+            ui.out(&summary);
+            Ok(0)
+        }
+        Cmd::Enable { slug } => {
+            let catalog = load::catalog(&root).map_err(|error| error.to_string())?;
+            let parsed = resolve_selector(&catalog, &slug)?;
+            let github = crate_gh();
+            let downloader = harness_tui::infra::http::Http;
+            let options = harness_tui::app::sync::Overrides::default();
+            let mut progress = |message: &str| ui.err(message);
+            let summary = harness_tui::app::add_remove::enable(
+                &root,
+                &catalog,
+                &parsed,
+                &downloader,
+                github.as_ref(),
+                &options,
+                &mut progress,
+            )?;
+            ui.out(&summary);
+            Ok(0)
+        }
+        Cmd::Disable { slug, yes } => {
+            let catalog = load::catalog(&root).map_err(|error| error.to_string())?;
+            let parsed = resolve_selector(&catalog, &slug)?;
+            let Some(mirror) = catalog.mirror(&parsed) else {
+                return Err(format!("`{parsed}` is not in mirrors.yaml"));
+            };
+            ui.out(&format!(
+                "disabling {}: keeps mirrors.yaml entry, removes {}/ and regenerates outputs",
+                parsed, mirror.dir
+            ));
+            if !confirm(&ui, yes)? {
+                return Ok(2);
             }
-            ui.out("run `harness-tui build`");
+            let summary = harness_tui::app::add_remove::disable(&root, &catalog, &parsed)?;
+            ui.out(&summary);
             Ok(0)
         }
     }

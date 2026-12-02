@@ -30,8 +30,15 @@ pub struct MirrorsFile {
     pub github_mirror_url: Option<String>,
     /// `ref` for entries that do not declare one.
     pub default_ref: Option<RefName>,
+    /// Original (hand-authored) hooks toggled off from the exported catalog.
+    #[serde(default)]
+    pub disabled_hooks: Vec<HookId>,
     /// Keyed by slug; the file's order is preserved for display.
     pub mirrors: IndexMap<Slug, MirrorEntry>,
+}
+
+const fn default_enabled() -> bool {
+    true
 }
 
 /// One mirrored upstream repository.
@@ -39,6 +46,11 @@ pub struct MirrorsFile {
 #[serde(deny_unknown_fields)]
 pub struct MirrorEntry {
     pub category: Category,
+    /// Whether this mirror is active. Disabled mirrors keep their manifest
+    /// settings (`ref`, `pins`, `drop`, ...) while omitting local files and
+    /// exported hooks.
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
     /// Defaults to `https://github.com/<slug>`.
     pub upstream: Option<String>,
     /// Overrides the file-level `github_mirror_url` for this mirror.
@@ -52,7 +64,10 @@ pub struct MirrorEntry {
     /// Replaces `additional_dependencies` of the given hooks when generating.
     #[serde(default)]
     pub pins: Pins,
-    /// Hooks that are not exported, each with the reason.
+    /// Hooks toggled off from export while keeping their `pins`/`overrides`.
+    #[serde(default)]
+    pub disabled_hooks: Vec<HookId>,
+    /// Hooks that are permanently excluded, each with the reason.
     #[serde(default)]
     pub drop: Vec<DropEntry>,
     /// Any other hook key to replace when generating.
@@ -222,6 +237,10 @@ impl MirrorEntry {
 
     pub fn dropped_ids(&self) -> BTreeSet<&HookId> {
         self.drop.iter().map(|entry| &entry.id).collect()
+    }
+
+    pub fn disabled_hook_ids(&self) -> BTreeSet<&HookId> {
+        self.disabled_hooks.iter().collect()
     }
 }
 

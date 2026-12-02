@@ -7,21 +7,21 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/scop/pre
 | Field | Value |
 | :--- | :--- |
 | **Upstream Repository** | https://github.com/scop/pre-commit-shfmt |
-| **Synced Version / Tag** | `v3.14.1-1` |
-| **Synced Commit SHA** | `479be5958357` |
-| **Last Synced Date** | 2026-11-28 |
+| **Synced Version / Tag** | `v3.15.0-1` |
+| **Synced Commit SHA** | `f610ff2b04f2` |
+| **Last Synced Date** | 2026-12-02 |
 | **License** | `MIT` (mirrored `LICENSE*` files below) |
 
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/scop/pre-commit-shfmt/tags
-- **Diff since last sync:** https://github.com/scop/pre-commit-shfmt/compare/v3.14.1-1...main
+- **Diff since last sync:** https://github.com/scop/pre-commit-shfmt/compare/v3.15.0-1...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/scop/pre-commit-shfmt/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications
 
-- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v3.14.1-1` (checksum recorded in `sync.lock.yaml`).
-- `LICENSE` — verbatim copy from upstream `v3.14.1-1`.
+- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v3.15.0-1` (checksum recorded in `sync.lock.yaml`).
+- `LICENSE` — verbatim copy from upstream `v3.15.0-1`.
 - `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
 - `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
 

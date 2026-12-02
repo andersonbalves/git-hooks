@@ -100,7 +100,7 @@ fn event_loop(
     app.branch = git_branch(&root);
     app.dirty = git_dirty(&root);
     app.log_line(format!(
-        "{} mirrors loaded; R checks upstream, ? shows the keys",
+        "{} mirrors loaded; ctrl-r checks upstream, f1 shows the keys",
         app.catalog
             .as_ref()
             .map_or(0, |catalog| catalog.mirrors.len())
@@ -210,95 +210,94 @@ fn handle_key(
         return;
     }
 
-    // Typing into the filter eats everything but enter/esc.
-    if app.filtering {
-        match key.code {
-            KeyCode::Enter => {
-                app.filtering = false;
-                app.reload().ok();
-            }
-            KeyCode::Esc => {
-                app.filter.clear();
-                app.filtering = false;
-                app.reload().ok();
-            }
-            KeyCode::Backspace => {
-                app.filter.pop();
-                app.reload().ok();
-            }
-            KeyCode::Char(character) => {
-                app.filter.push(character);
-                app.reload().ok();
-            }
-            _ => {}
-        }
-        return;
-    }
+    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+    let alt = key.modifiers.contains(KeyModifiers::ALT);
 
-    let action = match key.code {
-        KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Some(Action::Quit),
-        KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-            Some(Action::PageDown)
+    if let Some(action) = match key.code {
+        KeyCode::F(1) => Some(Action::Help),
+        KeyCode::Char(character) if ctrl => ctrl_action(app, character.to_ascii_lowercase()),
+        KeyCode::Char(character) if alt => alt_action(character),
+        KeyCode::Char(' ') => match &app.overlay {
+            Overlay::None => Some(Action::ToggleMark),
+            Overlay::Wizard {
+                step: WizardStep::Preview { .. },
+                ..
+            } => Some(Action::ToggleMark),
+            _ => None,
+        },
+        KeyCode::Char(character)
+            if matches!(app.overlay, Overlay::None)
+                && matches!(app.tab, Tab::Mirrors | Tab::Hooks) =>
+        {
+            app.filter.push(character);
+            app.clamp_cursors();
+            return;
         }
-        KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => Some(Action::PageUp),
-        KeyCode::Char(character) => char_action(app, character),
+        KeyCode::Backspace
+            if matches!(app.overlay, Overlay::None)
+                && matches!(app.tab, Tab::Mirrors | Tab::Hooks) =>
+        {
+            if !app.filter.text.is_empty() {
+                app.filter.pop();
+                app.clamp_cursors();
+            }
+            return;
+        }
         KeyCode::Up => Some(Action::CursorUp),
         KeyCode::Down => Some(Action::CursorDown),
+        KeyCode::Left if matches!(app.overlay, Overlay::None) && app.tab == Tab::Hooks => {
+            Some(Action::Collapse)
+        }
+        KeyCode::Right if matches!(app.overlay, Overlay::None) && app.tab == Tab::Hooks => {
+            Some(Action::Expand)
+        }
+        KeyCode::Home => Some(Action::CursorHome),
+        KeyCode::End => Some(Action::CursorEnd),
+        KeyCode::PageDown => Some(Action::PageDown),
+        KeyCode::PageUp => Some(Action::PageUp),
         KeyCode::Tab => Some(Action::NextTab),
+        KeyCode::BackTab => Some(Action::PrevTab),
         KeyCode::Enter => Some(Action::OpenDetail),
         KeyCode::Esc => Some(Action::CloseOrClear),
         _ => None,
-    };
-    if let Some(action) = action {
+    } {
         execute(app, action, sender);
     }
 }
 
-/// Keys that depend on the active tab or overlay.
-fn char_action(app: &App, character: char) -> Option<Action> {
-    match character {
-        'q' => Some(Action::Quit),
-        '?' => Some(Action::Help),
-        ':' => Some(Action::Palette),
+/// `Ctrl+<letter>` bindings, global and tab-scoped.
+fn ctrl_action(app: &App, lower: char) -> Option<Action> {
+    match lower {
+        'c' | 'q' => Some(Action::Quit),
+        'p' => Some(Action::Palette),
         't' => Some(Action::ThemePicker),
+        _ if !matches!(app.overlay, Overlay::None) => None,
+        'g' => Some(Action::Build),
+        _ => match (app.tab, lower) {
+            (Tab::Mirrors, 'n') => Some(Action::AddMirror),
+            (Tab::Mirrors, 'r') => Some(Action::CheckAll),
+            (Tab::Mirrors, 'u') => Some(Action::UpdateAllOutdated),
+            (Tab::Mirrors, 'f') => Some(Action::CheckSelected),
+            (Tab::Mirrors, 'a') => Some(Action::UpdateSelected),
+            (Tab::Mirrors, 'd') => Some(Action::ShowDiff),
+            (Tab::Mirrors, 's') => Some(Action::SyncSelected),
+            (Tab::Mirrors, 'e') => Some(Action::EditManifest),
+            (Tab::Mirrors, 'o') => Some(Action::OpenUpstream),
+            (Tab::Mirrors | Tab::Hooks, 'y') => Some(Action::Copy),
+            (Tab::Doctor, 'r') => Some(Action::DoctorRun),
+            (Tab::Doctor, 'f') => Some(Action::DoctorFix),
+            _ => None,
+        },
+    }
+}
+
+/// `Alt+<digit>` direct tab jumps.
+fn alt_action(character: char) -> Option<Action> {
+    match character {
         '1' => Some(Action::TabMirrors),
         '2' => Some(Action::TabHooks),
         '3' => Some(Action::TabDoctor),
-        _ => match app.overlay {
-            Overlay::None => match (app.tab, character) {
-                (_, 'j') => Some(Action::CursorDown),
-                (_, 'k') => Some(Action::CursorUp),
-                (_, 'G') => Some(Action::CursorEnd),
-                (_, 'h') if app.tab == Tab::Hooks => Some(Action::Collapse),
-                (_, 'l') if app.tab == Tab::Hooks => Some(Action::Expand),
-                (_, 'g') => Some(Action::Build),
-                (_, '/') => Some(Action::Filter),
-                (_, ' ') => Some(Action::ToggleMark),
-                (Tab::Mirrors, 'r') => Some(Action::CheckSelected),
-                (Tab::Mirrors, 'R') => Some(Action::CheckAll),
-                (Tab::Mirrors, 'u') => Some(Action::UpdateSelected),
-                (Tab::Mirrors, 'U') => Some(Action::UpdateAllOutdated),
-                (Tab::Mirrors, 'd') => Some(Action::ShowDiff),
-                (Tab::Mirrors, 's') => Some(Action::SyncSelected),
-                (Tab::Mirrors, 'a') => Some(Action::AddMirror),
-                (Tab::Mirrors, 'x') => Some(Action::RemoveMirror),
-                (Tab::Mirrors, 'p') => Some(Action::EditPins),
-                (Tab::Mirrors, 'e') => Some(Action::EditManifest),
-                (Tab::Mirrors, 'o') => Some(Action::OpenUpstream),
-                (Tab::Hooks, 'y') => Some(Action::Copy),
-                (Tab::Doctor, 'r') | (Tab::Doctor, 'R') => Some(Action::DoctorRun),
-                (Tab::Doctor, 'f') => Some(Action::DoctorFix),
-                _ => None,
-            },
-            Overlay::Wizard {
-                step: WizardStep::Preview { .. },
-                ..
-            } => match character {
-                ' ' => Some(Action::ToggleMark),
-                _ => None,
-            },
-            _ => None,
-        },
+        _ => None,
     }
 }
 
@@ -306,25 +305,29 @@ fn char_action(app: &App, character: char) -> Option<Action> {
 fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
     match action {
         Action::Quit => app.should_quit = true,
-        Action::CloseOrClear => close_overlay(app),
-        Action::Help => app.overlay = Overlay::Help,
+        Action::CloseOrClear => go_back_or_quit(app),
+        Action::Help => {
+            app.overlay_stack.clear();
+            app.overlay = Overlay::Help;
+        }
         Action::Palette => {
+            app.overlay_stack.clear();
             app.overlay = Overlay::Palette {
                 query: String::new(),
                 cursor: 0,
-            }
+            };
         }
         Action::TabMirrors => {
             app.tab = Tab::Mirrors;
-            close_overlay(app);
+            reset_overlays(app);
         }
         Action::TabHooks => {
             app.tab = Tab::Hooks;
-            close_overlay(app);
+            reset_overlays(app);
         }
         Action::TabDoctor => {
             app.tab = Tab::Doctor;
-            close_overlay(app);
+            reset_overlays(app);
             if app.doctor.is_none() {
                 start_doctor(app, sender);
             }
@@ -339,14 +342,23 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
                 start_doctor(app, sender);
             }
         }
-        Action::CursorDown => app.move_cursor(CursorMove::Next, app.viewport),
-        Action::CursorUp => app.move_cursor(CursorMove::Previous, app.viewport),
-        Action::CursorHome => app.move_cursor(CursorMove::Home, app.viewport),
-        Action::CursorEnd => app.move_cursor(CursorMove::End, app.viewport),
-        Action::PageDown => app.move_cursor(CursorMove::HalfDown, app.viewport),
-        Action::PageUp => app.move_cursor(CursorMove::HalfUp, app.viewport),
-        Action::Filter => app.filtering = true,
-        Action::ToggleMark => toggle_in_overlay(app),
+        Action::PrevTab => {
+            app.tab = match app.tab {
+                Tab::Mirrors => Tab::Doctor,
+                Tab::Hooks => Tab::Mirrors,
+                Tab::Doctor => Tab::Hooks,
+            };
+            if app.tab == Tab::Doctor && app.doctor.is_none() {
+                start_doctor(app, sender);
+            }
+        }
+        Action::CursorDown => move_or_scroll(app, CursorMove::Next),
+        Action::CursorUp => move_or_scroll(app, CursorMove::Previous),
+        Action::CursorHome => move_or_scroll(app, CursorMove::Home),
+        Action::CursorEnd => move_or_scroll(app, CursorMove::End),
+        Action::PageDown => move_or_scroll(app, CursorMove::HalfDown),
+        Action::PageUp => move_or_scroll(app, CursorMove::HalfUp),
+        Action::ToggleMark => handle_toggle(app, sender),
         Action::OpenDetail => open_detail(app, sender),
         Action::CheckSelected => {
             if let Some(slug) = app.operation_target() {
@@ -357,7 +369,14 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
             let slugs = app
                 .catalog
                 .as_ref()
-                .map(|catalog| catalog.mirrors.iter().map(|m| m.slug.clone()).collect())
+                .map(|catalog| {
+                    catalog
+                        .mirrors
+                        .iter()
+                        .filter(|m| m.entry.enabled)
+                        .map(|m| m.slug.clone())
+                        .collect()
+                })
                 .unwrap_or_default();
             start_check(app, sender, slugs);
         }
@@ -371,6 +390,14 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
             let Some(mirror) = app.catalog.as_ref().and_then(|c| c.mirror(&slug)) else {
                 return;
             };
+            if !mirror.entry.enabled {
+                notify(
+                    app,
+                    ColorKey::Info,
+                    "mirror is disabled: press space to enable it first",
+                );
+                return;
+            }
             app.overlay = Overlay::Confirm {
                 title: format!("sync {slug}"),
                 lines: vec![
@@ -390,22 +417,11 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
             };
         }
         Action::RemoveMirror => {
-            let Some(slug) = app.operation_target() else {
-                return;
-            };
-            let Some(mirror) = app.catalog.as_ref().and_then(|c| c.mirror(&slug)) else {
-                return;
-            };
-            app.overlay = Overlay::Confirm {
-                title: format!("remove {slug}"),
-                lines: vec![
-                    "deletes the entry from mirrors.yaml".to_string(),
-                    format!("deletes {}/ (files and all)", mirror.dir),
-                ],
-                action: PendingAction::RemoveMirror(slug),
-            };
+            if let Some(slug) = app.operation_target() {
+                open_uninstall_confirm(app, slug);
+            }
         }
-        Action::EditPins => match open_mirror_editor(app) {
+        Action::EditMirror => match open_mirror_editor(app) {
             Ok(()) => {}
             Err(message) => notify(app, ColorKey::Warning, &message),
         },
@@ -430,8 +446,75 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
         Action::Copy => copy_selection(app),
         Action::DoctorFix => start_doctor_fix(app, sender),
         Action::DoctorRun => start_doctor(app, sender),
-        Action::Collapse | Action::Expand => app.toggle_fold(),
+        Action::Collapse => app.collapse_selected(),
+        Action::Expand => app.expand_selected(),
     }
+}
+
+fn move_or_scroll(app: &mut App, by: CursorMove) {
+    match &mut app.overlay {
+        Overlay::Reader { lines, scroll, .. } => {
+            let max_scroll = lines.len().saturating_sub(1);
+            let half = (app.viewport.max(2) / 2) as isize;
+            let next = match by {
+                CursorMove::Next => (*scroll as isize + 1).min(max_scroll as isize),
+                CursorMove::Previous => *scroll as isize - 1,
+                CursorMove::Home => 0,
+                CursorMove::End => max_scroll as isize,
+                CursorMove::HalfDown => (*scroll as isize + half).min(max_scroll as isize),
+                CursorMove::HalfUp => *scroll as isize - half,
+            };
+            *scroll = next.max(0) as usize;
+            return;
+        }
+        Overlay::ThemePicker { names, cursor, .. } => {
+            let max = names.len().saturating_sub(1);
+            *cursor = match by {
+                CursorMove::Next | CursorMove::HalfDown => (*cursor + 1).min(max),
+                CursorMove::Previous | CursorMove::HalfUp => cursor.saturating_sub(1),
+                CursorMove::Home => 0,
+                CursorMove::End => max,
+            };
+            if let Some(name) = names.get(*cursor).cloned()
+                && let Ok(theme) = Theme::resolve(
+                    Some(&name),
+                    &UserConfig::default(),
+                    paths::themes_dir().as_deref(),
+                )
+            {
+                app.theme = theme;
+            }
+            return;
+        }
+        Overlay::Wizard {
+            step: WizardStep::Target { options, cursor },
+            ..
+        } => {
+            let max = options.len().saturating_sub(1);
+            *cursor = match by {
+                CursorMove::Next | CursorMove::HalfDown => (*cursor + 1).min(max),
+                CursorMove::Previous | CursorMove::HalfUp => cursor.saturating_sub(1),
+                CursorMove::Home => 0,
+                CursorMove::End => max,
+            };
+            return;
+        }
+        Overlay::Wizard {
+            step: WizardStep::Preview { bumps, .. },
+            ..
+        } => {
+            let max = bumps.len().saturating_sub(1);
+            app.wizard_cursor = match by {
+                CursorMove::Next | CursorMove::HalfDown => (app.wizard_cursor + 1).min(max),
+                CursorMove::Previous | CursorMove::HalfUp => app.wizard_cursor.saturating_sub(1),
+                CursorMove::Home => 0,
+                CursorMove::End => max,
+            };
+            return;
+        }
+        _ => {}
+    }
+    app.move_cursor(by, app.viewport);
 }
 
 fn notify(app: &mut App, key: ColorKey, message: &str) {
@@ -439,15 +522,140 @@ fn notify(app: &mut App, key: ColorKey, message: &str) {
     app.log_line(message);
 }
 
-fn close_overlay(app: &mut App) {
-    app.overlay = match &app.overlay {
+fn reset_overlays(app: &mut App) {
+    if let Overlay::ThemePicker { original, .. } = &app.overlay {
+        app.theme = original.clone();
+    }
+    app.overlay = Overlay::None;
+    app.overlay_stack.clear();
+}
+
+/// Steps back one level: nested modal → previous modal → tab → clear filter → quit.
+fn go_back_or_quit(app: &mut App) {
+    match &app.overlay {
+        Overlay::None => {
+            if matches!(app.tab, Tab::Mirrors | Tab::Hooks) && !app.filter.text.is_empty() {
+                app.filter.clear();
+                app.clamp_cursors();
+            } else {
+                app.should_quit = true;
+            }
+        }
         Overlay::ThemePicker { original, .. } => {
             app.theme = original.clone();
-            Overlay::None
+            app.overlay = app.overlay_stack.pop().unwrap_or(Overlay::None);
         }
-        _ => Overlay::None,
+        _ => {
+            app.overlay = app.overlay_stack.pop().unwrap_or(Overlay::None);
+        }
+    }
+}
+
+fn push_overlay(app: &mut App, next: Overlay) {
+    let current = std::mem::replace(&mut app.overlay, next);
+    if !matches!(current, Overlay::None) {
+        app.overlay_stack.push(current);
+    }
+}
+
+fn open_uninstall_confirm(app: &mut App, slug: Slug) {
+    let Some(mirror) = app.catalog.as_ref().and_then(|c| c.mirror(&slug)) else {
+        return;
     };
-    app.filtering = false;
+    let dir = mirror.dir.clone();
+    push_overlay(
+        app,
+        Overlay::Confirm {
+            title: format!("uninstall {slug}"),
+            lines: vec![
+                "deletes the entry permanently from mirrors.yaml,".to_string(),
+                format!("deletes {dir}/ and regenerates the catalog."),
+            ],
+            action: PendingAction::RemoveMirror(slug),
+        },
+    );
+}
+
+fn handle_toggle(app: &mut App, sender: &mpsc::Sender<Message>) {
+    if !matches!(app.overlay, Overlay::None) {
+        toggle_in_overlay(app);
+        return;
+    }
+    match app.tab {
+        Tab::Mirrors => {
+            if app.busy.is_some() {
+                notify(app, ColorKey::Warning, "an operation is already running");
+                return;
+            }
+            let Some(mirror) = app.selected_mirror().cloned() else {
+                return;
+            };
+            let Some(catalog) = app.catalog.clone() else {
+                return;
+            };
+            let slug = mirror.slug;
+            match !mirror.entry.enabled {
+                true => {
+                    let root = app.root.clone();
+                    run_op(
+                        app,
+                        sender,
+                        format!("enabling {slug}"),
+                        true,
+                        move |progress| {
+                            crate::app::add_remove::enable(
+                                &root,
+                                &catalog,
+                                &slug,
+                                &Http,
+                                &GhApi,
+                                &Default::default(),
+                                &mut |line| progress.progress(line),
+                            )
+                        },
+                    );
+                }
+                false => {
+                    let result = crate::app::add_remove::disable(&app.root, &catalog, &slug);
+                    if let Err(error) = app.reload() {
+                        app.log_line(error);
+                    }
+                    app.dirty = git_dirty(&app.root);
+                    match result {
+                        Ok(summary) => notify(app, ColorKey::Success, &summary),
+                        Err(error) => notify(app, ColorKey::Error, &error),
+                    }
+                }
+            }
+        }
+        Tab::Hooks => {
+            if app.busy.is_some() {
+                notify(app, ColorKey::Warning, "an operation is already running");
+                return;
+            }
+            let Some(toggle) = app.hooks_toggle_targets() else {
+                return;
+            };
+            let Some(catalog) = app.catalog.clone() else {
+                return;
+            };
+            let result = crate::app::add_remove::set_hooks_enabled(
+                &app.root,
+                &catalog,
+                &toggle.targets,
+                toggle.enabled,
+            );
+            if let Err(error) = app.reload() {
+                app.log_line(error);
+            }
+            app.dirty = git_dirty(&app.root);
+            match result {
+                Ok(summary) => notify(app, ColorKey::Success, &summary),
+                Err(error) => notify(app, ColorKey::Error, &error),
+            }
+        }
+        Tab::Doctor => {}
+    }
 }
 
 fn toggle_in_overlay(app: &mut App) {
@@ -473,10 +681,16 @@ fn toggle_in_overlay(app: &mut App) {
 }
 
 fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
-    // Tab-local behavior when nothing is open: hooks groups fold, doctor
-    // findings open their full detail.
+    // Tab-local behavior when nothing is open: mirrors open their editor, hooks
+    // groups fold, doctor findings open their full detail.
     if matches!(app.overlay, Overlay::None) {
         match app.tab {
+            Tab::Mirrors => {
+                if let Err(message) = open_mirror_editor(app) {
+                    notify(app, ColorKey::Warning, &message);
+                }
+                return;
+            }
             Tab::Hooks => {
                 if let Some(crate::tui::state::HooksRow::Group { .. }) = app.selected_tree_row() {
                     app.toggle_fold();
@@ -509,7 +723,6 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
                 }
                 return;
             }
-            _ => {}
         }
     }
 
@@ -551,13 +764,13 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
         } => {
             let chosen = options.get(*cursor).cloned();
             if let Some(option) = chosen {
-                app.overlay = match preview_step(app, slug, &option) {
-                    Some(step) => Overlay::Wizard {
-                        slug: slug.clone(),
-                        step,
-                    },
-                    None => Overlay::None,
-                };
+                if let Some(step) = preview_step(app, slug, &option) {
+                    let slug = slug.clone();
+                    push_overlay(app, Overlay::Wizard { slug, step });
+                } else {
+                    app.overlay = Overlay::None;
+                    app.overlay_stack.clear();
+                }
             }
         }
         Overlay::Wizard {
@@ -597,7 +810,7 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
                 lines.push(format!("{toggled_off} pin(s) will stay as they are."));
             }
             let _ = warnings;
-            app.overlay = Overlay::Confirm {
+            let confirm = Overlay::Confirm {
                 title: format!("update {slug} → {target}"),
                 lines,
                 action: PendingAction::ApplyUpdate {
@@ -606,10 +819,12 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
                     pins_after,
                 },
             };
+            push_overlay(app, confirm);
         }
         Overlay::Confirm { action, .. } => {
             let pending = action.clone();
             app.overlay = Overlay::None;
+            app.overlay_stack.clear();
             run_pending(app, pending, sender);
         }
         _ => {}
@@ -651,12 +866,9 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
             run_op(
                 app,
                 sender,
-                format!("removing {slug}"),
+                format!("uninstalling {slug}"),
                 true,
-                move |_progress| {
-                    let lines = crate::app::add_remove::remove(&root, &catalog, &slug)?;
-                    Ok(lines.join("; "))
-                },
+                move |_progress| crate::app::add_remove::uninstall(&root, &catalog, &slug),
             );
         }
         PendingAction::Sync(slug) => {
@@ -718,12 +930,18 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                         &mut |line| progress.progress(line),
                     )?;
                     match outcomes.into_iter().next() {
-                        Some(Ok(synced)) => Ok(format!(
-                            "{}: updated to `{}` ({} files)",
-                            synced.slug,
-                            synced.reference,
-                            synced.written.len()
-                        )),
+                        Some(Ok(synced)) => match crate::app::add_remove::rebuild_outputs(&root) {
+                            Ok((written, hooks)) => Ok(format!(
+                                "{}: updated to `{}` ({} files); rebuilt {written} outputs ({hooks} hooks)",
+                                synced.slug,
+                                synced.reference,
+                                synced.written.len()
+                            )),
+                            Err(error) => Err(format!(
+                                "{}: updated to `{}` — the build refused:\n{error}",
+                                synced.slug, synced.reference
+                            )),
+                        },
                         Some(Err(error)) => Err(error),
                         None => Err("no outcome".to_string()),
                     }
@@ -771,10 +989,16 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                         &Default::default(),
                         &mut |line| progress.progress(line),
                     )?;
-                    Ok(format!(
-                        "added {} at `{}`; license {} — now set its pins (e)",
-                        added.slug, added.reference, added.license
-                    ))
+                    match crate::app::add_remove::rebuild_outputs(&root) {
+                        Ok((written, hooks)) => Ok(format!(
+                            "installed {} at `{}` ({}); rebuilt {written} outputs ({hooks} hooks)",
+                            added.slug, added.reference, added.license
+                        )),
+                        Err(_) => Ok(format!(
+                            "installed {} at `{}`; license {} — now set its pins (enter)",
+                            added.slug, added.reference, added.license
+                        )),
+                    }
                 },
             );
         }
@@ -883,8 +1107,25 @@ fn start_update_wizard(app: &mut App) {
     let Some(slug) = app.operation_target() else {
         return;
     };
+    if app
+        .catalog
+        .as_ref()
+        .and_then(|c| c.mirror(&slug))
+        .is_some_and(|m| !m.entry.enabled)
+    {
+        notify(
+            app,
+            ColorKey::Info,
+            "mirror is disabled: press space to enable it first",
+        );
+        return;
+    }
     let Some(check) = app.checks.get(&slug).cloned() else {
-        notify(app, ColorKey::Pending, "not checked yet: press r first");
+        notify(
+            app,
+            ColorKey::Pending,
+            "not checked yet: press ctrl-r first",
+        );
         return;
     };
     match &check.status {
@@ -924,9 +1165,17 @@ fn update_all_outdated(app: &mut App, sender: &mpsc::Sender<Message>) {
             else {
                 return None;
             };
-            catalog.mirror(&check.slug).map(|mirror| {
-                crate::app::update::UpdatePlan::plan(mirror, target, commit.clone(), date.clone())
-            })
+            catalog
+                .mirror(&check.slug)
+                .filter(|mirror| mirror.entry.enabled)
+                .map(|mirror| {
+                    crate::app::update::UpdatePlan::plan(
+                        mirror,
+                        target,
+                        commit.clone(),
+                        date.clone(),
+                    )
+                })
         })
         .collect();
     if plans.is_empty() {
@@ -956,6 +1205,9 @@ fn update_all_outdated(app: &mut App, sender: &mpsc::Sender<Message>) {
             )?;
             let ok = outcomes.iter().filter(|outcome| outcome.is_ok()).count();
             let failed = outcomes.len() - ok;
+            if ok > 0 {
+                let _ = crate::app::add_remove::rebuild_outputs(&root);
+            }
             Ok(format!("{ok} updated, {failed} failed: {summary}"))
         },
     );
@@ -1168,6 +1420,49 @@ fn dialog_key(
 ) -> bool {
     let mut consumed = false;
     match app.overlay.clone() {
+        Overlay::Palette {
+            mut query,
+            mut cursor,
+        } => {
+            let text_mods = !key
+                .modifiers
+                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+            let matching_count = |q: &str| {
+                keys::all_actions()
+                    .into_iter()
+                    .filter(|action| {
+                        let hay = format!("{} {}", action.key(), action.label()).to_lowercase();
+                        q.is_empty() || hay.contains(&q.to_lowercase())
+                    })
+                    .count()
+            };
+            match key.code {
+                KeyCode::Esc => {
+                    go_back_or_quit(app);
+                    return true;
+                }
+                KeyCode::Enter => {
+                    open_detail(app, sender);
+                    return true;
+                }
+                KeyCode::Up => cursor = cursor.saturating_sub(1),
+                KeyCode::Down => {
+                    let max = matching_count(&query).saturating_sub(1);
+                    cursor = (cursor + 1).min(max);
+                }
+                KeyCode::Backspace => {
+                    query.pop();
+                    cursor = 0;
+                }
+                KeyCode::Char(character) if text_mods => {
+                    query.push(character);
+                    cursor = 0;
+                }
+                _ => {}
+            }
+            app.overlay = Overlay::Palette { query, cursor };
+            consumed = true;
+        }
         Overlay::AddDialog {
             mut slug,
             mut category,
@@ -1176,10 +1471,16 @@ fn dialog_key(
             mut error,
         } => {
             let fields = 3;
+            let text_mods = !key
+                .modifiers
+                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
             match key.code {
-                KeyCode::Esc => app.overlay = Overlay::None,
+                KeyCode::Esc => {
+                    go_back_or_quit(app);
+                    return true;
+                }
                 KeyCode::Tab | KeyCode::Down => focus = (focus + 1) % fields,
-                KeyCode::Up => focus = (focus + fields - 1) % fields,
+                KeyCode::BackTab | KeyCode::Up => focus = (focus + fields - 1) % fields,
                 KeyCode::Enter => {
                     let problem = Slug::parse(slug.text.trim())
                         .err()
@@ -1207,7 +1508,7 @@ fn dialog_key(
                     1 => category.pop(),
                     _ => reference.pop(),
                 },
-                KeyCode::Char(character) if key.modifiers.is_empty() => match focus {
+                KeyCode::Char(character) if text_mods => match focus {
                     0 => slug.push(character),
                     1 => category.push(character),
                     _ => reference.push(character),
@@ -1234,27 +1535,76 @@ fn dialog_key(
             original_reference,
             mut error,
         } => {
-            let fields = 2 + pins.len() + 1;
-            let pin_focus = |focus: usize| focus.checked_sub(2);
+            let idx_new_pin = 2 + pins.len();
+            let idx_uninstall = idx_new_pin + 2;
+            let fields = idx_uninstall + 1;
+            let pin_focus = |focus: usize| focus.checked_sub(2).filter(|&index| index < pins.len());
+            let text_mods = !key
+                .modifiers
+                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+            let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+
             match key.code {
-                KeyCode::Esc => app.overlay = Overlay::None,
+                KeyCode::Esc => {
+                    go_back_or_quit(app);
+                    return true;
+                }
+                KeyCode::Char('x') if ctrl => {
+                    app.overlay = Overlay::EditMirror {
+                        slug: slug.clone(),
+                        reference,
+                        license,
+                        pins,
+                        new_pin,
+                        focus,
+                        original_license,
+                        original_reference,
+                        error,
+                    };
+                    open_uninstall_confirm(app, slug);
+                    return true;
+                }
                 KeyCode::Tab | KeyCode::Down => focus = (focus + 1) % fields,
-                KeyCode::Up => focus = (focus + fields - 1) % fields,
-                KeyCode::Char('n') => {
-                    pins.push((
-                        HookId::parse(&new_pin.text)
-                            .unwrap_or_else(|_| HookId::parse("new-hook").expect("constant")),
-                        Input::default(),
-                    ));
+                KeyCode::BackTab | KeyCode::Up => focus = (focus + fields - 1) % fields,
+                KeyCode::Char('n') if ctrl => {
+                    let (hook, initial) = match parse_new_pin(&new_pin.text) {
+                        Ok((hook, req)) => (hook, Input { text: req }),
+                        Err(_) => (
+                            HookId::parse(new_pin.text.trim())
+                                .unwrap_or_else(|_| HookId::parse("new-hook").expect("constant")),
+                            Input::default(),
+                        ),
+                    };
+                    pins.push((hook, initial));
                     new_pin.clear();
                     focus = 2 + pins.len() - 1;
                 }
-                KeyCode::Char('x') if pin_focus(focus).is_some() => {
-                    let index = pin_focus(focus).expect("checked");
-                    if index < pins.len() {
+                KeyCode::Delete => {
+                    if let Some(index) = pin_focus(focus) {
                         let _ = pins.remove(index);
                         focus = focus.min(2 + pins.len());
                     }
+                }
+                KeyCode::Char('d') if ctrl => {
+                    if let Some(index) = pin_focus(focus) {
+                        let _ = pins.remove(index);
+                        focus = focus.min(2 + pins.len());
+                    }
+                }
+                KeyCode::Enter if focus == idx_uninstall => {
+                    app.overlay = Overlay::EditMirror {
+                        slug: slug.clone(),
+                        reference,
+                        license,
+                        pins,
+                        new_pin,
+                        focus,
+                        original_license,
+                        original_reference,
+                        error,
+                    };
+                    open_uninstall_confirm(app, slug);
+                    return true;
                 }
                 KeyCode::Enter => {
                     let reference_text = reference.text.trim().to_string();
@@ -1302,12 +1652,14 @@ fn dialog_key(
                             };
                             app.overlay = Overlay::None;
                             run_pending(app, pending, sender);
+                            return true;
                         }
                     }
                 }
                 KeyCode::Backspace => match focus {
                     0 => reference.pop(),
                     1 => license.pop(),
+                    other if other == idx_new_pin => new_pin.pop(),
                     other => {
                         if let Some(index) = pin_focus(other)
                             && let Some((_, value)) = pins.get_mut(index)
@@ -1316,9 +1668,10 @@ fn dialog_key(
                         }
                     }
                 },
-                KeyCode::Char(character) if key.modifiers.is_empty() => match focus {
+                KeyCode::Char(character) if text_mods => match focus {
                     0 => reference.push(character),
                     1 => license.push(character),
+                    other if other == idx_new_pin => new_pin.push(character),
                     other => {
                         if let Some(index) = pin_focus(other)
                             && let Some((_, value)) = pins.get_mut(index)
@@ -1445,7 +1798,7 @@ fn apply_edit(
         .map_err(|error| error.to_string())?;
     progress.progress("mirrors.yaml updated");
 
-    let summary = match ref_moved {
+    let summary = match ref_moved && mirror.entry.enabled {
         true => {
             let mut updated = mirror.clone();
             updated.reference = reference.expect("checked").to_string();
@@ -1468,20 +1821,238 @@ fn apply_edit(
         }
         false => format!("{}: mirrors.yaml updated", slug),
     };
-    let license_texts = crate::app::load::license_texts(root, catalog);
-    let generation = crate::app::build::generate(catalog, &license_texts);
-    if !generation.is_ok() {
-        return Err(format!(
-            "{} — the build still refuses:\n{}",
-            summary,
-            generation
-                .errors()
-                .iter()
-                .map(|finding| finding.line())
-                .collect::<Vec<_>>()
-                .join("\n")
-        ));
+    match crate::app::add_remove::rebuild_outputs(root) {
+        Ok((written, _)) => Ok(format!("{summary}; rebuilt {written} outputs")),
+        Err(error) => Err(format!("{summary} — the build still refuses:\n{error}")),
     }
-    let written = crate::app::build::write(root, &generation).map_err(|error| error.to_string())?;
-    Ok(format!("{summary}; rebuilt {} outputs", written.len()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ratatui::crossterm::event::KeyEvent;
+
+    #[test]
+    fn enter_opens_edit_modal_with_confirmed_uninstall_and_space_toggles_directly() {
+        let dir = tempfile::tempdir().expect("dir");
+        let root = dir.path();
+        let _ = crate::app::testing::catalog_fixture(root);
+        // Make hook ids distinct so rebuild succeeds cleanly.
+        let branchy_hooks = "- id: branchy-check\n  language: python\n";
+        crate::infra::fs::write_atomic(
+            &root.join("pre_commit_hooks/rust/org/branchy/.pre-commit-hooks.yaml"),
+            branchy_hooks,
+        )
+        .expect("hooks");
+        let branchy_lock = crate::domain::lock::LockFile {
+            reference: crate::domain::ids::RefName::parse("main").unwrap(),
+            commit: Some(
+                crate::domain::ids::Sha::parse("2222222222222222222222222222222222222222").unwrap(),
+            ),
+            synced: None,
+            branch: Some("main".into()),
+            license: Some("MIT".into()),
+            files: std::collections::BTreeMap::from([
+                (
+                    ".pre-commit-hooks.yaml".into(),
+                    crate::infra::fs::sha256_hex(branchy_hooks.as_bytes()),
+                ),
+                (
+                    "LICENSE".into(),
+                    crate::infra::fs::sha256_hex(b"MIT License\n"),
+                ),
+            ]),
+        };
+        crate::infra::fs::write_atomic(
+            &root.join("pre_commit_hooks/rust/org/branchy/sync.lock.yaml"),
+            &crate::infra::yaml::emit::lock(&branchy_lock),
+        )
+        .expect("lock");
+        let manifest_text = crate::infra::fs::read(&root.join("mirrors.yaml"))
+            .unwrap()
+            .replace(
+                "  org/branchy:\n    category: rust\n    pins:\n      check: tool==2.0.0\n",
+                "  org/branchy:\n    category: rust\n    pins:\n      branchy-check: tool==2.0.0\n",
+            );
+        crate::infra::fs::write_atomic(&root.join("mirrors.yaml"), &manifest_text).unwrap();
+        let _ = crate::app::add_remove::rebuild_outputs(root).unwrap();
+
+        let (sender, _receiver) = mpsc::channel();
+        let mut app = App::new(
+            root.to_path_buf(),
+            Theme::plain(),
+            crate::infra::user_config::Symbols::Unicode,
+        );
+        app.reload().unwrap();
+
+        // Space on Mirrors tab disables the selected mirror directly without a confirmation modal.
+        let selected_slug = app.selected_mirror().unwrap().slug.clone();
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char(' '), KeyModifiers::NONE),
+            &sender,
+        );
+        assert_eq!(app.overlay, Overlay::None);
+        assert!(
+            !app.catalog
+                .as_ref()
+                .unwrap()
+                .mirror(&selected_slug)
+                .unwrap()
+                .entry
+                .enabled
+        );
+
+        // `x` on the main Mirrors list types into the filter instead of uninstalling;
+        // Esc clears the filter, and Enter opens the EditMirror modal.
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('x'), KeyModifiers::NONE),
+            &sender,
+        );
+        assert_eq!(app.overlay, Overlay::None);
+        assert_eq!(app.filter.text, "x");
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+            &sender,
+        );
+        assert!(app.filter.text.is_empty());
+
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
+            &sender,
+        );
+        assert!(matches!(app.overlay, Overlay::EditMirror { .. }));
+
+        // Pressing Up wraps directly to `[ uninstall <slug> ]`, and Enter asks for confirmation.
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Up, KeyModifiers::NONE),
+            &sender,
+        );
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
+            &sender,
+        );
+        assert!(matches!(
+            &app.overlay,
+            Overlay::Confirm {
+                action: PendingAction::RemoveMirror(slug),
+                ..
+            } if slug == &selected_slug
+        ));
+
+        // Esc steps back one level at a time: Confirm -> EditMirror -> root tab.
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+            &sender,
+        );
+        assert!(
+            matches!(app.overlay, Overlay::EditMirror { .. }),
+            "first esc returns from Confirm to EditMirror"
+        );
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+            &sender,
+        );
+        assert_eq!(app.overlay, Overlay::None);
+        assert!(!app.should_quit);
+        assert_eq!(app.mirrors.cursor, 0);
+        for key in [
+            KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE),
+            KeyEvent::new(KeyCode::Char('G'), KeyModifiers::NONE),
+            KeyEvent::new(KeyCode::Char('a'), KeyModifiers::NONE),
+        ] {
+            handle_key(&mut app, key, &sender);
+        }
+        assert_eq!(
+            app.filter.text, "jGa",
+            "plain characters type directly into filter"
+        );
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE),
+            &sender,
+        );
+        assert_eq!(app.filter.text, "jG");
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+            &sender,
+        );
+        assert!(app.filter.text.is_empty(), "esc clears the active filter");
+
+        // Typing a mirror's name narrows the list immediately, and space still toggles it.
+        for ch in "branchy".chars() {
+            handle_key(
+                &mut app,
+                KeyEvent::new(KeyCode::Char(ch), KeyModifiers::NONE),
+                &sender,
+            );
+        }
+        assert_eq!(app.filtered_mirrors().len(), 1);
+        assert_eq!(app.selected_mirror().unwrap().slug.as_str(), "org/branchy");
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+            &sender,
+        );
+        assert_eq!(app.filtered_mirrors().len(), 2);
+
+        // F1 opens help, Esc closes it; Ctrl+P opens palette, Ctrl+N opens AddDialog, Ctrl+Q quits.
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::F(1), KeyModifiers::NONE),
+            &sender,
+        );
+        assert_eq!(app.overlay, Overlay::Help);
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+            &sender,
+        );
+        assert_eq!(app.overlay, Overlay::None);
+
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('p'), KeyModifiers::CONTROL),
+            &sender,
+        );
+        assert!(matches!(app.overlay, Overlay::Palette { .. }));
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+            &sender,
+        );
+
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('n'), KeyModifiers::CONTROL),
+            &sender,
+        );
+        assert!(matches!(app.overlay, Overlay::AddDialog { .. }));
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+            &sender,
+        );
+        assert_eq!(app.overlay, Overlay::None);
+        assert!(
+            !app.should_quit,
+            "closing AddDialog returns to root without quitting"
+        );
+
+        // Pressing Esc again at the root screen (no overlay, empty filter) exits the CLI.
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
+            &sender,
+        );
+        assert!(app.should_quit);
+    }
 }

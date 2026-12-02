@@ -9,7 +9,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/DavidAns
 | **Upstream Repository** | https://github.com/DavidAnson/markdownlint-cli2 |
 | **Synced Version / Tag** | `v0.24.2` |
 | **Synced Commit SHA** | `d4df4cec471c` |
-| **Last Synced Date** | 2026-11-28 |
+| **Last Synced Date** | 2026-12-02 |
 | **License** | `MIT` (mirrored `LICENSE*` files below) |
 
 ## Quick Update Links

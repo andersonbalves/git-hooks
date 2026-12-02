@@ -62,7 +62,7 @@ Upstream https://github.com/compilerla/conventional-pre-commit · ref `v4.5.0` �
 
 ### crate-ci/typos (mirror)
 
-Upstream https://github.com/crate-ci/typos · ref `v1.52.2` · commit `276087d9a4f0` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/commons/crate-ci/typos/`.
+Upstream https://github.com/crate-ci/typos · ref `v1.53.0` · commit `530a344fe896` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/commons/crate-ci/typos/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -304,7 +304,7 @@ Directory `pre_commit_hooks/html/originals/`.
 
 ### bridgecrewio/checkov (mirror)
 
-Upstream https://github.com/bridgecrewio/checkov · ref `3.4.12` · commit `f77bbb866c03` · license `Apache-2.0` · directory `pre_commit_hooks/iac/bridgecrewio/checkov/`.
+Upstream https://github.com/bridgecrewio/checkov · ref `3.4.14` · commit `e03636b3ef72` · license `Apache-2.0` · directory `pre_commit_hooks/iac/bridgecrewio/checkov/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -463,7 +463,7 @@ Upstream https://github.com/astral-sh/ruff-pre-commit · ref `v0.17.6` · commit
 
 ### astral-sh/uv-pre-commit (mirror)
 
-Upstream https://github.com/astral-sh/uv-pre-commit · ref `0.13.10` · commit `81f5f4cd875c` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/uv-pre-commit/`.
+Upstream https://github.com/astral-sh/uv-pre-commit · ref `0.13.12` · commit `0948b7db0bf7` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/uv-pre-commit/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -532,12 +532,12 @@ Directory `pre_commit_hooks/rust/originals/`.
 
 ### scop/pre-commit-shfmt (mirror)
 
-Upstream https://github.com/scop/pre-commit-shfmt · ref `v3.14.1-1` · commit `479be5958357` · license `MIT` · directory `pre_commit_hooks/shell/scop/pre-commit-shfmt/`.
+Upstream https://github.com/scop/pre-commit-shfmt · ref `v3.15.0-1` · commit `f610ff2b04f2` · license `MIT` · directory `pre_commit_hooks/shell/scop/pre-commit-shfmt/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
 | `shfmt-src` | Shell source code formatter (build from source) | `golang` | pre-commit, pre-merge-commit, pre-push, manual | `shfmt --write` |
-| `shfmt-docker` | Shell source code formatter (Docker image) | `docker_image` | pre-commit, pre-merge-commit, pre-push, manual | `--net none mvdan/shfmt:v3.14.1@sha256:8c06884a35683d8763fba6c0d9484d11a61a96da65f8d497d6f625825a6043f2 --write` |
+| `shfmt-docker` | Shell source code formatter (Docker image) | `docker_image` | pre-commit, pre-merge-commit, pre-push, manual | `--net none mvdan/shfmt:v3.15.0@sha256:4c931dbe323812524e4ca7bd8d845eca0733067ad89123d518d2a4aa5c886a25 --write` |
 
 ### shellcheck-py/shellcheck-py (mirror)
 

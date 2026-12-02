@@ -11,7 +11,7 @@ use std::path::Path;
 
 use indexmap::IndexMap;
 
-use crate::domain::ids::{RefName, Slug};
+use crate::domain::ids::{HookId, RefName, Slug};
 use crate::domain::manifest::{ManifestError, MirrorEntry, MirrorsFile, Pins};
 use crate::infra::yaml::{Editor, emit};
 
@@ -32,6 +32,17 @@ pub enum Change {
     SetPins {
         slug: Slug,
         pins: Pins,
+    },
+    SetEnabled {
+        slug: Slug,
+        enabled: bool,
+    },
+    SetDisabledHooks {
+        slug: Slug,
+        hooks: Vec<HookId>,
+    },
+    SetOriginalDisabledHooks {
+        hooks: Vec<HookId>,
     },
     Add {
         slug: Slug,
@@ -114,6 +125,15 @@ pub fn apply(manifest: &MirrorsFile, changes: &[Change]) -> Result<MirrorsFile, 
             Change::SetPins { slug, pins } => {
                 entry(&mut next, slug)?.pins = pins.clone();
             }
+            Change::SetEnabled { slug, enabled } => {
+                entry(&mut next, slug)?.enabled = *enabled;
+            }
+            Change::SetDisabledHooks { slug, hooks } => {
+                entry(&mut next, slug)?.disabled_hooks = hooks.clone();
+            }
+            Change::SetOriginalDisabledHooks { hooks } => {
+                next.disabled_hooks = hooks.clone();
+            }
             Change::Add { slug, entry } => {
                 if next.mirrors.contains_key(slug) {
                     return Err(EditError::Conflict(format!(
@@ -150,6 +170,33 @@ fn edit(editor: &mut Editor, change: &Change) -> Result<(), EditError> {
             None => editor.remove(&key(slug, "license")),
         },
         Change::SetPins { slug, pins } => editor.set_mapping(&key(slug, "pins"), &emit::pins(pins)),
+        Change::SetEnabled { slug, enabled } => match enabled {
+            true => match editor.has(&key(slug, "enabled")) {
+                true => editor.remove(&key(slug, "enabled")),
+                false => Ok(()),
+            },
+            false => editor.set_scalar(&key(slug, "enabled"), "false"),
+        },
+        Change::SetDisabledHooks { slug, hooks } => match hooks.is_empty() {
+            true => match editor.has(&key(slug, "disabled_hooks")) {
+                true => editor.remove(&key(slug, "disabled_hooks")),
+                false => Ok(()),
+            },
+            false => {
+                let ids: Vec<String> = hooks.iter().map(ToString::to_string).collect();
+                editor.set_scalar(&key(slug, "disabled_hooks"), &emit::flow_list(&ids))
+            }
+        },
+        Change::SetOriginalDisabledHooks { hooks } => match hooks.is_empty() {
+            true => match editor.has(&["disabled_hooks"]) {
+                true => editor.remove(&["disabled_hooks"]),
+                false => Ok(()),
+            },
+            false => {
+                let ids: Vec<String> = hooks.iter().map(ToString::to_string).collect();
+                editor.set_scalar(&["disabled_hooks"], &emit::flow_list(&ids))
+            }
+        },
         Change::Add { slug, entry } => {
             if editor.has(&mirror(slug)) {
                 return Err(EditError::Conflict(format!(
@@ -270,6 +317,7 @@ mirrors:
     fn adding_and_removing_a_mirror_round_trip() {
         let entry = MirrorEntry {
             category: Category::parse("rust").unwrap(),
+            enabled: true,
             upstream: None,
             github_mirror_url: None,
             reference: Some(RefName::parse("0.22.2").unwrap()),
@@ -280,6 +328,7 @@ mirrors:
             )]
             .into_iter()
             .collect(),
+            disabled_hooks: Vec::new(),
             drop: vec![DropEntry {
                 id: HookId::parse("x").unwrap(),
                 reason: None,
@@ -325,11 +374,13 @@ mirrors:
                 slug: slug("astral-sh/ruff-pre-commit"),
                 entry: Box::new(MirrorEntry {
                     category: Category::parse("python").unwrap(),
+                    enabled: true,
                     upstream: None,
                     github_mirror_url: None,
                     reference: None,
                     license: None,
                     pins: IndexMap::new(),
+                    disabled_hooks: Vec::new(),
                     drop: Vec::new(),
                     overrides: IndexMap::new(),
                     extra_files: Vec::new(),
@@ -348,5 +399,57 @@ mirrors:
         )
         .expect_err("unknown mirror on a ref change");
         assert!(matches!(unknown, EditError::Conflict(_)));
+    }
+
+    #[test]
+    fn enabled_and_disabled_hooks_round_trip_and_omit_defaults() {
+        let ruff = slug("astral-sh/ruff-pre-commit");
+        let disabled = ManifestEdit::plan(
+            MANIFEST,
+            &[
+                Change::SetEnabled {
+                    slug: ruff.clone(),
+                    enabled: false,
+                },
+                Change::SetDisabledHooks {
+                    slug: ruff.clone(),
+                    hooks: vec![HookId::parse("ruff-format").unwrap()],
+                },
+                Change::SetOriginalDisabledHooks {
+                    hooks: vec![HookId::parse("own-hook").unwrap()],
+                },
+            ],
+        )
+        .expect("plan disable");
+        assert!(disabled.after.contains("    enabled: false\n"));
+        assert!(
+            disabled
+                .after
+                .contains("    disabled_hooks: [ruff-format]\n")
+        );
+        assert!(disabled.after.contains("disabled_hooks: [own-hook]\n"));
+        assert!(
+            disabled
+                .after
+                .contains("# Ruff ships its hook in its own repository.")
+        );
+
+        // Restoring defaults removes the keys cleanly and returns to the original text.
+        let restored = ManifestEdit::plan(
+            &disabled.after,
+            &[
+                Change::SetEnabled {
+                    slug: ruff.clone(),
+                    enabled: true,
+                },
+                Change::SetDisabledHooks {
+                    slug: ruff,
+                    hooks: Vec::new(),
+                },
+                Change::SetOriginalDisabledHooks { hooks: Vec::new() },
+            ],
+        )
+        .expect("plan restore");
+        assert_eq!(restored.after, MANIFEST);
     }
 }

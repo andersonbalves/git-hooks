@@ -72,6 +72,7 @@ pub fn banner(catalog: &Catalog, source: &Source) -> String {
 pub fn render(catalog: &Catalog, export: &Export) -> Result<String, String> {
     let mut chunks = vec![header(&catalog.config)];
     let mut expected: Vec<HookMap> = Vec::new();
+    let disabled_originals = &catalog.manifest.disabled_hooks;
     for (source, hooks) in catalog.sources.iter().zip(&export.hooks) {
         if hooks.is_empty() {
             continue;
@@ -81,8 +82,15 @@ pub fn render(catalog: &Catalog, export: &Export) -> Result<String, String> {
             .and_then(|slug| catalog.mirror(slug))
             .map(|mirror| &mirror.entry);
         chunks.push(banner(catalog, source));
-        chunks.push(splice(&source.text, entry)?);
+        chunks.push(splice_with_disabled(
+            &source.text,
+            entry,
+            disabled_originals,
+        )?);
         expected.extend(hooks.iter().map(|hook| hook.fields.clone()));
+    }
+    if expected.is_empty() {
+        chunks.push("[]\n".to_string());
     }
     let manifest = chunks.concat();
 
@@ -123,6 +131,16 @@ fn first_difference(parsed: &[HookMap], expected: &[HookMap]) -> String {
 
 /// One source's hooks file as it goes into the manifest.
 pub fn splice(text: &str, entry: Option<&MirrorEntry>) -> Result<String, String> {
+    splice_with_disabled(text, entry, &[])
+}
+
+/// One source's hooks file as it goes into the manifest, honoring disabled
+/// original hooks when `entry` is `None`.
+pub fn splice_with_disabled(
+    text: &str,
+    entry: Option<&MirrorEntry>,
+    disabled_originals: &[HookId],
+) -> Result<String, String> {
     let lines: Vec<&str> = text.split('\n').collect();
     // A leading document marker cannot be repeated inside the concatenated file.
     let start = usize::from(lines.first() == Some(&"---"));
@@ -144,12 +162,19 @@ pub fn splice(text: &str, entry: Option<&MirrorEntry>) -> Result<String, String>
             .unwrap_or(lines.len());
         let item = &lines[item_start..item_end];
         let Some(entry) = entry else {
+            if !disabled_originals.is_empty() {
+                let id = item_id(item)
+                    .ok_or_else(|| format!("hook #{} has no readable `id`", position + 1))?;
+                if disabled_originals.contains(&id) {
+                    continue;
+                }
+            }
             out.extend(item.iter().map(|line| (*line).to_string()));
             continue;
         };
         let id =
             item_id(item).ok_or_else(|| format!("hook #{} has no readable `id`", position + 1))?;
-        if entry.dropped_ids().contains(&id) {
+        if entry.dropped_ids().contains(&id) || entry.disabled_hook_ids().contains(&id) {
             continue;
         }
         let mut edited: Vec<String> = item.iter().map(|line| (*line).to_string()).collect();
@@ -288,11 +313,13 @@ mod tests {
     fn entry(pins: Pins, drop: Vec<DropEntry>) -> MirrorEntry {
         MirrorEntry {
             category: Category::parse("python").unwrap(),
+            enabled: true,
             upstream: None,
             github_mirror_url: None,
             reference: Some(RefName::parse("v1.0.0").unwrap()),
             license: None,
             pins,
+            disabled_hooks: Vec::new(),
             drop,
             overrides: Default::default(),
             extra_files: Vec::new(),

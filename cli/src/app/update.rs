@@ -92,6 +92,9 @@ pub fn plans(
         let Some(mirror) = catalog.mirror(&check.slug) else {
             continue;
         };
+        if !mirror.entry.enabled {
+            continue;
+        }
         let Decision::UpdateAvailable {
             target,
             commit,

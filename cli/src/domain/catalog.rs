@@ -205,6 +205,25 @@ impl Catalog {
 
         for mirror in &self.mirrors {
             let slug = &mirror.slug;
+            if !mirror.entry.enabled {
+                if mirror.source.is_some() || mirror.lock.is_some() {
+                    findings.push(
+                        Finding::error(
+                            Code::ManifestInvalid,
+                            slug.clone(),
+                            format!(
+                                "mirror is disabled in mirrors.yaml but its local files are still under {}",
+                                mirror.dir
+                            ),
+                        )
+                        .with_hint(format!(
+                            "delete {}/ or re-enable `{slug}`",
+                            mirror.dir
+                        )),
+                    );
+                }
+                continue;
+            }
             match mirror.source.map(|index| &self.sources[index]) {
                 Some(source) if source.rel != mirror.dir => findings.push(
                     Finding::error(

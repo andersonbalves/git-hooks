@@ -218,7 +218,17 @@ impl Editor {
         let end = (line.index + 1..self.lines.len())
             .find(|&index| {
                 let candidate = &self.lines[index];
-                !is_ignorable(candidate) && indent_of(candidate) <= line.indent
+                if is_ignorable(candidate) {
+                    return false;
+                }
+                let cand_indent = indent_of(candidate);
+                // In YAML, block sequence items (`- item`) under a bare key may
+                // share the key's own column; sibling mapping keys never start with `-`.
+                let aligned_seq_item = cand_indent == line.indent
+                    && line.value.is_empty()
+                    && (candidate[cand_indent..] == *"-"
+                        || candidate[cand_indent..].starts_with("- "));
+                cand_indent <= line.indent && !aligned_seq_item
             })
             .unwrap_or(self.lines.len());
         let mut value_end = end;
@@ -546,11 +556,13 @@ mirrors:
     fn full_entries_round_trip_through_the_editor() {
         let entry = crate::domain::manifest::MirrorEntry {
             category: crate::domain::ids::Category::parse("commons").unwrap(),
+            enabled: true,
             upstream: None,
             github_mirror_url: None,
             reference: Some(RefName::parse("v1.52.2").unwrap()),
             license: Some("Apache-2.0 OR MIT".into()),
             pins: IndexMap::new(),
+            disabled_hooks: Vec::new(),
             drop: vec![DropEntry {
                 id: HookId::parse("typos-docker").unwrap(),
                 reason: Some("needs docker".into()),

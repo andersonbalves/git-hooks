@@ -86,17 +86,42 @@ pub fn is_pinned(dependency: &str) -> bool {
 /// Applies every mirror's adaptations and runs the catalog rules.
 pub fn export(catalog: &Catalog) -> Export {
     let envless: HashSet<&str> = ENVLESS_LANGUAGES.into_iter().collect();
+    let disabled_originals: HashSet<&HookId> = catalog.manifest.disabled_hooks.iter().collect();
+    let present_originals: HashSet<&HookId> = catalog
+        .sources
+        .iter()
+        .filter(|source| source.kind == SourceKind::Original)
+        .flat_map(|source| source.hooks.iter().map(|hook| &hook.id))
+        .collect();
     let mut findings = Vec::new();
+    for id in &catalog.manifest.disabled_hooks {
+        if !present_originals.contains(id) {
+            findings.push(Finding::error(
+                Code::AdaptationUnknownHook,
+                Subject::Catalog,
+                format!("`disabled_hooks` target `{id}` is not in any originals manifest"),
+            ));
+        }
+    }
     let mut dropped = Vec::new();
     let mut seen: HashMap<HookId, String> = HashMap::new();
     let mut exported: Vec<Vec<Hook>> = Vec::with_capacity(catalog.sources.len());
 
     for (index, source) in catalog.sources.iter().enumerate() {
         let mirror = source.slug().and_then(|slug| catalog.mirror(slug));
+        if mirror.is_some_and(|mirror| !mirror.entry.enabled) {
+            exported.push(Vec::new());
+            continue;
+        }
         let subject = subject_of(source);
         let hooks = match mirror {
             Some(mirror) => adapt(source, mirror, index, &mut dropped, &mut findings),
-            None => source.hooks.clone(),
+            None => source
+                .hooks
+                .iter()
+                .filter(|hook| !disabled_originals.contains(&hook.id))
+                .cloned()
+                .collect(),
         };
 
         // Originals are exempt: their runners ship in this very package, and
@@ -227,6 +252,10 @@ fn adapt(
             ),
             "overrides",
         ),
+        (
+            unknown_hooks(&entry.disabled_hooks, &present),
+            "disabled_hooks",
+        ),
     ] {
         for id in targets {
             findings.push(Finding::error(
@@ -237,6 +266,7 @@ fn adapt(
         }
     }
 
+    let disabled_ids = entry.disabled_hook_ids();
     let envless: HashSet<&str> = ENVLESS_LANGUAGES.into_iter().collect();
     let mut adapted_hooks = Vec::new();
     for hook in &source.hooks {
@@ -248,6 +278,9 @@ fn adapt(
                     reason: drop.reason.clone(),
                 },
             ));
+            continue;
+        }
+        if disabled_ids.contains(&hook.id) {
             continue;
         }
         let mut adapted = hook.clone();

@@ -24,6 +24,7 @@ pub struct ReadmeInput {
     /// The upstream default branch, when known.
     pub branch: Option<String>,
     pub pins: Pins,
+    pub disabled_hooks: Vec<HookId>,
     pub dropped: Vec<DropEntry>,
     pub overrides: IndexMap<HookId, Value>,
     /// Mirrored files by name; only the names are listed.
@@ -40,6 +41,7 @@ pub fn render(input: &ReadmeInput) -> String {
         license,
         branch,
         pins,
+        disabled_hooks,
         dropped,
         overrides,
         mirrored,
@@ -116,6 +118,13 @@ pub fn render(input: &ReadmeInput) -> String {
             String::new(),
         ]);
     }
+    if !disabled_hooks.is_empty() {
+        out.extend(["### Disabled hooks".to_string(), String::new()]);
+        for hook in disabled_hooks {
+            out.push(format!("- `{hook}`"));
+        }
+        out.push(String::new());
+    }
     if !dropped.is_empty() {
         out.extend(["### Dropped hooks".to_string(), String::new()]);
         for drop in dropped {
@@ -139,7 +148,7 @@ pub fn render(input: &ReadmeInput) -> String {
         }
         out.push(String::new());
     }
-    if pins.is_empty() && dropped.is_empty() && overrides.is_empty() {
+    if pins.is_empty() && disabled_hooks.is_empty() && dropped.is_empty() && overrides.is_empty() {
         out.extend([
             "None: the exported manifest is the verbatim upstream definition.".to_string(),
             String::new(),
@@ -199,6 +208,7 @@ mod tests {
             license: "Apache-2.0 OR MIT".to_string(),
             branch: None,
             pins,
+            disabled_hooks: Vec::new(),
             dropped,
             overrides,
             mirrored: BTreeMap::from([
