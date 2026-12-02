@@ -1,0 +1,15 @@
+# Managed by `harness-catalog`. Edit `license`, `pins`, `drop` and `overrides`
+# by hand; `files`, `synced` and `commit` are rewritten by `harness-catalog sync`.
+upstream: https://github.com/scop/pre-commit-shfmt
+ref: v3.14.1-1
+commit: 479be5958357ba5ab65ce47172117348516860e9
+synced: 2026-11-28
+license: MIT
+files:
+  .pre-commit-hooks.yaml: 03e5f1a7e47fca72b7168e0aaf9dc657f61272dc2316e045547549845571bf7d
+  LICENSE: 1b69a5a60f14dca8f6d7dcfbbfa07a35f17ceac796ca409b0381678d8e8888d5
+pins: {}
+drop:
+- id: shfmt
+  reason: the python variant downloads the binary during setup.py; the golang variant `shfmt-src` is the registry-installable one
+overrides: {}

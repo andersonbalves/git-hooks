@@ -1,0 +1,14 @@
+# Managed by `harness-catalog`. Edit `license`, `pins`, `drop` and `overrides`
+# by hand; `files`, `synced` and `commit` are rewritten by `harness-catalog sync`.
+upstream: https://github.com/pre-commit/mirrors-mypy
+ref: v2.4.1
+commit: ad26ebfa797fcb9b8f83275937c1c1d6e126719c
+synced: 2026-11-28
+license: MIT
+files:
+  .pre-commit-hooks.yaml: 069a554b5f62917b98733d110243d4211ec496f2d1b61528a276e95590fe7cf2
+  LICENSE: 952045a0f64574eb2037840654336fcb3e05176429bd7616a86e5213ddc5b8e0
+pins:
+  mypy: mypy==2.4.1
+drop: []
+overrides: {}

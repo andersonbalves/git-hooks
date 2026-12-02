@@ -1,0 +1,35 @@
+- id: shfmt
+  name: shfmt
+  description: Shell source code formatter (prebuilt upstream executable)
+  language: python
+  entry: shfmt
+  args: [--write]
+  types: [shell]
+  exclude_types: [csh, tcsh]
+  stages: [pre-commit, pre-merge-commit, pre-push, manual]
+  minimum_pre_commit_version: 3.2.0 # for "stages" names
+
+- id: shfmt-src
+  name: shfmt
+  description: Shell source code formatter (build from source)
+  language: golang
+  # Note: keep Go version in `go.mod` in sync with shfmt's required Go version
+  additional_dependencies: [mvdan.cc/sh/v3/cmd/shfmt@v3.14.1]
+  entry: shfmt
+  args: [--write]
+  types: [shell]
+  exclude_types: [csh, tcsh]
+  stages: [pre-commit, pre-merge-commit, pre-push, manual]
+  minimum_pre_commit_version: 3.2.0 # for "stages" names
+
+- id: shfmt-docker
+  name: shfmt
+  description: Shell source code formatter (Docker image)
+  language: docker_image
+  # Note: use the top level multiplatform image digest here
+  entry: --net none mvdan/shfmt:v3.14.1@sha256:8c06884a35683d8763fba6c0d9484d11a61a96da65f8d497d6f625825a6043f2
+  args: [--write]
+  types: [shell]
+  exclude_types: [csh, tcsh]
+  stages: [pre-commit, pre-merge-commit, pre-push, manual]
+  minimum_pre_commit_version: 3.2.0 # for "stages" names

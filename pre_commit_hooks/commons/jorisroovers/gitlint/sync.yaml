@@ -1,0 +1,16 @@
+# Managed by `harness-catalog`. Edit `license`, `pins`, `drop` and `overrides`
+# by hand; `files`, `synced` and `commit` are rewritten by `harness-catalog sync`.
+upstream: https://github.com/jorisroovers/gitlint
+ref: v0.19.1
+commit: acc9d9de6369b76d22cb4167029d2035e8730b98
+synced: 2026-11-28
+license: MIT
+files:
+  .pre-commit-hooks.yaml: 88a1014750812c80806ed1c7e53e697f4f9810da3f75d8cbdf005e2814c16b1a
+  LICENSE: ad657742d071113e5a41d2495da321bf29f3840f78d518c7bf82be1bc1a999ee
+pins:
+  gitlint: gitlint==0.19.1
+  gitlint-ci: gitlint==0.19.1
+drop: []
+overrides: {}
+branch: main

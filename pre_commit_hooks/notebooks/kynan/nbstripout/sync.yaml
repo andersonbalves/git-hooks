@@ -1,0 +1,14 @@
+# Managed by `harness-catalog`. Edit `license`, `pins`, `drop` and `overrides`
+# by hand; `files`, `synced` and `commit` are rewritten by `harness-catalog sync`.
+upstream: https://github.com/kynan/nbstripout
+ref: 0.9.2
+commit: 512fa4ac6e4674f3a748e7dd5a546c037ec39edf
+synced: 2026-11-28
+license: MIT
+files:
+  .pre-commit-hooks.yaml: cef3d1af5869a5c3103519d12160b90b5a3ccc3569c596ad16fd5feaee9e56d9
+  LICENSE.txt: cceb6581e12b4e46f8291d138b15731e8b77e6e1eee9dca23be2297e2c48fe29
+pins:
+  nbstripout: nbstripout==0.9.2
+drop: []
+overrides: {}

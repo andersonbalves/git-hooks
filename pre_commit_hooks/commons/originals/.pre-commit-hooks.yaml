@@ -1,0 +1,85 @@
+# Hooks authored in this repository (language agnostic).
+#
+# They exist because no permissively licensed upstream hook does the job, or
+# because the upstream repository is copyleft licensed and cannot be mirrored.
+# Each one keeps the options of the tool it wraps open to the consumer.
+
+- id: task-run
+  name: task-run
+  description: Run a command of the repository (tests, coverage, build) and fail on its exit code. Pass the command after `--`; use `--cwd <dir>` for each project of a monorepo and list the hook once per project with a different `alias`.
+  entry: harness-run
+  language: python
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: diff-coverage
+  name: diff-coverage (diff-cover)
+  description: Enforce a minimum coverage on changed lines with diff-cover. Arguments go to diff-cover (e.g. `coverage.xml --fail-under=80`); inside a push the diff is exactly the range being pushed.
+  entry: harness-diff-coverage
+  language: python
+  additional_dependencies: [diff-cover==11.0.5]
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: commitlint
+  name: commitlint
+  description: Lint the commit message with commitlint. Rules come from the commitlint config of the repository (`@commitlint/config-conventional` is installed alongside); disable rules such as `header-max-length` there.
+  entry: commitlint --edit
+  language: node
+  additional_dependencies:
+    - "@commitlint/cli@21.2.4"
+    - "@commitlint/config-conventional@21.2.4"
+  stages: [commit-msg]
+
+- id: commitlint-range
+  name: commitlint (commits being pushed)
+  description: Lint every commit in the range being pushed with the commitlint config of the repository. Commitlint's default ignores skip merge commits, reverts and fixups. Counterpart of commitizen's `commitizen-branch`.
+  entry: harness-commitlint-range
+  language: node
+  additional_dependencies:
+    - "@commitlint/cli@21.2.4"
+    - "@commitlint/config-conventional@21.2.4"
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: no-push-to-branch
+  name: no-push-to-branch
+  description: Prevent a push from updating a protected branch. Push counterpart of `no-commit-to-branch` with the same `--branch` and `--pattern` options and the same defaults (master, main).
+  entry: harness-no-push-to-branch
+  language: python
+  pass_filenames: false
+  always_run: true
+  stages: [pre-push]
+
+- id: forbid-paths
+  name: forbid paths
+  description: Fail when a changed file matches a path the repository forbids. Nothing is forbidden until the repository sets `files` (and optionally `exclude`) on this hook.
+  entry: matches a path forbidden by this repository; see the `files` pattern of this hook in .pre-commit-config.yaml
+  language: fail
+  files: ^$
+
+- id: codespell
+  name: codespell
+  description: Checks for common misspellings in text files. Equivalent to the upstream `codespell` hook, authored here because that repository is GPL-2.0 licensed.
+  entry: codespell
+  language: python
+  additional_dependencies: [codespell==2.4.3]
+  types: [text]
+
+- id: zizmor
+  name: zizmor
+  description: Find security issues in GitHub Actions workflows.
+  entry: zizmor
+  language: python
+  additional_dependencies: [zizmor==1.33.1]
+  files: ^\.github/workflows/
+  types: [yaml]
+
+- id: editorconfig-checker
+  name: editorconfig-checker
+  description: Verify that files follow the .editorconfig rules of the repository. Uses the npm distribution, whose platform binaries ship inside the package.
+  entry: ec
+  language: node
+  additional_dependencies: [editorconfig-checker@7.0.0]
+  types: [text]
+  require_serial: true

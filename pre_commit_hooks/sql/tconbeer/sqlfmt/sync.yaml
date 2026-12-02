@@ -1,0 +1,14 @@
+# Managed by `harness-catalog`. Edit `license`, `pins`, `drop` and `overrides`
+# by hand; `files`, `synced` and `commit` are rewritten by `harness-catalog sync`.
+upstream: https://github.com/tconbeer/sqlfmt
+ref: v0.32.0
+commit: 448ce4b6e3ee0488562449274f07a92095397d37
+synced: 2026-11-28
+license: Apache-2.0
+files:
+  .pre-commit-hooks.yaml: 9e36ce66fc43b1af165f1d9430fb72d4685165803dedc6667bd40328e5f3e172
+  LICENSE: 164501c8d331fc9ee9ea7b543867e523b2bc8bebd42d78d0dc317cc3e263bc4d
+pins:
+  sqlfmt: shandy-sqlfmt==0.32.0
+drop: []
+overrides: {}

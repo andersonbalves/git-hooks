@@ -1,0 +1,15 @@
+# Managed by `harness-catalog`. Edit `license`, `pins`, `drop` and `overrides`
+# by hand; `files`, `synced` and `commit` are rewritten by `harness-catalog sync`.
+upstream: https://github.com/gitleaks/gitleaks
+ref: v8.30.1
+commit: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e
+synced: 2026-11-28
+license: MIT
+files:
+  .pre-commit-hooks.yaml: a7976643aae5d9b32263ed766cc1af0acb07a72ef433e960f452c13a56f7bb5f
+  LICENSE: e3884b252b3bfc045e55be43a34d1e80da070bc6f804ac95bf4660e97d62ebc6
+pins:
+  gitleaks: github.com/zricethezav/gitleaks/v8@v8.30.1
+drop: []
+overrides: {}
+branch: master

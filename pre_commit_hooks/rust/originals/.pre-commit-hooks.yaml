@@ -1,0 +1,57 @@
+# Hooks authored in this repository for Rust.
+#
+# `fmt`, `cargo-check` and `clippy` reproduce the definitions of
+# doublify/pre-commit-rust, the usual community hooks, a repository that
+# declares no license and cannot be mirrored.
+
+- id: fmt
+  name: cargo fmt
+  description: Format Rust files with rustfmt, rewriting them in place.
+  entry: cargo fmt
+  args: [--]
+  language: system
+  types: [rust]
+
+- id: cargo-check
+  name: cargo check
+  description: Type-check the crate without producing a binary, to catch what only the compiler sees.
+  entry: cargo check
+  language: system
+  files: \.rs$|Cargo\.(toml|lock)$
+  pass_filenames: false
+
+- id: clippy
+  name: cargo clippy
+  description: Report common mistakes and non-idiomatic code with Clippy.
+  entry: cargo clippy
+  language: system
+  files: \.rs$|Cargo\.(toml|lock)$
+  pass_filenames: false
+
+- id: cargo-test
+  name: cargo test
+  description: Run the Rust test suite.
+  entry: cargo test
+  language: system
+  files: \.rs$|Cargo\.(toml|lock)$
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: cargo-llvm-cov
+  name: cargo llvm-cov
+  description: Run the test suite with coverage and write an LCOV report. Add `--fail-under-lines <percent>` to enforce a minimum (consumed by `diff-coverage`). Needs cargo-llvm-cov.
+  entry: cargo llvm-cov --lcov --output-path lcov.info
+  language: system
+  files: \.rs$|Cargo\.(toml|lock)$
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: cargo-audit
+  name: cargo-audit
+  description: Audit Cargo.lock for crates with security advisories (RustSec). Needs access to the advisory database.
+  entry: cargo audit
+  language: rust
+  additional_dependencies: ["cli:cargo-audit:0.23.0"]
+  files: (^|/)Cargo\.(toml|lock)$
+  pass_filenames: false
+  stages: [pre-push, manual]

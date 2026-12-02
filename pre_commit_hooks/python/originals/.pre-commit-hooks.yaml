@@ -1,0 +1,9 @@
+# Hooks authored in this repository for Python.
+
+- id: validate-pyproject
+  name: validate-pyproject
+  description: Validate pyproject.toml against the JSON Schemas of its build backends and tools. Equivalent to the upstream `validate-pyproject` hook, authored here because that repository is MPL-2.0 licensed.
+  entry: validate-pyproject
+  language: python
+  additional_dependencies: ["validate-pyproject[all]==0.27"]
+  files: ^pyproject\.toml$

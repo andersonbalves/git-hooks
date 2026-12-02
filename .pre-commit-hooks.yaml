@@ -1,0 +1,2172 @@
+# =============================================================================
+# AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY
+# =============================================================================
+# Consolidated pre-commit hooks catalog exported from `pre_commit_hooks/`.
+#
+# Proprietary hooks are owned by <Your Company Name>.
+# Mirrored/adapted hooks remain subject to their respective upstream open-source
+# licenses. See `THIRD_PARTY_NOTICES.md` and each hook directory for details.
+# =============================================================================
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/Yelp/detect-secrets
+# Upstream:  https://github.com/Yelp/detect-secrets
+# Ref:       v1.5.0 (01886c8a910c)
+# License:   Apache-2.0
+# -----------------------------------------------------------------------------
+- id: detect-secrets
+  name: Detect secrets
+  description: Detects high entropy strings that are likely to be passwords.
+  entry: detect-secrets-hook
+  language: python
+    # for backward compatibility
+  files: .*
+  additional_dependencies: [detect-secrets==1.5.0]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/commitizen-tools/commitizen
+# Upstream:  https://github.com/commitizen-tools/commitizen
+# Ref:       v4.20.1 (fb3d172721d6)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: commitizen
+  name: commitizen check
+  description: >
+    Check whether the current commit message follows committing rules. Allow
+    empty commit messages by default, because they typically indicate to Git
+    that the commit should be aborted.
+  entry: cz check
+  args: [--allow-abort, --commit-msg-file]
+  stages: [commit-msg]
+  language: python
+  language_version: python3
+  minimum_pre_commit_version: "1.4.3"
+
+  additional_dependencies: [commitizen==4.20.1]
+- id: commitizen-branch
+  name: commitizen check branch
+  description: >
+    Check all commit messages that are already on the current branch but not the
+    default branch on the origin repository. Useful for checking messages after
+    the fact (e.g., pre-push or in CI) without an expensive check of the entire
+    repository history.
+  entry: cz check
+  args: [--rev-range, "$PRE_COMMIT_FROM_REF..$PRE_COMMIT_TO_REF"]
+  always_run: true
+  pass_filenames: false
+  language: python
+  language_version: python3
+  minimum_pre_commit_version: "3.2.0"
+  stages: [pre-push]
+  additional_dependencies: [commitizen==4.20.1]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/compilerla/conventional-pre-commit
+# Upstream:  https://github.com/compilerla/conventional-pre-commit
+# Ref:       v4.5.0 (33b50eb042be)
+# License:   Apache-2.0
+# -----------------------------------------------------------------------------
+- id: conventional-pre-commit
+  name: Conventional Commit
+  entry: conventional-pre-commit
+  language: python
+  description: Checks commit message for Conventional Commits formatting
+  always_run: true
+  stages: [commit-msg]
+  additional_dependencies: [conventional-pre-commit==4.5.0]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/crate-ci/typos
+# Upstream:  https://github.com/crate-ci/typos
+# Ref:       v1.52.2 (276087d9a4f0)
+# License:   Apache-2.0 OR MIT
+# -----------------------------------------------------------------------------
+- id: typos
+  name: typos
+  description: Source code spell checker, binary install
+  language: python
+  entry: typos
+  args: [--write-changes, --force-exclude]
+  types: [text]
+  stages: [pre-commit, pre-merge-commit, pre-push, manual]
+  additional_dependencies: [typos==1.52.2]
+
+- id: typos-src
+  name: typos
+  description: Source code spell checker, source install
+  language: rust
+  entry: typos
+  args: [--write-changes, --force-exclude]
+  types: [text]
+  stages: [pre-commit, pre-merge-commit, pre-push, manual]
+  additional_dependencies: [cli:typos-cli:1.52.2]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/gitleaks/gitleaks
+# Upstream:  https://github.com/gitleaks/gitleaks
+# Ref:       v8.30.1 (83d9cd684c87)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: gitleaks
+  name: Detect hardcoded secrets
+  description: Detect hardcoded secrets using Gitleaks
+  entry: gitleaks git --pre-commit --redact --staged --verbose
+  language: golang
+  pass_filenames: false
+  additional_dependencies: [github.com/zricethezav/gitleaks/v8@v8.30.1]
+- id: gitleaks-docker
+  name: Detect hardcoded secrets
+  description: Detect hardcoded secrets using Gitleaks
+  entry: zricethezav/gitleaks git --pre-commit --redact --staged --verbose
+  language: docker_image
+  pass_filenames: false
+- id: gitleaks-system
+  name: Detect hardcoded secrets
+  description: Detect hardcoded secrets using Gitleaks
+  entry: gitleaks git --pre-commit --redact --staged --verbose
+  language: system
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/jorisroovers/gitlint
+# Upstream:  https://github.com/jorisroovers/gitlint
+# Ref:       v0.19.1 (acc9d9de6369)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: gitlint
+  name: gitlint
+  description: Checks your git commit messages for style.
+  language: python
+  additional_dependencies: [gitlint==0.19.1]
+  entry: gitlint
+  args: [--staged, --msg-filename]
+  stages: [commit-msg]
+- id: gitlint-ci
+  name: gitlint
+  language: python
+  additional_dependencies: [gitlint==0.19.1]
+  entry: gitlint
+  always_run: true
+  pass_filenames: false
+  stages: [manual]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/originals (original, proprietary)
+# -----------------------------------------------------------------------------
+# Hooks authored in this repository (language agnostic).
+#
+# They exist because no permissively licensed upstream hook does the job, or
+# because the upstream repository is copyleft licensed and cannot be mirrored.
+# Each one keeps the options of the tool it wraps open to the consumer.
+
+- id: task-run
+  name: task-run
+  description: Run a command of the repository (tests, coverage, build) and fail on its exit code. Pass the command after `--`; use `--cwd <dir>` for each project of a monorepo and list the hook once per project with a different `alias`.
+  entry: harness-run
+  language: python
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: diff-coverage
+  name: diff-coverage (diff-cover)
+  description: Enforce a minimum coverage on changed lines with diff-cover. Arguments go to diff-cover (e.g. `coverage.xml --fail-under=80`); inside a push the diff is exactly the range being pushed.
+  entry: harness-diff-coverage
+  language: python
+  additional_dependencies: [diff-cover==11.0.5]
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: commitlint
+  name: commitlint
+  description: Lint the commit message with commitlint. Rules come from the commitlint config of the repository (`@commitlint/config-conventional` is installed alongside); disable rules such as `header-max-length` there.
+  entry: commitlint --edit
+  language: node
+  additional_dependencies:
+  - "@commitlint/cli@21.2.4"
+  - "@commitlint/config-conventional@21.2.4"
+  stages: [commit-msg]
+
+- id: commitlint-range
+  name: commitlint (commits being pushed)
+  description: Lint every commit in the range being pushed with the commitlint config of the repository. Commitlint's default ignores skip merge commits, reverts and fixups. Counterpart of commitizen's `commitizen-branch`.
+  entry: harness-commitlint-range
+  language: node
+  additional_dependencies:
+  - "@commitlint/cli@21.2.4"
+  - "@commitlint/config-conventional@21.2.4"
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: no-push-to-branch
+  name: no-push-to-branch
+  description: Prevent a push from updating a protected branch. Push counterpart of `no-commit-to-branch` with the same `--branch` and `--pattern` options and the same defaults (master, main).
+  entry: harness-no-push-to-branch
+  language: python
+  pass_filenames: false
+  always_run: true
+  stages: [pre-push]
+
+- id: forbid-paths
+  name: forbid paths
+  description: Fail when a changed file matches a path the repository forbids. Nothing is forbidden until the repository sets `files` (and optionally `exclude`) on this hook.
+  entry: matches a path forbidden by this repository; see the `files` pattern of this hook in .pre-commit-config.yaml
+  language: fail
+  files: ^$
+
+- id: codespell
+  name: codespell
+  description: Checks for common misspellings in text files. Equivalent to the upstream `codespell` hook, authored here because that repository is GPL-2.0 licensed.
+  entry: codespell
+  language: python
+  additional_dependencies: [codespell==2.4.3]
+  types: [text]
+
+- id: zizmor
+  name: zizmor
+  description: Find security issues in GitHub Actions workflows.
+  entry: zizmor
+  language: python
+  additional_dependencies: [zizmor==1.33.1]
+  files: ^\.github/workflows/
+  types: [yaml]
+
+- id: editorconfig-checker
+  name: editorconfig-checker
+  description: Verify that files follow the .editorconfig rules of the repository. Uses the npm distribution, whose platform binaries ship inside the package.
+  entry: ec
+  language: node
+  additional_dependencies: [editorconfig-checker@7.0.0]
+  types: [text]
+  require_serial: true
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/pre-commit/pre-commit-hooks
+# Upstream:  https://github.com/pre-commit/pre-commit-hooks
+# Ref:       v6.0.0 (3e8a8703264a)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: check-added-large-files
+  name: check for added large files
+  description: prevents giant files from being committed.
+  entry: check-added-large-files
+  language: python
+  stages: [pre-commit, pre-push, manual]
+  minimum_pre_commit_version: 3.2.0
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-ast
+  name: check python ast
+  description: simply checks whether the files parse as valid python.
+  entry: check-ast
+  language: python
+  types: [python]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-byte-order-marker
+  name: check-byte-order-marker (removed)
+  description: (removed) use fix-byte-order-marker instead.
+  entry: pre-commit-hooks-removed check-byte-order-marker fix-byte-order-marker https://github.com/pre-commit/pre-commit-hooks
+  language: python
+  types: [text]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-builtin-literals
+  name: check builtin type constructor use
+  description: requires literal syntax when initializing empty or zero python builtin types.
+  entry: check-builtin-literals
+  language: python
+  types: [python]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-case-conflict
+  name: check for case conflicts
+  description: checks for files that would conflict in case-insensitive filesystems.
+  entry: check-case-conflict
+  language: python
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-docstring-first
+  name: check docstring is first
+  description: checks a common error of defining a docstring after code.
+  entry: check-docstring-first
+  language: python
+  types: [python]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-executables-have-shebangs
+  name: check that executables have shebangs
+  description: ensures that (non-binary) executables have a shebang.
+  entry: check-executables-have-shebangs
+  language: python
+  types: [text, executable]
+  stages: [pre-commit, pre-push, manual]
+  minimum_pre_commit_version: 3.2.0
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-illegal-windows-names
+  name: check illegal windows names
+  entry: Illegal Windows filenames detected
+  language: fail
+  files: '(?i)((^|/)(CON|PRN|AUX|NUL|COM[\d¹²³]|LPT[\d¹²³])(\.|/|$)|[<>:\"\\|?*\x00-\x1F]|/[^/]*[\.\s]/|[^/]*[\.\s]$)'
+- id: check-json
+  name: check json
+  description: checks json files for parseable syntax.
+  entry: check-json
+  language: python
+  types: [json]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-shebang-scripts-are-executable
+  name: check that scripts with shebangs are executable
+  description: ensures that (non-binary) files with a shebang are executable.
+  entry: check-shebang-scripts-are-executable
+  language: python
+  types: [text]
+  stages: [pre-commit, pre-push, manual]
+  minimum_pre_commit_version: 3.2.0
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: pretty-format-json
+  name: pretty format json
+  description: sets a standard for formatting json files.
+  entry: pretty-format-json
+  language: python
+  types: [json]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-merge-conflict
+  name: check for merge conflicts
+  description: checks for files that contain merge conflict strings.
+  entry: check-merge-conflict
+  language: python
+  types: [text]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-symlinks
+  name: check for broken symlinks
+  description: checks for symlinks which do not point to anything.
+  entry: check-symlinks
+  language: python
+  types: [symlink]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-toml
+  name: check toml
+  description: checks toml files for parseable syntax.
+  entry: check-toml
+  language: python
+  types: [toml]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-vcs-permalinks
+  name: check vcs permalinks
+  description: ensures that links to vcs websites are permalinks.
+  entry: check-vcs-permalinks
+  language: python
+  types: [text]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-xml
+  name: check xml
+  description: checks xml files for parseable syntax.
+  entry: check-xml
+  language: python
+  types: [xml]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: check-yaml
+  name: check yaml
+  description: checks yaml files for parseable syntax.
+  entry: check-yaml
+  language: python
+  types: [yaml]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: debug-statements
+  name: debug statements (python)
+  description: checks for debugger imports and py37+ `breakpoint()` calls in python source.
+  entry: debug-statement-hook
+  language: python
+  types: [python]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: destroyed-symlinks
+  name: detect destroyed symlinks
+  description: detects symlinks which are changed to regular files with a content of a path which that symlink was pointing to.
+  entry: destroyed-symlinks
+  language: python
+  types: [file]
+  stages: [pre-commit, pre-push, manual]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: detect-aws-credentials
+  name: detect aws credentials
+  description: detects *your* aws credentials from the aws cli credentials file.
+  entry: detect-aws-credentials
+  language: python
+  types: [text]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: detect-private-key
+  name: detect private key
+  description: detects the presence of private keys.
+  entry: detect-private-key
+  language: python
+  types: [text]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: double-quote-string-fixer
+  name: fix double quoted strings
+  description: replaces double quoted strings with single quoted strings.
+  entry: double-quote-string-fixer
+  language: python
+  types: [python]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: end-of-file-fixer
+  name: fix end of files
+  description: ensures that a file is either empty, or ends with one newline.
+  entry: end-of-file-fixer
+  language: python
+  types: [text]
+  stages: [pre-commit, pre-push, manual]
+  minimum_pre_commit_version: 3.2.0
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: file-contents-sorter
+  name: file contents sorter
+  description: sorts the lines in specified files (defaults to alphabetical). you must provide list of target files as input in your .pre-commit-config.yaml file.
+  entry: file-contents-sorter
+  language: python
+  files: '^$'
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: fix-byte-order-marker
+  name: fix utf-8 byte order marker
+  description: removes utf-8 byte order marker.
+  entry: fix-byte-order-marker
+  language: python
+  types: [text]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: fix-encoding-pragma
+  name: fix python encoding pragma (removed)
+  description: (removed) use pyupgrade instead.
+  entry: pre-commit-hooks-removed fix-encoding-pragma pyupgrade https://github.com/asottile/pyupgrade
+  language: python
+  types: [python]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: forbid-new-submodules
+  name: forbid new submodules
+  description: prevents addition of new git submodules.
+  language: python
+  entry: forbid-new-submodules
+  types: [directory]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: forbid-submodules
+  name: forbid submodules
+  description: forbids any submodules in the repository
+  language: fail
+  entry: 'submodules are not allowed in this repository:'
+  types: [directory]
+- id: mixed-line-ending
+  name: mixed line ending
+  description: replaces or checks mixed line ending.
+  entry: mixed-line-ending
+  language: python
+  types: [text]
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: name-tests-test
+  name: python tests naming
+  description: verifies that test files are named correctly.
+  entry: name-tests-test
+  language: python
+  files: (^|/)tests/.+\.py$
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: no-commit-to-branch
+  name: "don't commit to branch"
+  entry: no-commit-to-branch
+  language: python
+  pass_filenames: false
+  always_run: true
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: requirements-txt-fixer
+  name: fix requirements.txt
+  description: sorts entries in requirements.txt.
+  entry: requirements-txt-fixer
+  language: python
+  files: (requirements|constraints).*\.txt$
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: sort-simple-yaml
+  name: sort simple yaml files
+  description: sorts simple yaml files which consist only of top-level keys, preserving comments and blocks.
+  language: python
+  entry: sort-simple-yaml
+  files: '^$'
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+- id: trailing-whitespace
+  name: trim trailing whitespace
+  description: trims trailing whitespace.
+  entry: trailing-whitespace-fixer
+  language: python
+  types: [text]
+  stages: [pre-commit, pre-push, manual]
+  minimum_pre_commit_version: 3.2.0
+  additional_dependencies: [pre-commit-hooks==6.0.0]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/pre-commit/pygrep-hooks
+# Upstream:  https://github.com/pre-commit/pygrep-hooks
+# Ref:       v1.10.0 (3a6eb0fadf60)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: python-check-blanket-noqa
+  name: check blanket noqa
+  description: 'Enforce that `noqa` annotations always occur with specific codes. Sample annotations: `# noqa: F401`, `# noqa: F401,W203`'
+  entry: '(?i)# noqa(?!: )'
+  language: pygrep
+  types: [python]
+- id: python-check-blanket-type-ignore
+  name: check blanket type ignore
+  description: 'Enforce that `# type: ignore` annotations always occur with specific codes. Sample annotations: `# type: ignore[attr-defined]`, `# type: ignore[attr-defined, name-defined]`'
+  entry: '# type:? *ignore(?!\[|\w)'
+  language: pygrep
+  types: [python]
+- id: python-check-mock-methods
+  name: check for not-real mock methods
+  description: >-
+    Prevent common mistakes of `assert mck.not_called()`, `assert mck.called_once_with(...)`
+    and `mck.assert_called`.
+  language: pygrep
+  entry: >
+    (?x)(
+        assert .*\.(
+            not_called|
+            called_
+        )|
+        # ''.join(rf'(?<!\b{s})' for s in dir(mock) if s.endswith('Mock')))
+        (?<!\bAsyncMock)(?<!\bMagicMock)(?<!\bMock)(?<!\bNonCallableMagicMock)(?<!\bNonCallableMock)(?<!\bPropertyMock)
+        \.assert_(
+            any_call|
+            called|
+            called_once|
+            called_once_with|
+            called_with|
+            has_calls|
+            not_called
+        )($|[^(\w])
+    )
+  types: [python]
+- id: python-no-eval
+  name: check for eval()
+  description: 'A quick check for the `eval()` built-in function'
+  entry: '\beval\('
+  language: pygrep
+  types: [python]
+- id: python-no-log-warn
+  name: use logger.warning(
+  description: 'A quick check for the deprecated `.warn()` method of python loggers'
+  entry: '(?<!warnings)\.warn\('
+  language: pygrep
+  types: [python]
+- id: python-use-type-annotations
+  name: type annotations not comments
+  description: 'Enforce that python3.6+ type annotations are used instead of type comments'
+  entry: '# type(?!: *ignore([^a-zA-Z0-9]|$))'
+  language: pygrep
+  types: [python]
+- id: rst-backticks
+  name: rst ``code`` is two backticks
+  description: 'Detect common mistake of using single backticks when writing rst'
+  entry: '^(?!    ).*(^| )`[^`]+`([^_]|$)'
+  language: pygrep
+  types: [rst]
+- id: rst-directive-colons
+  name: rst directives end with two colons
+  description: 'Detect mistake of rst directive not ending with double colon or space before the double colon'
+  entry: '^\s*\.\. [a-z]+(| | :):$'
+  language: pygrep
+  types: [rst]
+- id: rst-inline-touching-normal
+  name: rst ``inline code`` next to normal text
+  description: 'Detect mistake of inline code touching normal text in rst'
+  entry: '\w``\w'
+  language: pygrep
+  types: [rst]
+- id: text-unicode-replacement-char
+  name: no unicode replacement chars
+  description: 'Forbid files which have a UTF-8 Unicode replacement character'
+  entry: "�"
+  language: pygrep
+  types: [text]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/streetsidesoftware/cspell-cli
+# Upstream:  https://github.com/streetsidesoftware/cspell-cli
+# Ref:       v10.5.0 (30de585c7ffa)
+# License:   MIT
+# -----------------------------------------------------------------------------
+# For use with pre-commit.
+# See usage instructions at http://pre-commit.com
+
+- id: cspell
+  name: cspell
+  description: This hook runs CSpell spellchecker
+  entry: cspell-cli
+  language: node
+  types: [text]
+  args:
+  - --no-must-find-files
+  - --no-progress
+  - --no-summary
+  - --gitignore
+  - --files   # this needs to be the last argument so that the paths are passed correctly.
+  additional_dependencies: [cspell-cli@10.5.0]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/config/google/yamlfmt
+# Upstream:  https://github.com/google/yamlfmt
+# Ref:       v0.21.0 (21ca5323a9c8)
+# License:   Apache-2.0
+# -----------------------------------------------------------------------------
+# Copyright 2024 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+- id: yamlfmt
+  name: yamlfmt
+  description: This hook uses github.com/google/yamlfmt to format yaml files. Requires Go >1.18 to be installed.
+  entry: yamlfmt
+  language: golang
+  types: [yaml]
+  additional_dependencies: [github.com/google/yamlfmt@v0.21.0]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/config/originals (original, proprietary)
+# -----------------------------------------------------------------------------
+# Hooks authored in this repository for configuration and data files
+# (JSON, YAML, TOML, XML, INI, Java properties, CI workflows).
+
+- id: yamllint
+  name: yamllint
+  description: Checks YAML files for syntax validity, duplicate keys and questionable practices. Equivalent to the upstream `yamllint` hook, authored here because that repository is GPL-3.0 licensed.
+  entry: yamllint
+  language: python
+  additional_dependencies: [yamllint==1.38.0]
+  types: [file, yaml]
+
+- id: taplo-format
+  name: taplo-format
+  description: Format TOML files with Taplo, rewriting them in place.
+  entry: taplo format
+  language: python
+  additional_dependencies: [taplo==0.9.3]
+  types: [toml]
+
+- id: taplo-lint
+  name: taplo-lint
+  description: Lint TOML files against the JSON Schemas of SchemaStore (`--default-schema-catalogs`, which downloads the catalog).
+  entry: taplo lint
+  args: [--default-schema-catalogs]
+  language: python
+  additional_dependencies: [taplo==0.9.3]
+  types: [toml]
+
+- id: check-properties
+  name: check-properties
+  description: Validate Java .properties files (malformed unicode escapes, duplicate keys). The properties counterpart of `check-yaml` and `check-json`.
+  entry: harness-check-properties
+  language: python
+  files: \.properties$
+  types: [text]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/config/python-jsonschema/check-jsonschema
+# Upstream:  https://github.com/python-jsonschema/check-jsonschema
+# Ref:       0.39.0 (a76b92851fc9)
+# License:   Apache-2.0
+# -----------------------------------------------------------------------------
+- id: check-jsonschema
+  name: Validate files with jsonschema
+  description: 'Validate JSON or YAML files against a jsonschema on disk or fetched via HTTP(S)'
+  entry: check-jsonschema
+  language: python
+  types_or: [json, yaml]
+  # we need types_or support
+  minimum_pre_commit_version: 2.9.0
+
+  additional_dependencies: [check-jsonschema==0.39.0]
+- id: check-metaschema
+  name: Validate JSON Schema files
+  description: 'Validate JSON Schema files against their matching metaschema'
+  entry: check-jsonschema --check-metaschema
+  language: python
+  types_or: [json, yaml]
+  # we need types_or support
+  minimum_pre_commit_version: 2.9.0
+
+# --AUTOGEN_HOOKS_START-- #
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+  additional_dependencies: [check-jsonschema==0.39.0]
+- id: check-azure-pipelines
+  name: Validate Azure Pipelines
+  description: 'Validate Azure Pipelines config against the schema provided by Microsoft'
+  entry: check-jsonschema --builtin-schema vendor.azure-pipelines --data-transform azure-pipelines --regex-variant nonunicode
+  language: python
+  files: ^(\.)?azure-pipelines\.(yml|yaml)$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-bamboo-spec
+  name: Validate Bamboo Specs
+  description: 'Validate Bamboo Specs against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.bamboo-spec
+  language: python
+  files: ^bamboo-specs/.*\.(yml|yaml)$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-bitbucket-pipelines
+  name: Validate Bitbucket Pipelines
+  description: 'Validate Bitbucket Pipelines against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.bitbucket-pipelines
+  language: python
+  files: bitbucket-pipelines\.(yml|yaml)$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-buildkite
+  name: Validate Buildkite Pipelines
+  description: 'Validate Buildkite Pipelines against the schema provided by Buildkite'
+  entry: check-jsonschema --builtin-schema vendor.buildkite
+  language: python
+  files: >
+    (?x)^(
+      buildkite\.(yml|yaml|json)|
+      buildkite\.(.+)\.(yml|yaml|json)|
+      (.*/)?\.buildkite/pipeline\.(yml|yaml|json)|
+      (.*/)?\.buildkite/pipeline\.(.+)\.(yml|yaml|json)
+    )$
+  types_or: [json, yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-changie
+  name: Validate Changie config
+  description: 'Validate Changie configuration'
+  entry: check-jsonschema --builtin-schema vendor.changie
+  language: python
+  files: ^\.changie\.(yml|yaml)$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-circle-ci
+  name: Validate CircleCI config
+  description: 'Validate CircleCI config against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.circle-ci
+  language: python
+  files: ^\.circleci/config\.(yml|yaml)$
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+  additional_dependencies: [check-jsonschema==0.39.0]
+- id: check-citation-file-format
+  name: Validate Citation File Format
+  description: 'Validate Citation File Format'
+  entry: check-jsonschema --builtin-schema vendor.citation-file-format
+  language: python
+  files: ^CITATION.cff$
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+  additional_dependencies: [check-jsonschema==0.39.0]
+- id: check-cloudbuild
+  name: Validate Google Cloud Build config
+  description: 'Validate Google Cloud Build config against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.cloudbuild
+  language: python
+  files: ^cloudbuild\.(yml|yaml|json)$
+  types_or: [json, yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-codecov
+  name: Validate Codecov config
+  description: 'Validate Codecov config against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.codecov
+  language: python
+  files: >
+    (?x)^(
+      ^((\.github|dev)/)?\.?codecov\.ya?ml$
+    )$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-compose-spec
+  name: Validate Docker Compose files
+  description: 'Validate Docker Compose files against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.compose-spec
+  language: python
+  files: >
+    (?x)^(
+      ([^/]*/)*docker-compose(\.[\.a-zA-Z0-9_-]*)*\.(yml|yaml)|
+      ([^/]*/)*compose(\.[\.a-zA-Z0-9_-]*)*\.(yml|yaml)
+    )$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-dependabot
+  name: Validate Dependabot Config (v2)
+  description: 'Validate Dependabot Config (v2) against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.dependabot
+  language: python
+  files: ^\.github/dependabot\.(yml|yaml)$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-drone-ci
+  name: Validate Drone-CI Config
+  description: 'Validate Drone-CI Config against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.drone-ci
+  language: python
+  files: ^\.drone\.yml$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-github-actions
+  name: Validate GitHub Actions
+  description: 'Validate GitHub Actions against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.github-actions
+  language: python
+  files: >
+    (?x)^(
+      action\.(yml|yaml)|
+      \.github/actions/(.+/)?action\.(yml|yaml)
+    )$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-github-discussion
+  name: Validate GitHub discussion
+  description: 'Validate GitHub discussion against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.github-discussion
+  language: python
+  files: >
+    (?x)^(
+      ^\.github/DISCUSSION_TEMPLATE/.+\.ya?ml$
+    )$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-github-issue-config
+  name: Validate GitHub issue config
+  description: 'Validate GitHub issue config against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.github-issue-config
+  language: python
+  files: >
+    (?x)^(
+      ^\.github/ISSUE_TEMPLATE/config\.yml$
+    )$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-github-issue-forms
+  name: Validate GitHub issue forms
+  description: 'Validate GitHub issue forms against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.github-issue-forms
+  language: python
+  files: >
+    (?x)^(
+      ^\.github/ISSUE_TEMPLATE/(?!config\.ya?ml$).+$
+    )$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-github-workflows
+  name: Validate GitHub Workflows
+  description: 'Validate GitHub Workflows against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.github-workflows
+  language: python
+  files: ^\.github/workflows/[^/]+$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-gitlab-ci
+  name: Validate GitLab CI config
+  description: 'Validate GitLab CI config against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.gitlab-ci --data-transform gitlab-ci --regex-variant nonunicode
+  language: python
+  files: ^.*\.gitlab-ci\.(yml|yaml)$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-meltano
+  name: Validate Meltano Config
+  description: 'Validate Meltano config against the schema provided by Meltano'
+  entry: check-jsonschema --builtin-schema vendor.meltano
+  language: python
+  files: >
+    (?x)^(
+      .*meltano\.yml|
+      meltano-manifest\.json|
+      meltano-manifest\..+\.json
+    )$
+  types_or: [json, yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-mergify
+  name: Validate Mergify config
+  description: 'Validate Mergify config against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.mergify
+  language: python
+  files: >
+    (?x)^(
+      \.mergify\.yml|
+      \.mergify/config\.yml|
+      \.github/mergify\.yml
+    )$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-readthedocs
+  name: Validate ReadTheDocs Config
+  description: 'Validate ReadTheDocs config against the schema provided by ReadTheDocs'
+  entry: check-jsonschema --builtin-schema vendor.readthedocs
+  language: python
+  files: ^\.readthedocs\.(yml|yaml)$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-renovate
+  name: Validate Renovate Config
+  description: 'Validate Renovate config against the schema provided by Renovate (does not support renovate config in package.json)'
+  entry: check-jsonschema --builtin-schema vendor.renovate --regex-variant nonunicode
+  language: python
+  files: >
+    (?x)^(
+      renovate\.(json|json5)|
+      \.(github|gitlab)/renovate\.(json|json5)|
+      \.renovaterc|
+      \.renovaterc\.(json|json5)
+    )$
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+  additional_dependencies: [check-jsonschema==0.39.0]
+- id: check-snapcraft
+  name: Validate snapcraft files
+  description: 'Validate snapcraft files against the schema provided by Canonical'
+  entry: check-jsonschema --builtin-schema vendor.snapcraft
+  language: python
+  files: ^(.+/)?snapcraft\.yaml$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-taskfile
+  name: Validate Taskfile Config
+  description: 'Validate Taskfile config against the schema provided by Task'
+  entry: check-jsonschema --builtin-schema vendor.taskfile
+  language: python
+  files: >
+    (?x)^(
+      Taskfile\.(yml|yaml)|
+      taskfile\.(yml|yaml)|
+      Taskfile\.dist\.(yml|yaml)|
+      taskfile\.dist\.(yml|yaml)
+    )$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-travis
+  name: Validate Travis Config
+  description: 'Validate Travis Config against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.travis
+  language: python
+  files: ^\.travis\.(yml|yaml)$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-woodpecker-ci
+  name: Validate Woodpecker Config
+  description: 'Validate Woodpecker Config against the schema provided by SchemaStore'
+  entry: check-jsonschema --builtin-schema vendor.woodpecker-ci
+  language: python
+  files: >
+    (?x)^(
+      ^\.woodpecker\.(yml|yaml)$|
+      ^\.woodpecker/.+\.(yml|yaml)$
+    )$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+
+# this hook is autogenerated from a script
+# to modify this hook, update `src/check_jsonschema/catalog.py`
+# and run `just generate-hooks` or `tox run -e generate-hooks-config`
+- id: check-github-workflows-require-timeout
+  name: Require timeout-minutes in GitHub Workflows
+  description: 'Validate that all GitHub Workflow jobs set timeout-minutes'
+  entry: check-jsonschema --builtin-schema custom.github-workflows-require-timeout
+  language: python
+  files: ^\.github/workflows/[^/]+$
+  types: [yaml]
+  additional_dependencies: [check-jsonschema==0.39.0]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/config/rhysd/actionlint
+# Upstream:  https://github.com/rhysd/actionlint
+# Ref:       v1.7.12 (914e7df21a07)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: actionlint
+  name: Lint GitHub Actions workflow files
+  description: Runs actionlint to lint GitHub Actions workflow files
+  language: golang
+  types: ["yaml"]
+  files: ^\.github/workflows/
+  entry: actionlint
+  minimum_pre_commit_version: 3.0.0
+  additional_dependencies: [github.com/rhysd/actionlint/cmd/actionlint@v1.7.12]
+- id: actionlint-docker
+  name: Lint GitHub Actions workflow files
+  description: Runs actionlint Docker image to lint GitHub Actions workflow files
+  language: docker_image
+  types: ["yaml"]
+  files: ^\.github/workflows/
+  entry: docker.io/rhysd/actionlint:1.7.12
+- id: actionlint-system
+  name: Lint GitHub Actions workflow files
+  description: Runs system-installed actionlint to lint GitHub Actions workflow files
+  language: system
+  types: ["yaml"]
+  files: ^\.github/workflows/
+  entry: actionlint
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/docker/originals (original, proprietary)
+# -----------------------------------------------------------------------------
+# Hooks authored in this repository for Dockerfiles.
+#
+# `hadolint` reproduces the upstream definition of hadolint/hadolint, a
+# GPL-3.0 licensed repository that cannot be mirrored. Only the hook
+# definition is replicated: hadolint itself is consumed through the
+# `hadolint-py` wheel, which ships the binary and therefore installs from a
+# package mirror (Linux glibc >= 2.17, macOS and Windows).
+
+- id: hadolint
+  name: hadolint
+  description: Lint Dockerfiles with hadolint.
+  entry: hadolint
+  language: python
+  additional_dependencies: [hadolint-py==2.15.1.3]
+  types: [dockerfile]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/golang/originals (original, proprietary)
+# -----------------------------------------------------------------------------
+# Hooks authored in this repository for Go.
+#
+# `golangci-lint` reproduces the definitions of golangci/golangci-lint, a
+# GPL-3.0 licensed repository that cannot be mirrored; the command lines are
+# trivial invocations of the tool's own CLI. The `go-*` hooks are portable
+# counterparts of the bash wrappers of tekwizely/pre-commit-golang and run at
+# the module of the repository root (use `task-run --cwd` for sub-modules).
+
+- id: golangci-lint
+  name: golangci-lint
+  description: Run the golangci-lint linters, fixing what they can, and report only problems introduced since HEAD.
+  entry: golangci-lint run --new-from-rev HEAD --fix
+  language: golang
+  additional_dependencies: [github.com/golangci/golangci-lint/v2@v2.15.0]
+  types: [go]
+  pass_filenames: false
+
+- id: golangci-lint-full
+  name: golangci-lint (whole project)
+  description: Run the golangci-lint linters on the whole project, fixing what they can.
+  entry: golangci-lint run --fix
+  language: golang
+  additional_dependencies: [github.com/golangci/golangci-lint/v2@v2.15.0]
+  types: [go]
+  pass_filenames: false
+
+- id: golangci-lint-fmt
+  name: golangci-lint-fmt
+  description: Format Go files with the formatters configured in golangci-lint.
+  entry: golangci-lint fmt
+  language: golang
+  additional_dependencies: [github.com/golangci/golangci-lint/v2@v2.15.0]
+  types: [go]
+  pass_filenames: false
+
+- id: golangci-lint-config-verify
+  name: golangci-lint-config-verify
+  description: Verify that the golangci-lint configuration file is valid.
+  entry: golangci-lint config verify
+  language: golang
+  additional_dependencies: [github.com/golangci/golangci-lint/v2@v2.15.0]
+  files: \.golangci\.(yml|yaml|toml|json)$
+  pass_filenames: false
+
+- id: go-fmt
+  name: go-fmt (gofmt)
+  description: Format Go files with gofmt, rewriting them in place.
+  entry: gofmt -w
+  language: system
+  types: [go]
+
+- id: go-imports
+  name: go-imports (goimports)
+  description: Format Go files and manage their imports with goimports, rewriting them in place. Needs golang.org/x/tools/cmd/goimports.
+  entry: goimports -w
+  language: system
+  types: [go]
+
+- id: go-mod-tidy
+  name: go mod tidy
+  description: Fail when `go mod tidy` would change go.mod or go.sum.
+  entry: go mod tidy -diff
+  language: system
+  files: (\.go|go\.mod|go\.sum)$
+  pass_filenames: false
+
+- id: go-vet
+  name: go vet
+  description: Report suspicious constructs in Go packages with `go vet`.
+  entry: go vet ./...
+  language: system
+  types: [go]
+  pass_filenames: false
+
+- id: go-build
+  name: go build
+  description: Compile the Go packages without keeping the results, to catch what only the compiler sees.
+  entry: go build ./...
+  language: system
+  types: [go]
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: go-test
+  name: go test
+  description: Run the Go test suite.
+  entry: go test ./...
+  language: system
+  types: [go]
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: go-test-coverage
+  name: go-test-coverage
+  description: Enforce the coverage thresholds of `.testcoverage.yml` (total, per package, per file and for the diff) on the profile written by `go test -coverprofile`.
+  entry: go-test-coverage --config=.testcoverage.yml
+  language: golang
+  additional_dependencies: [github.com/vladopajic/go-test-coverage/v2@v2.23.0]
+  files: \.testcoverage\.ya?ml$
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: govulncheck
+  name: govulncheck
+  description: Report vulnerabilities in Go dependencies that the code actually calls. Needs golang.org/x/vuln/cmd/govulncheck and access to the vulnerability database.
+  entry: govulncheck ./...
+  language: system
+  types: [go]
+  pass_filenames: false
+  stages: [pre-push, manual]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/html/originals (original, proprietary)
+# -----------------------------------------------------------------------------
+# Hooks authored in this repository for HTML and template dialects.
+#
+# The `djlint` hooks reproduce the definitions of DJlint (djlint/djLint), a
+# GPL-3.0 licensed repository that cannot be mirrored; each one is a plain
+# invocation of the tool with a template profile. `html-validate` and
+# `htmlhint` publish no hook definition upstream.
+
+- id: djlint
+  name: djlint
+  description: Lint HTML for formatting, structure and common mistakes.
+  entry: djlint
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-django
+  name: djlint (Django)
+  description: Lint Django templates.
+  entry: djlint --profile=django
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-jinja
+  name: djlint (Jinja)
+  description: Lint Jinja templates.
+  entry: djlint --profile=jinja
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [jinja]
+
+- id: djlint-nunjucks
+  name: djlint (Nunjucks)
+  description: Lint Nunjucks templates.
+  entry: djlint --profile=nunjucks
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [nunjucks]
+
+- id: djlint-handlebars
+  name: djlint (Handlebars/Mustache)
+  description: Lint Handlebars and Mustache templates.
+  entry: djlint --profile=handlebars
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  files: (?i)\.(handlebars|hbs|mustache)$
+
+- id: djlint-liquid
+  name: djlint (Liquid)
+  description: Lint Liquid templates.
+  entry: djlint --profile=liquid
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types_or: [html, liquid]
+
+- id: djlint-golang
+  name: djlint (Go templates)
+  description: Lint Go html/template templates.
+  entry: djlint --profile=golang
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [gotmpl]
+
+- id: djlint-tera
+  name: djlint (Tera)
+  description: Lint Tera templates.
+  entry: djlint --profile=tera
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-askama
+  name: djlint (Askama)
+  description: Lint Askama templates.
+  entry: djlint --profile=askama
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-mako
+  name: djlint (Mako)
+  description: Lint Mako templates.
+  entry: djlint --profile=mako
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-reformat
+  name: djlint-reformat
+  description: Reformat HTML with djlint, rewriting files in place.
+  entry: djlint --reformat
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-reformat-django
+  name: djlint-reformat (Django)
+  description: Reformat Django templates in place.
+  entry: djlint --reformat --profile=django
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-reformat-jinja
+  name: djlint-reformat (Jinja)
+  description: Reformat Jinja templates in place.
+  entry: djlint --reformat --profile=jinja
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [jinja]
+
+- id: djlint-reformat-nunjucks
+  name: djlint-reformat (Nunjucks)
+  description: Reformat Nunjucks templates in place.
+  entry: djlint --reformat --profile=nunjucks
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [nunjucks]
+
+- id: djlint-reformat-handlebars
+  name: djlint-reformat (Handlebars/Mustache)
+  description: Reformat Handlebars and Mustache templates in place.
+  entry: djlint --reformat --profile=handlebars
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  files: (?i)\.(handlebars|hbs|mustache)$
+
+- id: djlint-reformat-liquid
+  name: djlint-reformat (Liquid)
+  description: Reformat Liquid templates in place.
+  entry: djlint --reformat --profile=liquid
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types_or: [html, liquid]
+
+- id: djlint-reformat-golang
+  name: djlint-reformat (Go templates)
+  description: Reformat Go html/template templates in place.
+  entry: djlint --reformat --profile=golang
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [gotmpl]
+
+- id: djlint-reformat-tera
+  name: djlint-reformat (Tera)
+  description: Reformat Tera templates in place.
+  entry: djlint --reformat --profile=tera
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-reformat-askama
+  name: djlint-reformat (Askama)
+  description: Reformat Askama templates in place.
+  entry: djlint --reformat --profile=askama
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-reformat-mako
+  name: djlint-reformat (Mako)
+  description: Reformat Mako templates in place.
+  entry: djlint --reformat --profile=mako
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: html-validate
+  name: html-validate
+  description: Validate HTML (and Vue, Angular, Web Components) against the W3C rules and the rules of the repository's `.htmlvalidate.json`.
+  entry: html-validate
+  language: node
+  additional_dependencies: [html-validate@11.23.0]
+  types: [html]
+
+- id: htmlhint
+  name: htmlhint
+  description: Lint HTML against a static rule set, configurable through `.htmlhintrc`.
+  entry: htmlhint
+  language: node
+  additional_dependencies: [htmlhint@1.9.2]
+  types: [html]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/iac/bridgecrewio/checkov
+# Upstream:  https://github.com/bridgecrewio/checkov
+# Ref:       3.4.11 (a8ee1c49faec)
+# License:   Apache-2.0
+# -----------------------------------------------------------------------------
+
+# For use with pre-commit.
+# See usage instructions at http://pre-commit.com
+
+- id: checkov
+  name: Checkov
+  description: This hook runs checkov.
+  entry: checkov -d .
+  language: python
+  pass_filenames: false
+  always_run: false
+  files: \.tf$
+  exclude: \.+.terraform\/.*$
+  require_serial: true
+
+  additional_dependencies: [checkov==3.4.11]
+- id: checkov_container
+  name: Checkov
+  description: This hook runs checkov.
+  entry: --tty bridgecrew/checkov:latest -d .
+  args: []
+  language: docker_image
+  pass_filenames: false
+  always_run: false
+  files: \.tf$
+  exclude: \.+.terraform\/.*$
+  require_serial: true
+
+- id: checkov_diff
+  name: Checkov Diff
+  description: This hook runs checkov against all changed files.
+  entry: checkov --enable-secret-scan-all-files
+  args: ["-f"]   # required and must come last
+  language: python
+  require_serial: true
+
+  additional_dependencies: [checkov==3.4.11]
+- id: checkov_diff_container
+  name: Checkov Diff
+  description: This hook runs checkov against all changed files.
+  entry: --tty bridgecrew/checkov:latest --enable-secret-scan-all-files
+  args: ["-f"]   # required and must come last
+  language: docker_image
+  require_serial: true
+
+- id: checkov_secrets
+  name: Checkov Secrets
+  description: This hook looks for secrets with checkov.
+  entry: checkov --framework secrets --enable-secret-scan-all-files
+  args: ["-f"]   # required and must come last
+  language: python
+  always_run: true
+  require_serial: true
+
+  additional_dependencies: [checkov==3.4.11]
+- id: checkov_secrets_container
+  name: Checkov Secrets
+  description: This hook looks for secrets with checkov.
+  entry: --tty bridgecrew/checkov:latest --framework secrets --enable-secret-scan-all-files
+  args: ["-f"]   # required and must come last
+  language: docker_image
+  always_run: true
+  require_serial: true
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/iac/originals (original, proprietary)
+# -----------------------------------------------------------------------------
+# Hooks authored in this repository for infrastructure as code.
+#
+# Portable counterparts of antonbabenko/pre-commit-terraform, whose hooks are
+# bash scripts that only run inside the upstream repository.
+
+- id: terraform-fmt
+  name: terraform fmt
+  description: Reformat Terraform (and OpenTofu) files with `terraform fmt -recursive`, rewriting them in place.
+  entry: terraform fmt -recursive
+  language: system
+  files: (\.tf|\.tfvars)$
+  pass_filenames: false
+
+- id: terraform-validate
+  name: terraform validate
+  description: Validate the Terraform (and OpenTofu) modules whose files changed, running `terraform init -backend=false` first when providers or modules are missing.
+  entry: harness-terraform-validate
+  language: python
+  files: \.tf$
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/javascript/biomejs/pre-commit
+# Upstream:  https://github.com/biomejs/pre-commit
+# Ref:       v2.6.9 (53e7cebd064f)
+# License:   Apache-2.0 OR MIT
+# -----------------------------------------------------------------------------
+- id: biome-ci
+  name: biome ci
+  entry: biome ci --files-ignore-unknown=true --no-errors-on-unmatched
+  language: node
+  types: [text]
+  files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
+  require_serial: true
+  additional_dependencies: ['@biomejs/biome@2.6.9']
+- id: biome-check
+  name: biome check
+  entry: biome check --write --files-ignore-unknown=true --no-errors-on-unmatched
+  language: node
+  types: [text]
+  files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
+  require_serial: true
+  additional_dependencies: ['@biomejs/biome@2.6.9']
+- id: biome-format
+  name: biome format
+  entry: biome format --write --files-ignore-unknown=true --no-errors-on-unmatched
+  language: node
+  types: [text]
+  files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
+  require_serial: true
+  additional_dependencies: ['@biomejs/biome@2.6.9']
+- id: biome-lint
+  name: biome lint
+  entry: biome lint --write --files-ignore-unknown=true --no-errors-on-unmatched
+  language: node
+  types: [text]
+  files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
+  require_serial: true
+  additional_dependencies: ['@biomejs/biome@2.6.9']
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/javascript/originals (original, proprietary)
+# -----------------------------------------------------------------------------
+# Hooks authored in this repository for JavaScript, TypeScript and their
+# variants (JSX, TSX, Vue, Svelte, Astro). Formatters and linters of the
+# ecosystem come from the mirrors; these cover what no mirror provides.
+
+- id: oxlint
+  name: oxlint
+  description: Lint JavaScript and TypeScript with oxlint. Equivalent to the `oxlint` hook of oxc-project/mirrors-oxlint, authored here because that repository declares no license.
+  entry: oxlint
+  language: node
+  additional_dependencies: [oxlint@1.95.0]
+  types_or: [javascript, jsx, ts, tsx]
+
+- id: typescript
+  name: tsc (type check)
+  description: Type-check the project with the TypeScript compiler without emitting files. The JS/TS counterpart of `mypy`; add `-p <dir>/tsconfig.json` to check a sub-project.
+  entry: tsc --noEmit
+  language: node
+  additional_dependencies: [typescript@7.0.2]
+  files: \.(ts|tsx|cts|mts)$
+  pass_filenames: false
+  require_serial: true
+
+- id: sort-package-json
+  name: sort-package-json
+  description: Sort the keys of package.json files, rewriting them in place.
+  entry: sort-package-json
+  language: node
+  additional_dependencies: [sort-package-json@4.1.0]
+  files: (^|/)package\.json$
+
+- id: lockfile-lint
+  name: lockfile-lint
+  description: Lint a package lockfile for errors and security policies (https registry URLs, integrity hashes). Checks package-lock.json by default; pass `-p <file>` and `-t <type>` for another lockfile.
+  entry: lockfile-lint
+  language: node
+  additional_dependencies: [lockfile-lint@5.1.1]
+  files: (^|/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml)$
+  pass_filenames: false
+  require_serial: true
+
+- id: knip
+  name: knip
+  description: Find unused files, dependencies and exports in the JavaScript/TypeScript project.
+  entry: knip
+  language: node
+  additional_dependencies: [knip@6.49.0]
+  files: (\.(c|m)?[jt]sx?|(^|/)package\.json)$
+  pass_filenames: false
+  stages: [pre-push, manual]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/javascript/pre-commit/mirrors-eslint
+# Upstream:  https://github.com/pre-commit/mirrors-eslint
+# Ref:       v10.16.0 (3b1ad41f0c7d)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: eslint
+  name: 'eslint'
+  description: ''
+  entry: eslint
+  language: node
+  'types': [javascript]
+  args: []
+  require_serial: false
+  additional_dependencies: ["eslint@10.16.0"]
+  minimum_pre_commit_version: '0'
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/javascript/pre-commit/mirrors-prettier
+# Upstream:  https://github.com/pre-commit/mirrors-prettier
+# Ref:       v4.0.0-alpha.8 (f12edd9c7be1)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: prettier
+  name: prettier
+  description: ''
+  entry: prettier --write --ignore-unknown
+  language: node
+  'types': [text]
+  args: []
+  require_serial: false
+  additional_dependencies: [prettier@3.10.1]
+  minimum_pre_commit_version: '0'
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2
+# Upstream:  https://github.com/DavidAnson/markdownlint-cli2
+# Ref:       v0.24.2 (d4df4cec471c)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: markdownlint-cli2
+  name: markdownlint-cli2
+  description: "Checks the style of Markdown/CommonMark files."
+  entry: markdownlint-cli2
+  language: node
+  types: [markdown]
+  additional_dependencies: [markdownlint-cli2@0.24.2]
+- id: markdownlint-cli2-docker
+  name: markdownlint-cli2-docker
+  description: "Checks the style of Markdown/CommonMark files."
+  entry: davidanson/markdownlint-cli2:v0.24.2
+  language: docker_image
+  types: [markdown]
+- id: markdownlint-cli2-rules-docker
+  name: markdownlint-cli2-rules-docker
+  description: "Checks the style of Markdown/CommonMark files."
+  entry: davidanson/markdownlint-cli2-rules:v0.24.2
+  language: docker_image
+  types: [markdown]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/markdown/amperser/proselint
+# Upstream:  https://github.com/amperser/proselint
+# Ref:       v0.16.0 (a83a61649998)
+# License:   BSD-3-Clause
+# -----------------------------------------------------------------------------
+- id: proselint
+  name: A linter for prose
+  description: This hook checks language usage and style in text files.
+  entry: proselint
+  language: python
+  types: [text]
+  additional_dependencies: [proselint==0.16.0]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/markdown/executablebooks/mdformat
+# Upstream:  https://github.com/executablebooks/mdformat
+# Ref:       1.0.0 (82912cdaea4f)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: mdformat
+  name: mdformat
+  description: "CommonMark compliant Markdown formatter"
+  entry: mdformat
+  language: python
+  types: [markdown]
+  minimum_pre_commit_version: '1.0.0'
+  additional_dependencies: [mdformat==1.0.0]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/markdown/lycheeverse/lychee
+# Upstream:  https://github.com/lycheeverse/lychee
+# Ref:       f10ac2774dac100dfdbf014647487520a8ffe08d (f10ac2774dac)
+# License:   Apache-2.0 OR MIT
+# -----------------------------------------------------------------------------
+- id: lychee-system
+  name: lychee-system
+  description: "Run 'lychee' using system installation (requires: cargo install lychee)"
+  entry: lychee
+  language: system
+  args: ["--no-progress"]
+  types: [text]
+  pass_filenames: true
+  require_serial: true
+  minimum_pre_commit_version: "2.9.2"
+- id: lychee-docker
+  name: lychee-docker
+  description: "Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs)"
+  entry: lycheeverse/lychee:0.24.2
+  language: docker_image
+  args: ["--no-progress"]
+  types: [text]
+  pass_filenames: true
+  require_serial: true
+  minimum_pre_commit_version: "2.9.2"
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/markdown/tcort/markdown-link-check
+# Upstream:  https://github.com/tcort/markdown-link-check
+# Ref:       v3.15.0 (275c27c5035a)
+# License:   ISC
+# -----------------------------------------------------------------------------
+- id: markdown-link-check
+  name: Markdown Link Check
+  description: Extracts links from markdown texts and checks they're all alive (i.e. return status 200 OK).
+  entry: markdown-link-check
+  language: node
+  types: [markdown]
+  stages: [pre-commit, pre-push, manual]
+  additional_dependencies: [markdown-link-check@3.15.0]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/notebooks/kynan/nbstripout
+# Upstream:  https://github.com/kynan/nbstripout
+# Ref:       0.9.2 (512fa4ac6e46)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: nbstripout
+  name: nbstripout
+  description: 'nbstripout: strip output from Jupyter and IPython notebooks'
+  entry: nbstripout
+  language: python
+  types: [jupyter]
+  additional_dependencies: [nbstripout==0.9.2]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/notebooks/nbQA-dev/nbQA
+# Upstream:  https://github.com/nbQA-dev/nbQA
+# Ref:       1.10.0 (32aa5f28a7ce)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: nbqa
+  name: nbqa
+  description: Run any standard Python code quality tool on a Jupyter Notebook
+  entry: nbqa
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0]
+- id: nbqa-black
+  name: nbqa-black
+  description: Run 'black' on a Jupyter Notebook
+  entry: nbqa black
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0, black==26.10.1]
+- id: nbqa-check-ast
+  name: nbqa-check-ast
+  description: Run 'check-ast' on a Jupyter Notebook
+  entry: nbqa pre_commit_hooks.check_ast
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0, pre-commit-hooks==6.0.0]
+  args: [--nbqa-dont-skip-bad-cells]
+- id: nbqa-flake8
+  name: nbqa-flake8
+  description: Run 'flake8' on a Jupyter Notebook
+  entry: nbqa flake8
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0, flake8==7.5.0]
+- id: nbqa-isort
+  name: nbqa-isort
+  description: Run 'isort' on a Jupyter Notebook
+  entry: nbqa isort
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0, isort==9.0.2]
+- id: nbqa-mypy
+  name: nbqa-mypy
+  description: Run 'mypy' on a Jupyter Notebook
+  entry: nbqa mypy
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0, mypy==2.4.1]
+- id: nbqa-pylint
+  name: nbqa-pylint
+  description: Run 'pylint' on a Jupyter Notebook
+  entry: nbqa pylint
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0, pylint==4.1.4]
+- id: nbqa-pyupgrade
+  name: nbqa-pyupgrade
+  description: Run 'pyupgrade' on a Jupyter Notebook
+  entry: nbqa pyupgrade
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0, pyupgrade==3.22.0]
+- id: nbqa-yapf
+  name: nbqa-yapf
+  description: Run 'yapf' on a Jupyter Notebook
+  entry: nbqa yapf --in-place
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0, yapf==0.43.0]
+- id: nbqa-autopep8
+  name: nbqa-autopep8
+  description: Run 'autopep8' on a Jupyter Notebook
+  entry: nbqa autopep8 -i
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0, autopep8==2.3.2]
+- id: nbqa-pydocstyle
+  name: nbqa-pydocstyle
+  description: Run 'pydocstyle' on a Jupyter Notebook
+  entry: nbqa pydocstyle
+  language: python
+  require_serial: true
+  types_or: [jupyter, markdown]
+  additional_dependencies: [nbqa==1.10.0, pydocstyle==6.3.0]
+- id: nbqa-ruff
+  name: nbqa-ruff
+  description: Run 'ruff check' on a Jupyter Notebook       # for backwards compatiblity
+  entry: nbqa "ruff check"
+  language: python
+  additional_dependencies: [nbqa==1.10.0, ruff==0.17.6]
+  require_serial: true
+  types_or: [jupyter, markdown]
+- id: nbqa-ruff-check
+  name: nbqa-ruff-check
+  description: Run 'ruff check' on a Jupyter Notebook
+  entry: nbqa "ruff check"
+  language: python
+  additional_dependencies: [nbqa==1.10.0, ruff==0.17.6]
+  require_serial: true
+  types_or: [jupyter, markdown]
+- id: nbqa-ruff-format
+  name: nbqa-ruff-format
+  description: Run 'ruff format' on a Jupyter Notebook
+  entry: nbqa "ruff format"
+  language: python
+  additional_dependencies: [nbqa==1.10.0, ruff==0.17.6]
+  require_serial: true
+  types_or: [jupyter, markdown]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/python/PyCQA/bandit
+# Upstream:  https://github.com/PyCQA/bandit
+# Ref:       1.9.4 (92ae8b82fb42)
+# License:   Apache-2.0
+# -----------------------------------------------------------------------------
+- id: bandit
+  name: bandit
+  description: 'Bandit is a tool for finding common security issues in Python code'
+  entry: bandit
+  language: python
+  language_version: python3
+  types: [python]
+  require_serial: true
+  additional_dependencies: [bandit==1.9.4]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/python/astral-sh/ruff-pre-commit
+# Upstream:  https://github.com/astral-sh/ruff-pre-commit
+# Ref:       v0.17.6 (9026c9127e15)
+# License:   Apache-2.0 OR MIT
+# -----------------------------------------------------------------------------
+- id: ruff-check
+  name: ruff check
+  description: "Run 'ruff check' for extremely fast Python linting"
+  entry: ruff check --force-exclude
+  language: python
+  types_or: [python, pyi, jupyter]
+  args: []
+  require_serial: true
+  additional_dependencies: [ruff==0.17.6]
+  minimum_pre_commit_version: "2.9.2"
+
+- id: ruff-format
+  name: ruff format
+  description: "Run 'ruff format' for extremely fast Python formatting"
+  entry: ruff format --force-exclude
+  language: python
+  types_or: [python, pyi, jupyter, markdown]
+  args: []
+  require_serial: true
+  additional_dependencies: [ruff==0.17.6]
+  minimum_pre_commit_version: "2.9.2"
+
+# Legacy alias
+- id: ruff
+  name: ruff (legacy alias)
+  description: "Run 'ruff check' for extremely fast Python linting"
+  entry: ruff check --force-exclude
+  language: python
+  types_or: [python, pyi, jupyter]
+  args: []
+  require_serial: true
+  additional_dependencies: [ruff==0.17.6]
+  minimum_pre_commit_version: "2.9.2"
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/python/astral-sh/uv-pre-commit
+# Upstream:  https://github.com/astral-sh/uv-pre-commit
+# Ref:       0.13.10 (81f5f4cd875c)
+# License:   Apache-2.0 OR MIT
+# -----------------------------------------------------------------------------
+- id: pip-compile
+  name: pip-compile
+  description: "Automatically run 'uv pip compile' on your requirements"
+  entry: uv pip compile
+  language: python
+  files: ^requirements\.(in|txt)$
+  args: []
+  pass_filenames: false
+  additional_dependencies: [uv==0.13.10]
+  minimum_pre_commit_version: "2.9.2"
+- id: uv-lock
+  name: uv-lock
+  description: "Automatically run 'uv lock' on your project dependencies"
+  entry: uv lock
+  language: python
+  files: ^(uv\.lock|pyproject\.toml|uv\.toml)$
+  args: []
+  pass_filenames: false
+  additional_dependencies: [uv==0.13.10]
+  minimum_pre_commit_version: "2.9.2"
+- id: uv-export
+  name: uv-export
+  description: "Automatically run 'uv export' on your project dependencies"
+  entry: uv export
+  language: python
+  files: ^uv\.lock$
+  args: ["--frozen", "--output-file=requirements.txt", "--quiet"]
+  pass_filenames: false
+  additional_dependencies: [uv==0.13.10]
+  minimum_pre_commit_version: "2.9.2"
+- id: uv-sync
+  name: uv-sync
+  description: "Automatically run 'uv sync' on your repository after a checkout, pull or rebase"
+  entry: uv sync --no-active
+  args: ["--locked"]
+  language: python
+  always_run: true
+  pass_filenames: false
+  stages: [post-checkout, post-merge, post-rewrite]
+  minimum_pre_commit_version: "2.9.2"
+  additional_dependencies: [uv==0.13.10]
+- id: uv-audit
+  name: uv-audit
+  description: "Automatically run 'uv audit' on your project dependencies"
+  entry: uv audit
+  language: python
+  files: ^(uv\.lock|pyproject\.toml|uv\.toml)$
+  args: []
+  pass_filenames: false
+  additional_dependencies: [uv==0.13.10]
+  minimum_pre_commit_version: "2.9.2"
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/python/jendrikseipp/vulture
+# Upstream:  https://github.com/jendrikseipp/vulture
+# Ref:       v2.16 (b0f67ba00446)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: vulture
+  name: vulture
+  language: python
+  entry: vulture
+  description: Find unused Python code.
+  types: [python]
+  # Vulture needs access to all files for a complete analysis, so we
+  # prevent pre-commit from passing only the changed files. Instead,
+  # please create a `pyproject.toml` file in your repository and specify
+  # all files that Vulture should check under `[tool.vulture] --> paths`.
+  pass_filenames: false
+  require_serial: true
+  additional_dependencies: [vulture==2.16]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/python/originals (original, proprietary)
+# -----------------------------------------------------------------------------
+# Hooks authored in this repository for Python.
+
+- id: validate-pyproject
+  name: validate-pyproject
+  description: Validate pyproject.toml against the JSON Schemas of its build backends and tools. Equivalent to the upstream `validate-pyproject` hook, authored here because that repository is MPL-2.0 licensed.
+  entry: validate-pyproject
+  language: python
+  additional_dependencies: ["validate-pyproject[all]==0.27"]
+  files: ^pyproject\.toml$
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/python/pre-commit/mirrors-mypy
+# Upstream:  https://github.com/pre-commit/mirrors-mypy
+# Ref:       v2.4.1 (ad26ebfa797f)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: mypy
+  name: 'mypy'
+  description: ''
+  entry: mypy
+  language: python
+  'types_or': [python, pyi]
+  args: ["--ignore-missing-imports", "--scripts-are-modules"]
+  require_serial: true
+  additional_dependencies: [mypy==2.4.1]
+  minimum_pre_commit_version: '2.9.2'
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/python/pypa/pip-audit
+# Upstream:  https://github.com/pypa/pip-audit
+# Ref:       v2.10.1 (8894eb8cee03)
+# License:   Apache-2.0
+# -----------------------------------------------------------------------------
+- id: pip-audit
+  name: pip-audit
+  description: "Audits Python environments and dependency trees for known vulnerabilities"
+  entry: pip-audit
+  pass_filenames: false
+  language: python
+  additional_dependencies: [pip-audit==2.10.1]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/rust/EmbarkStudios/cargo-deny
+# Upstream:  https://github.com/EmbarkStudios/cargo-deny
+# Ref:       0.22.2 (a3bae08d718f)
+# License:   Apache-2.0 OR MIT
+# -----------------------------------------------------------------------------
+- id: cargo-deny
+  name: check Cargo dependencies
+  description: check Cargo dependencies
+  entry: cargo-deny
+  language: rust
+  types: [file, toml]
+  files: Cargo\.(toml|lock)
+  pass_filenames: false
+  args: ["--all-features", "check"]
+  additional_dependencies: [cli:cargo-deny:0.22.2]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/rust/originals (original, proprietary)
+# -----------------------------------------------------------------------------
+# Hooks authored in this repository for Rust.
+#
+# `fmt`, `cargo-check` and `clippy` reproduce the definitions of
+# doublify/pre-commit-rust, the usual community hooks, a repository that
+# declares no license and cannot be mirrored.
+
+- id: fmt
+  name: cargo fmt
+  description: Format Rust files with rustfmt, rewriting them in place.
+  entry: cargo fmt
+  args: [--]
+  language: system
+  types: [rust]
+
+- id: cargo-check
+  name: cargo check
+  description: Type-check the crate without producing a binary, to catch what only the compiler sees.
+  entry: cargo check
+  language: system
+  files: \.rs$|Cargo\.(toml|lock)$
+  pass_filenames: false
+
+- id: clippy
+  name: cargo clippy
+  description: Report common mistakes and non-idiomatic code with Clippy.
+  entry: cargo clippy
+  language: system
+  files: \.rs$|Cargo\.(toml|lock)$
+  pass_filenames: false
+
+- id: cargo-test
+  name: cargo test
+  description: Run the Rust test suite.
+  entry: cargo test
+  language: system
+  files: \.rs$|Cargo\.(toml|lock)$
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: cargo-llvm-cov
+  name: cargo llvm-cov
+  description: Run the test suite with coverage and write an LCOV report. Add `--fail-under-lines <percent>` to enforce a minimum (consumed by `diff-coverage`). Needs cargo-llvm-cov.
+  entry: cargo llvm-cov --lcov --output-path lcov.info
+  language: system
+  files: \.rs$|Cargo\.(toml|lock)$
+  pass_filenames: false
+  stages: [pre-push, manual]
+
+- id: cargo-audit
+  name: cargo-audit
+  description: Audit Cargo.lock for crates with security advisories (RustSec). Needs access to the advisory database.
+  entry: cargo audit
+  language: rust
+  additional_dependencies: ["cli:cargo-audit:0.23.0"]
+  files: (^|/)Cargo\.(toml|lock)$
+  pass_filenames: false
+  stages: [pre-push, manual]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/shell/scop/pre-commit-shfmt
+# Upstream:  https://github.com/scop/pre-commit-shfmt
+# Ref:       v3.14.1-1 (479be5958357)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: shfmt-src
+  name: shfmt
+  description: Shell source code formatter (build from source)
+  language: golang
+  # Note: keep Go version in `go.mod` in sync with shfmt's required Go version
+  additional_dependencies: [mvdan.cc/sh/v3/cmd/shfmt@v3.14.1]
+  entry: shfmt
+  args: [--write]
+  types: [shell]
+  exclude_types: [csh, tcsh]
+  stages: [pre-commit, pre-merge-commit, pre-push, manual]
+  minimum_pre_commit_version: 3.2.0 # for "stages" names
+
+- id: shfmt-docker
+  name: shfmt
+  description: Shell source code formatter (Docker image)
+  language: docker_image
+  # Note: use the top level multiplatform image digest here
+  entry: --net none mvdan/shfmt:v3.14.1@sha256:8c06884a35683d8763fba6c0d9484d11a61a96da65f8d497d6f625825a6043f2
+  args: [--write]
+  types: [shell]
+  exclude_types: [csh, tcsh]
+  stages: [pre-commit, pre-merge-commit, pre-push, manual]
+  minimum_pre_commit_version: 3.2.0 # for "stages" names
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/shell/shellcheck-py/shellcheck-py
+# Upstream:  https://github.com/shellcheck-py/shellcheck-py
+# Ref:       v0.11.0.1 (745eface02ae)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: shellcheck
+  name: shellcheck
+  description: Test shell scripts with shellcheck
+  entry: shellcheck
+  language: python
+  types: [shell]
+  require_serial: true # shellcheck can detect sourcing this way
+  additional_dependencies: [shellcheck-py==0.11.0.1]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/sql/sqlfluff/sqlfluff
+# Upstream:  https://github.com/sqlfluff/sqlfluff
+# Ref:       4.5.0 (0a7c698408dc)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: sqlfluff-lint
+  name: sqlfluff-lint
+  # Set `--processes 0` to use maximum parallelism
+  #  - `--disable-progress-bar` pre-commit suppresses logging already
+  #      this can cause an unneeded slow down.
+  entry: sqlfluff lint --processes 0 --disable-progress-bar
+  language: python
+  description: "Lints sql files with `SQLFluff`"
+  types: [sql]
+  require_serial: true
+  additional_dependencies: [sqlfluff==4.5.0]
+
+- id: sqlfluff-fix
+  name: sqlfluff-fix
+  # Set a couple of default flags:
+  #  - `--show-lint-violations` shows issues to not require running `sqlfluff lint`
+  #  - `--processes 0` to use maximum parallelism
+  #  - `--disable-progress-bar` pre-commit suppresses logging already
+  #      this can cause an unneeded slow down.
+  # By default, this hook applies all rules.
+  entry: sqlfluff fix --show-lint-violations --processes 0 --disable-progress-bar
+  language: python
+  description: "Fixes sql lint errors with `SQLFluff`"
+  types: [sql]
+  require_serial: true
+  additional_dependencies: [sqlfluff==4.5.0]
+# -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/sql/tconbeer/sqlfmt
+# Upstream:  https://github.com/tconbeer/sqlfmt
+# Ref:       v0.32.0 (448ce4b6e3ee)
+# License:   Apache-2.0
+# -----------------------------------------------------------------------------
+- id: sqlfmt
+  name: sqlfmt
+  entry: sqlfmt
+  language: python
+  require_serial: true
+  types_or: [sql, jinja]
+  additional_dependencies: [shandy-sqlfmt==0.32.0]

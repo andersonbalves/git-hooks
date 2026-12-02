@@ -1,0 +1,14 @@
+# Managed by `harness-catalog`. Edit `license`, `pins`, `drop` and `overrides`
+# by hand; `files`, `synced` and `commit` are rewritten by `harness-catalog sync`.
+upstream: https://github.com/DavidAnson/markdownlint-cli2
+ref: v0.24.2
+commit: d4df4cec471ce155946474590d7b95920f623ccb
+synced: 2026-11-28
+license: MIT
+files:
+  .pre-commit-hooks.yaml: e2f8f98f2ad6214779e4bfb51a907eb8fda55dd239a6a5e225a8b67a01cf9dcf
+  LICENSE: 319fa64eff9e8658eb8883857516b3d2c8439f3d042c6e5270734eb33b0749aa
+pins:
+  markdownlint-cli2: markdownlint-cli2@0.24.2
+drop: []
+overrides: {}

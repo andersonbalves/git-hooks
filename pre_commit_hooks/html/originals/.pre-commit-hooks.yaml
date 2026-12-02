@@ -1,0 +1,182 @@
+# Hooks authored in this repository for HTML and template dialects.
+#
+# The `djlint` hooks reproduce the definitions of DJlint (djlint/djLint), a
+# GPL-3.0 licensed repository that cannot be mirrored; each one is a plain
+# invocation of the tool with a template profile. `html-validate` and
+# `htmlhint` publish no hook definition upstream.
+
+- id: djlint
+  name: djlint
+  description: Lint HTML for formatting, structure and common mistakes.
+  entry: djlint
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-django
+  name: djlint (Django)
+  description: Lint Django templates.
+  entry: djlint --profile=django
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-jinja
+  name: djlint (Jinja)
+  description: Lint Jinja templates.
+  entry: djlint --profile=jinja
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [jinja]
+
+- id: djlint-nunjucks
+  name: djlint (Nunjucks)
+  description: Lint Nunjucks templates.
+  entry: djlint --profile=nunjucks
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [nunjucks]
+
+- id: djlint-handlebars
+  name: djlint (Handlebars/Mustache)
+  description: Lint Handlebars and Mustache templates.
+  entry: djlint --profile=handlebars
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  files: (?i)\.(handlebars|hbs|mustache)$
+
+- id: djlint-liquid
+  name: djlint (Liquid)
+  description: Lint Liquid templates.
+  entry: djlint --profile=liquid
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types_or: [html, liquid]
+
+- id: djlint-golang
+  name: djlint (Go templates)
+  description: Lint Go html/template templates.
+  entry: djlint --profile=golang
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [gotmpl]
+
+- id: djlint-tera
+  name: djlint (Tera)
+  description: Lint Tera templates.
+  entry: djlint --profile=tera
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-askama
+  name: djlint (Askama)
+  description: Lint Askama templates.
+  entry: djlint --profile=askama
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-mako
+  name: djlint (Mako)
+  description: Lint Mako templates.
+  entry: djlint --profile=mako
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-reformat
+  name: djlint-reformat
+  description: Reformat HTML with djlint, rewriting files in place.
+  entry: djlint --reformat
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-reformat-django
+  name: djlint-reformat (Django)
+  description: Reformat Django templates in place.
+  entry: djlint --reformat --profile=django
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-reformat-jinja
+  name: djlint-reformat (Jinja)
+  description: Reformat Jinja templates in place.
+  entry: djlint --reformat --profile=jinja
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [jinja]
+
+- id: djlint-reformat-nunjucks
+  name: djlint-reformat (Nunjucks)
+  description: Reformat Nunjucks templates in place.
+  entry: djlint --reformat --profile=nunjucks
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [nunjucks]
+
+- id: djlint-reformat-handlebars
+  name: djlint-reformat (Handlebars/Mustache)
+  description: Reformat Handlebars and Mustache templates in place.
+  entry: djlint --reformat --profile=handlebars
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  files: (?i)\.(handlebars|hbs|mustache)$
+
+- id: djlint-reformat-liquid
+  name: djlint-reformat (Liquid)
+  description: Reformat Liquid templates in place.
+  entry: djlint --reformat --profile=liquid
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types_or: [html, liquid]
+
+- id: djlint-reformat-golang
+  name: djlint-reformat (Go templates)
+  description: Reformat Go html/template templates in place.
+  entry: djlint --reformat --profile=golang
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [gotmpl]
+
+- id: djlint-reformat-tera
+  name: djlint-reformat (Tera)
+  description: Reformat Tera templates in place.
+  entry: djlint --reformat --profile=tera
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-reformat-askama
+  name: djlint-reformat (Askama)
+  description: Reformat Askama templates in place.
+  entry: djlint --reformat --profile=askama
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: djlint-reformat-mako
+  name: djlint-reformat (Mako)
+  description: Reformat Mako templates in place.
+  entry: djlint --reformat --profile=mako
+  language: python
+  additional_dependencies: [djlint==1.54.2]
+  types: [html]
+
+- id: html-validate
+  name: html-validate
+  description: Validate HTML (and Vue, Angular, Web Components) against the W3C rules and the rules of the repository's `.htmlvalidate.json`.
+  entry: html-validate
+  language: node
+  additional_dependencies: [html-validate@11.23.0]
+  types: [html]
+
+- id: htmlhint
+  name: htmlhint
+  description: Lint HTML against a static rule set, configurable through `.htmlhintrc`.
+  entry: htmlhint
+  language: node
+  additional_dependencies: [htmlhint@1.9.2]
+  types: [html]
