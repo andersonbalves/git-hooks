@@ -141,11 +141,6 @@ fn notice_input(mirror: &Mirror, license_texts: &LicenseTexts) -> render::notice
         reference: mirror.reference.clone(),
         commit: mirror.lock.as_ref().and_then(|lock| lock.commit.clone()),
         license: mirror.effective_license().unwrap_or_default(),
-        detected_license: mirror
-            .lock
-            .as_ref()
-            .and_then(|lock| lock.license.clone())
-            .unwrap_or_default(),
         license_files: license_texts.get(&mirror.slug).cloned().unwrap_or_default(),
     }
 }
