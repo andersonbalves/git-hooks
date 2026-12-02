@@ -7,34 +7,35 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/bridgecr
 | Field | Value |
 | :--- | :--- |
 | **Upstream Repository** | https://github.com/bridgecrewio/checkov |
-| **Synced Version / Tag** | `3.4.11` |
-| **Synced Commit SHA** | `a8ee1c49faec` |
-| **Last Synced Date** | 2026-11-28 |
+| **Synced Version / Tag** | `3.4.14` |
+| **Synced Commit SHA** | `e03636b3ef72` |
+| **Last Synced Date** | 2026-12-02 |
 | **License** | `Apache-2.0` (mirrored `LICENSE*` files below) |
 
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/bridgecrewio/checkov/tags
+- **Diff since last sync:** https://github.com/bridgecrewio/checkov/compare/3.4.14...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/bridgecrewio/checkov/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications
 
-- `.pre-commit-hooks.yaml` — verbatim copy from upstream `3.4.11` (checksum recorded in `sync.yaml`).
-- `LICENSE` — verbatim copy from upstream `3.4.11`.
-- `sync.yaml` — sync metadata and the adaptations the build applies (pins, drops, overrides).
-- `README.md` — generated from `sync.yaml` by `harness-catalog build`; do not edit by hand.
+- `.pre-commit-hooks.yaml` — verbatim copy from upstream `3.4.14` (checksum recorded in `sync.lock.yaml`).
+- `LICENSE` — verbatim copy from upstream `3.4.14`.
+- `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
+- `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
 
 ### Pins
 
-- `checkov`: `checkov==3.4.11`
-- `checkov_diff`: `checkov==3.4.11`
-- `checkov_secrets`: `checkov==3.4.11`
+- `checkov`: `checkov==3.4.14`
+- `checkov_diff`: `checkov==3.4.14`
+- `checkov_secrets`: `checkov==3.4.14`
 
 Injected as `additional_dependencies` when consolidating the root manifest, because the upstream repository installs its own tool through its own package, which is not mirrored here.
 
 ## How to Update
 
 1. Open the **Diff since last sync** link above and inspect changes to `.pre-commit-hooks.yaml` (and license files).
-2. Run `harness-catalog sync --only bridgecrewio/checkov` to refresh the mirrored files and the checksums in `sync.yaml`.
-3. Review the **Pins** below against the upstream change (tool versions may need a bump).
-4. Update the **Upstream Version / Tag** entry in the root `THIRD_PARTY_NOTICES.md` if the license changed, and run `harness-catalog build`.
+2. Run `harness-tui update bridgecrewio/checkov` to move to a newer version (it moves `ref` and the pins in `mirrors.yaml`, syncs and rebuilds).
+3. Review the **Pins** above against the upstream change (tool versions may need a bump).
+4. Run `harness-tui build`.

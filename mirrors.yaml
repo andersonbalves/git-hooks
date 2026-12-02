@@ -1,0 +1,338 @@
+# The hand-maintained mirror catalog.
+#
+# Every entry states an intent: which upstream, which category, which ref,
+# which adaptations (pins, drop, overrides). What that intent resolved to on
+# the last sync lives in each mirror's sync.lock.yaml, written by
+# `harness-tui sync`; do not edit lock files by hand.
+#
+# `ref` follows the repository's tag convention (`v1.2.3`, `1.2.3`, a plain
+# commit). A missing `license` falls back to the one detected from the
+# mirrored license files; set it to override detection.
+mirrors:
+  # Yelp/detect-secrets
+  Yelp/detect-secrets:
+    category: commons
+    ref: v1.5.0
+    license: Apache-2.0
+    pins:
+      detect-secrets: detect-secrets==1.5.0
+  # commitizen-tools/commitizen
+  commitizen-tools/commitizen:
+    category: commons
+    ref: v4.20.1
+    license: MIT
+    pins:
+      commitizen: commitizen==4.20.1
+      commitizen-branch: commitizen==4.20.1
+  # compilerla/conventional-pre-commit
+  compilerla/conventional-pre-commit:
+    category: commons
+    ref: v4.5.0
+    license: Apache-2.0
+    pins:
+      conventional-pre-commit: conventional-pre-commit==4.5.0
+  # crate-ci/typos
+  crate-ci/typos:
+    category: commons
+    ref: v1.53.0
+    license: Apache-2.0 OR MIT
+    pins:
+      typos: typos==1.53.0
+      typos-src: cli:typos-cli:1.53.0
+    drop:
+      - id: typos-docker
+        reason: language `docker` builds an image from the upstream repository itself
+  # gitleaks/gitleaks
+  gitleaks/gitleaks:
+    category: commons
+    ref: v8.30.1
+    license: MIT
+    pins:
+      gitleaks: github.com/zricethezav/gitleaks/v8@v8.30.1
+  # jorisroovers/gitlint
+  jorisroovers/gitlint:
+    category: commons
+    ref: v0.19.1
+    license: MIT
+    pins:
+      gitlint: gitlint==0.19.1
+      gitlint-ci: gitlint==0.19.1
+  # pre-commit/pre-commit-hooks
+  pre-commit/pre-commit-hooks:
+    category: commons
+    ref: v6.0.0
+    license: MIT
+    pins:
+      check-added-large-files: pre-commit-hooks==6.0.0
+      check-ast: pre-commit-hooks==6.0.0
+      check-byte-order-marker: pre-commit-hooks==6.0.0
+      check-builtin-literals: pre-commit-hooks==6.0.0
+      check-case-conflict: pre-commit-hooks==6.0.0
+      check-docstring-first: pre-commit-hooks==6.0.0
+      check-executables-have-shebangs: pre-commit-hooks==6.0.0
+      check-json: pre-commit-hooks==6.0.0
+      check-shebang-scripts-are-executable: pre-commit-hooks==6.0.0
+      pretty-format-json: pre-commit-hooks==6.0.0
+      check-merge-conflict: pre-commit-hooks==6.0.0
+      check-symlinks: pre-commit-hooks==6.0.0
+      check-toml: pre-commit-hooks==6.0.0
+      check-vcs-permalinks: pre-commit-hooks==6.0.0
+      check-xml: pre-commit-hooks==6.0.0
+      check-yaml: pre-commit-hooks==6.0.0
+      debug-statements: pre-commit-hooks==6.0.0
+      destroyed-symlinks: pre-commit-hooks==6.0.0
+      detect-aws-credentials: pre-commit-hooks==6.0.0
+      detect-private-key: pre-commit-hooks==6.0.0
+      double-quote-string-fixer: pre-commit-hooks==6.0.0
+      end-of-file-fixer: pre-commit-hooks==6.0.0
+      file-contents-sorter: pre-commit-hooks==6.0.0
+      fix-byte-order-marker: pre-commit-hooks==6.0.0
+      fix-encoding-pragma: pre-commit-hooks==6.0.0
+      forbid-new-submodules: pre-commit-hooks==6.0.0
+      mixed-line-ending: pre-commit-hooks==6.0.0
+      name-tests-test: pre-commit-hooks==6.0.0
+      no-commit-to-branch: pre-commit-hooks==6.0.0
+      requirements-txt-fixer: pre-commit-hooks==6.0.0
+      sort-simple-yaml: pre-commit-hooks==6.0.0
+      trailing-whitespace: pre-commit-hooks==6.0.0
+  # pre-commit/pygrep-hooks
+  pre-commit/pygrep-hooks:
+    category: commons
+    ref: v1.10.0
+    license: MIT
+  # streetsidesoftware/cspell-cli
+  streetsidesoftware/cspell-cli:
+    category: commons
+    ref: v10.5.0
+    license: MIT
+    pins:
+      cspell: cspell-cli@10.5.0
+  # google/yamlfmt
+  google/yamlfmt:
+    category: config
+    ref: v0.21.0
+    license: Apache-2.0
+    pins:
+      yamlfmt: github.com/google/yamlfmt@v0.21.0
+  # python-jsonschema/check-jsonschema
+  python-jsonschema/check-jsonschema:
+    category: config
+    ref: 0.40.0
+    license: Apache-2.0
+    pins:
+      check-jsonschema: [check-jsonschema==0.40.0]
+      check-metaschema: [check-jsonschema==0.40.0]
+      check-azure-pipelines: [check-jsonschema==0.40.0]
+      check-bamboo-spec: [check-jsonschema==0.40.0]
+      check-bitbucket-pipelines: [check-jsonschema==0.40.0]
+      check-buildkite: [check-jsonschema==0.40.0]
+      check-changie: [check-jsonschema==0.40.0]
+      check-circle-ci: [check-jsonschema==0.40.0]
+      check-citation-file-format: [check-jsonschema==0.40.0]
+      check-cloudbuild: [check-jsonschema==0.40.0]
+      check-codecov: [check-jsonschema==0.40.0]
+      check-compose-spec: [check-jsonschema==0.40.0]
+      check-dependabot: [check-jsonschema==0.40.0]
+      check-drone-ci: [check-jsonschema==0.40.0]
+      check-github-actions: [check-jsonschema==0.40.0]
+      check-github-discussion: [check-jsonschema==0.40.0]
+      check-github-issue-config: [check-jsonschema==0.40.0]
+      check-github-issue-forms: [check-jsonschema==0.40.0]
+      check-github-workflows: [check-jsonschema==0.40.0]
+      check-gitlab-ci: [check-jsonschema==0.40.0]
+      check-meltano: [check-jsonschema==0.40.0]
+      check-mergify: [check-jsonschema==0.40.0]
+      check-readthedocs: [check-jsonschema==0.40.0]
+      check-renovate: [check-jsonschema==0.40.0]
+      check-snapcraft: [check-jsonschema==0.40.0]
+      check-taskfile: [check-jsonschema==0.40.0]
+      check-travis: [check-jsonschema==0.40.0]
+      check-woodpecker-ci: [check-jsonschema==0.40.0]
+      check-github-workflows-require-timeout: [check-jsonschema==0.40.0]
+      check-github-funding: [check-jsonschema==0.40.0]
+  # rhysd/actionlint
+  rhysd/actionlint:
+    category: config
+    ref: v1.7.12
+    license: MIT
+    pins:
+      actionlint: github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+  # bridgecrewio/checkov
+  bridgecrewio/checkov:
+    category: iac
+    ref: 3.4.14
+    license: Apache-2.0
+    pins:
+      checkov: [checkov==3.4.14]
+      checkov_diff: [checkov==3.4.14]
+      checkov_secrets: [checkov==3.4.14]
+  # biomejs/pre-commit
+  biomejs/pre-commit:
+    category: javascript
+    ref: v2.6.9
+    license: Apache-2.0 OR MIT
+    pins:
+      biome-ci: "@biomejs/biome@2.6.9"
+      biome-check: "@biomejs/biome@2.6.9"
+      biome-format: "@biomejs/biome@2.6.9"
+      biome-lint: "@biomejs/biome@2.6.9"
+  # pre-commit/mirrors-eslint
+  pre-commit/mirrors-eslint:
+    category: javascript
+    ref: v10.16.0
+    license: MIT
+  # pre-commit/mirrors-prettier
+  pre-commit/mirrors-prettier:
+    category: javascript
+    ref: v4.0.0-alpha.8
+    license: MIT
+    pins:
+      prettier: prettier@3.10.1
+  # DavidAnson/markdownlint-cli2
+  DavidAnson/markdownlint-cli2:
+    category: markdown
+    ref: v0.24.2
+    license: MIT
+    pins:
+      markdownlint-cli2: markdownlint-cli2@0.24.2
+  # amperser/proselint
+  amperser/proselint:
+    category: markdown
+    ref: v0.16.0
+    license: BSD-3-Clause
+    pins:
+      proselint: proselint==0.16.0
+  # executablebooks/mdformat
+  executablebooks/mdformat:
+    category: markdown
+    ref: 1.0.0
+    license: MIT
+    pins:
+      mdformat: mdformat==1.0.0
+  # lycheeverse/lychee
+  lycheeverse/lychee:
+    category: markdown
+    ref: lychee-v0.24.2
+    license: Apache-2.0 OR MIT
+    drop:
+      - id: lychee
+        reason: language `script` runs a bash file shipped in the upstream repository
+  # tcort/markdown-link-check
+  tcort/markdown-link-check:
+    category: markdown
+    ref: v3.15.0
+    license: ISC
+    pins:
+      markdown-link-check: markdown-link-check@3.15.0
+  # kynan/nbstripout
+  kynan/nbstripout:
+    category: notebooks
+    ref: 0.9.2
+    license: MIT
+    pins:
+      nbstripout: nbstripout==0.9.2
+  # nbQA-dev/nbQA
+  nbQA-dev/nbQA:
+    category: notebooks
+    ref: 1.10.0
+    license: MIT
+    pins:
+      nbqa: nbqa==1.10.0
+      nbqa-black: [nbqa==1.10.0, black==26.10.1]
+      nbqa-check-ast: [nbqa==1.10.0, pre-commit-hooks==6.0.0]
+      nbqa-flake8: [nbqa==1.10.0, flake8==7.5.0]
+      nbqa-isort: [nbqa==1.10.0, isort==9.0.2]
+      nbqa-mypy: [nbqa==1.10.0, mypy==2.4.1]
+      nbqa-pylint: [nbqa==1.10.0, pylint==4.1.4]
+      nbqa-pyupgrade: [nbqa==1.10.0, pyupgrade==3.22.0]
+      nbqa-yapf: [nbqa==1.10.0, yapf==0.43.0]
+      nbqa-autopep8: [nbqa==1.10.0, autopep8==2.3.2]
+      nbqa-pydocstyle: [nbqa==1.10.0, pydocstyle==6.3.0]
+      nbqa-ruff: [nbqa==1.10.0, ruff==0.17.6]
+      nbqa-ruff-check: [nbqa==1.10.0, ruff==0.17.6]
+      nbqa-ruff-format: [nbqa==1.10.0, ruff==0.17.6]
+  # PyCQA/bandit
+  PyCQA/bandit:
+    category: python
+    ref: 1.9.4
+    license: Apache-2.0
+    pins:
+      bandit: bandit==1.9.4
+  # astral-sh/ruff-pre-commit
+  astral-sh/ruff-pre-commit:
+    category: python
+    ref: v0.17.6
+    license: Apache-2.0 OR MIT
+    pins:
+      ruff-check: ruff==0.17.6
+      ruff-format: ruff==0.17.6
+      ruff: ruff==0.17.6
+  # astral-sh/uv-pre-commit
+  astral-sh/uv-pre-commit:
+    category: python
+    ref: 0.13.12
+    license: Apache-2.0 OR MIT
+    pins:
+      pip-compile: uv==0.13.12
+      uv-lock: uv==0.13.12
+      uv-export: uv==0.13.12
+      uv-sync: uv==0.13.12
+      uv-audit: uv==0.13.12
+  # jendrikseipp/vulture
+  jendrikseipp/vulture:
+    category: python
+    ref: v2.16
+    license: MIT
+    pins:
+      vulture: vulture==2.16
+  # pre-commit/mirrors-mypy
+  pre-commit/mirrors-mypy:
+    category: python
+    ref: v2.4.1
+    license: MIT
+    pins:
+      mypy: mypy==2.4.1
+  # pypa/pip-audit
+  pypa/pip-audit:
+    category: python
+    ref: v2.10.1
+    license: Apache-2.0
+    pins:
+      pip-audit: pip-audit==2.10.1
+  # EmbarkStudios/cargo-deny
+  EmbarkStudios/cargo-deny:
+    category: rust
+    ref: 0.22.2
+    license: Apache-2.0 OR MIT
+    pins:
+      cargo-deny: cli:cargo-deny:0.22.2
+  # scop/pre-commit-shfmt
+  scop/pre-commit-shfmt:
+    category: shell
+    ref: v3.15.0-1
+    license: MIT
+    drop:
+      - id: shfmt
+        reason: the python variant downloads the binary during setup.py; the golang variant `shfmt-src` is the registry-installable one
+  # shellcheck-py/shellcheck-py
+  shellcheck-py/shellcheck-py:
+    category: shell
+    ref: v0.11.0.1
+    license: MIT
+    pins:
+      shellcheck: shellcheck-py==0.11.0.1
+  # sqlfluff/sqlfluff
+  sqlfluff/sqlfluff:
+    category: sql
+    ref: 4.5.0
+    license: MIT
+    pins:
+      sqlfluff-lint: sqlfluff==4.5.0
+      sqlfluff-fix: sqlfluff==4.5.0
+  # tconbeer/sqlfmt
+  tconbeer/sqlfmt:
+    category: sql
+    ref: v0.32.0
+    license: Apache-2.0
+    pins:
+      sqlfmt: shandy-sqlfmt==0.32.0

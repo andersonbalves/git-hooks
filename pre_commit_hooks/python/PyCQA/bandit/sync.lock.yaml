@@ -1,0 +1,10 @@
+# Managed by `harness-tui sync`. Do not edit by hand: change `ref` in
+# mirrors.yaml, then run `harness-tui sync` again.
+ref: 1.9.4
+commit: 92ae8b82fb422a639f0ed8d99e96cea769594e08
+synced: "2026-11-28"
+branch: main
+license: Apache-2.0
+files:
+  ".pre-commit-hooks.yaml": c20c1e389ae618995bdb140cbaf65e764fb1f2d02555c570e0ec30139f9543c7
+  LICENSE: 09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b

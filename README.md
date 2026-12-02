@@ -25,8 +25,10 @@ in [docs/HOOKS.md](docs/HOOKS.md).
 ## Layout
 
 ```
+mirrors.yaml                              the hand-maintained mirror catalog
 pre_commit_hooks/<category>/originals/    hooks authored here (proprietary)
-pre_commit_hooks/<category>/<org>/<repo>/ verbatim upstream mirrors + sync.yaml + README
+pre_commit_hooks/<category>/<org>/<repo>/ verbatim upstream mirrors + sync.lock.yaml + README
+cli/                                      harness-tui: the Rust tooling (manifest, locks, TUI)
 runners/                                  the Python package behind the hooks
 tests/                                    pytest suite of runners and tooling
 docs/                                     HOOKS, REGISTRIES, COVERAGE, BACKLOG
@@ -40,25 +42,31 @@ Categories: `commons`, `python`, `javascript`, `golang`, `rust`, `config`
 ## How the catalog works
 
 Every mirror directory is a byte-exact copy of the upstream
-`.pre-commit-hooks.yaml` and license files, checksummed in `sync.yaml`. The
-tool [`harness-catalog`](runners/catalog.py) maintains it:
+`.pre-commit-hooks.yaml` and license files, checksummed in `sync.lock.yaml`.
+The catalog of mirrors lives in [`mirrors.yaml`](mirrors.yaml); the tool
+[`harness-tui`](cli/) maintains everything:
 
 ```bash
-uv run harness-catalog build          # consolidate sources -> .pre-commit-hooks.yaml + docs
-uv run harness-catalog build --check  # fail when generated outputs are stale
-uv run harness-catalog sync           # refresh mirrors (zip through github_mirror)
-uv run harness-catalog add <org>/<repo> --category <cat> --ref <tag>
-uv run harness-catalog list           # status of every source
+cargo run --manifest-path cli/Cargo.toml -- list        # mirrors and their sync state
+cargo run --manifest-path cli/Cargo.toml -- verify      # rules + checksums + generated files (offline)
+cargo run --manifest-path cli/Cargo.toml -- build       # consolidate sources -> manifest + docs
+cargo run --manifest-path cli/Cargo.toml -- update <org>/<repo>   # bump ref + pins, sync, rebuild
+cargo run --manifest-path cli/Cargo.toml                # the TUI
 ```
 
-`sync.yaml` per mirror records upstream, ref, commit, license and checksums,
-plus the adaptations the build injects when consolidating: `pins` (pinned
-tool dependencies — required, because the upstream repo's own package is not
-mirrored), `drop` (hooks that cannot work here, with the reason) and
-`overrides`. The generated root manifest carries a provenance banner per
-source; `THIRD_PARTY_NOTICES.md` aggregates the license texts.
+The full reference for the tool — building, installing, every command, the
+interface, themes and troubleshooting — is in
+[`cli/README.md`](cli/README.md).
 
-Policies enforced by `build --check`:
+`mirrors.yaml` states the intent per mirror: upstream, category, `ref`
+(omitting it follows `default_ref`), license override, `pins`, `drop` and
+`overrides`. What that intent resolved to on the last sync lives in each
+mirror's `sync.lock.yaml` (commit, checksums, detected license) and is
+written only by `harness-tui sync`. The generated root manifest carries a
+provenance banner per source; `THIRD_PARTY_NOTICES.md` aggregates the
+license texts.
+
+Policies enforced by `harness-tui verify` (the pre-commit gate):
 
 - mirrored files must match the recorded checksums (verbatim, never edited);
 - mirrors need an identified permissive license — strong copyleft (GPL/AGPL/
@@ -71,15 +79,20 @@ Policies enforced by `build --check`:
 
 ```bash
 uv sync --extra dev                   # or: poetry install --extras dev
-uv run pytest                         # the tooling's own tests
+uv run pytest                         # the runners' own tests
 uv run pre-commit run --all-files     # this repo's own gates (dogfood)
 ```
 
-Update a mirror: change `ref` in its `sync.yaml` (or run `harness-catalog sync`),
-adjust its `pins`, run `harness-catalog build`, commit. When replicating to
-another GitHub Enterprise org, edit `catalog.yaml` (`owner`,
-`repository_url`, `github_mirror`, `github_api`) and the `module` line in
-`go.mod`.
+The pre-commit gate `catalog-build-check` runs `harness-tui verify` through
+`cargo run --manifest-path cli/Cargo.toml`, so `cargo` must be on PATH; the
+first run compiles `cli/` (~1 min), after that it is instant.
+
+Update a mirror: run `harness-tui update <org>/<repo>` (it moves `ref` and
+the tracked pins in `mirrors.yaml`, syncs the verbatim files and rebuilds),
+or edit `mirrors.yaml` and run `harness-tui sync <org>/<repo>` +
+`harness-tui build`. When replicating to another GitHub Enterprise org, edit
+`catalog.yaml` (`owner`, `repository_url`) and set `github_mirror_url` in
+`mirrors.yaml`.
 
 ## The skill
 
@@ -94,4 +107,4 @@ move to the corporate skills repository unchanged.
 
 MIT for everything authored here. Mirrored files remain under their upstream
 licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the
-per-mirror `README.md`/`sync.yaml`.
+per-mirror `README.md`/`sync.lock.yaml`.

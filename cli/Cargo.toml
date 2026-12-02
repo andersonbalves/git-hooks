@@ -1,0 +1,58 @@
+[package]
+name = "harness-tui"
+version = "0.1.0"
+edition = "2024"
+# ratatui needs 1.86; serde-saphyr 2.2 and sha2 0.11 need 1.88/1.89.
+rust-version = "1.89"
+publish = false
+description = "Native tooling for the git-hooks catalog: mirror manifest and locks, generation, verification and a TUI."
+
+# Standalone crate on purpose. The root `Cargo.toml` is a placeholder binary that
+# pre-commit installs with `cargo install --path .` for `language: rust` hooks;
+# making it a workspace would change what that install builds.
+[workspace]
+
+[dependencies]
+# interface
+ratatui = "0.30"
+
+# command line
+clap = { version = "4", features = ["derive"] }
+
+# serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde-saphyr = "2"
+indexmap = { version = "2", features = ["serde"] }
+toml = "1"
+chrono = { version = "0.4", features = ["serde"] }
+
+# domain rules
+semver = "1"
+regex = "1"
+sha2 = "0.11"
+thiserror = "2"
+strum = { version = "0.28", features = ["derive"] }
+
+# effects
+# `platform-verifier` trusts the OS certificate store, so mirrors behind a
+# corporate proxy with a private CA work without bundling a custom root.
+ureq = { version = "3", features = ["platform-verifier"] }
+zip = { version = "7", default-features = false, features = ["deflate"] }
+directories = "6"
+open = "5"
+
+# headless output
+comfy-table = "8"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+# The domain layer is functional by design: `map_err`/`and_then` chains read
+# better than the imperative forms clippy suggests for them.
+too_many_arguments = "allow"
+module_name_repetitions = "allow"

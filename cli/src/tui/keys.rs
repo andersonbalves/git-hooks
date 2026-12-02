@@ -1,0 +1,255 @@
+//! The key bindings.
+//!
+//! One registry, used by the footer, the help overlay and the palette, so a
+//! key can never be documented differently from what it does. Contexts select
+//! which bindings are live; the same `Action` is what the event loop executes.
+
+use strum::{EnumIter, IntoEnumIterator};
+
+/// Everything the interface can do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter)]
+pub enum Action {
+    Quit,
+    CloseOrClear,
+    Help,
+    Palette,
+    TabMirrors,
+    TabHooks,
+    TabDoctor,
+    NextTab,
+    PrevTab,
+    CursorDown,
+    CursorUp,
+    CursorHome,
+    CursorEnd,
+    PageDown,
+    PageUp,
+    ToggleMark,
+    OpenDetail,
+    CheckSelected,
+    CheckAll,
+    UpdateSelected,
+    UpdateAllOutdated,
+    ShowDiff,
+    SyncSelected,
+    AddMirror,
+    RemoveMirror,
+    EditMirror,
+    EditManifest,
+    Build,
+    ThemePicker,
+    OpenUpstream,
+    Copy,
+    DoctorFix,
+    /// Hooks tab: fold the selected group.
+    Collapse,
+    /// Hooks tab: unfold the selected group.
+    Expand,
+    /// Doctor tab: run the checks again.
+    DoctorRun,
+}
+
+impl Action {
+    /// The key that triggers the action, as shown to the user.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Quit => "ctrl-q",
+            Self::CloseOrClear => "esc",
+            Self::Help => "f1",
+            Self::Palette => "ctrl-p",
+            Self::TabMirrors => "alt-1",
+            Self::TabHooks => "alt-2",
+            Self::TabDoctor => "alt-3",
+            Self::NextTab => "tab",
+            Self::PrevTab => "shift-tab",
+            Self::CursorDown => "↓",
+            Self::CursorUp => "↑",
+            Self::CursorHome => "home",
+            Self::CursorEnd => "end",
+            Self::PageDown => "pgdn",
+            Self::PageUp => "pgup",
+            Self::ToggleMark => "space",
+            Self::OpenDetail => "enter",
+            Self::CheckSelected => "ctrl-f",
+            Self::CheckAll => "ctrl-r",
+            Self::UpdateSelected => "ctrl-a",
+            Self::UpdateAllOutdated => "ctrl-u",
+            Self::ShowDiff => "ctrl-d",
+            Self::SyncSelected => "ctrl-s",
+            Self::AddMirror => "ctrl-n",
+            Self::RemoveMirror => "ctrl-x",
+            Self::EditMirror => "enter",
+            Self::EditManifest => "ctrl-e",
+            Self::Build => "ctrl-g",
+            Self::ThemePicker => "ctrl-t",
+            Self::OpenUpstream => "ctrl-o",
+            Self::Copy => "ctrl-y",
+            Self::DoctorFix => "ctrl-f",
+            Self::Collapse => "←",
+            Self::Expand => "→",
+            Self::DoctorRun => "ctrl-r",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Quit => "quit",
+            Self::CloseOrClear => "back / quit",
+            Self::Help => "help",
+            Self::Palette => "palette",
+            Self::TabMirrors => "mirrors tab",
+            Self::TabHooks => "hooks tab",
+            Self::TabDoctor => "doctor tab",
+            Self::NextTab => "next tab",
+            Self::PrevTab => "previous tab",
+            Self::CursorDown => "cursor down",
+            Self::CursorUp => "cursor up",
+            Self::CursorHome => "cursor to top",
+            Self::CursorEnd => "cursor to end",
+            Self::PageDown => "page down",
+            Self::PageUp => "page up",
+            Self::ToggleMark => "toggle",
+            Self::OpenDetail => "details",
+            Self::CheckSelected => "check selected",
+            Self::CheckAll => "check all",
+            Self::UpdateSelected => "update selected",
+            Self::UpdateAllOutdated => "update all",
+            Self::ShowDiff => "diff",
+            Self::SyncSelected => "sync",
+            Self::AddMirror => "install",
+            Self::RemoveMirror => "uninstall mirror",
+            Self::EditMirror => "edit",
+            Self::EditManifest => "edit yaml",
+            Self::Build => "build",
+            Self::ThemePicker => "theme",
+            Self::OpenUpstream => "open url",
+            Self::Copy => "copy",
+            Self::DoctorFix => "apply fix",
+            Self::Collapse => "fold group",
+            Self::Expand => "unfold group",
+            Self::DoctorRun => "run checks",
+        }
+    }
+
+    /// Which keys trigger it.
+    pub fn aliases(self) -> &'static [&'static str] {
+        match self {
+            Self::Quit => &["ctrl-c"],
+            Self::CursorDown => &["down"],
+            Self::CursorUp => &["up"],
+            Self::CursorHome => &["home"],
+            Self::CursorEnd => &["end"],
+            Self::PageDown => &["pgdn"],
+            Self::PageUp => &["pgup"],
+            _ => &[],
+        }
+    }
+
+    /// Obvious navigation and secondary batch/config keys stay in `f1` help and
+    /// `ctrl-p` palette so the single-line footer always fits cleanly.
+    pub fn show_in_footer(self) -> bool {
+        !matches!(
+            self,
+            Self::CursorDown
+                | Self::CursorUp
+                | Self::CursorHome
+                | Self::CursorEnd
+                | Self::PageDown
+                | Self::PageUp
+                | Self::Collapse
+                | Self::Expand
+                | Self::TabMirrors
+                | Self::TabHooks
+                | Self::TabDoctor
+                | Self::NextTab
+                | Self::PrevTab
+                | Self::CheckSelected
+                | Self::UpdateSelected
+                | Self::EditManifest
+                | Self::OpenUpstream
+                | Self::ThemePicker
+                | Self::Quit
+        )
+    }
+}
+
+/// Where a binding is live. The footer and the help group by context.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Context {
+    /// Always live, whatever is open.
+    Global,
+    Mirrors,
+    Hooks,
+    Doctor,
+    /// Inside overlays: keys that interact with them.
+    Overlay,
+}
+
+/// The bindings of one context, in display order.
+pub fn bindings(context: Context) -> Vec<Action> {
+    match context {
+        Context::Global => vec![
+            Action::NextTab,
+            Action::PrevTab,
+            Action::TabMirrors,
+            Action::TabHooks,
+            Action::TabDoctor,
+            Action::Build,
+            Action::Help,
+            Action::Palette,
+            Action::ThemePicker,
+            Action::Quit,
+        ],
+        Context::Overlay => vec![
+            Action::CloseOrClear,
+            Action::CursorDown,
+            Action::CursorUp,
+            Action::ToggleMark,
+            Action::OpenDetail,
+        ],
+        Context::Mirrors => vec![
+            Action::CursorDown,
+            Action::CursorUp,
+            Action::CursorHome,
+            Action::CursorEnd,
+            Action::PageDown,
+            Action::PageUp,
+            Action::ToggleMark,
+            Action::EditMirror,
+            Action::AddMirror,
+            Action::CheckAll,
+            Action::UpdateAllOutdated,
+            Action::CheckSelected,
+            Action::UpdateSelected,
+            Action::ShowDiff,
+            Action::SyncSelected,
+            Action::EditManifest,
+            Action::OpenUpstream,
+            Action::Copy,
+        ],
+        Context::Hooks => vec![
+            Action::CursorDown,
+            Action::CursorUp,
+            Action::CursorHome,
+            Action::CursorEnd,
+            Action::PageDown,
+            Action::PageUp,
+            Action::Collapse,
+            Action::Expand,
+            Action::ToggleMark,
+            Action::Copy,
+        ],
+        Context::Doctor => vec![
+            Action::CursorDown,
+            Action::CursorUp,
+            Action::DoctorRun,
+            Action::OpenDetail,
+            Action::DoctorFix,
+        ],
+    }
+}
+
+/// Every action, for the palette.
+pub fn all_actions() -> Vec<Action> {
+    Action::iter().collect()
+}

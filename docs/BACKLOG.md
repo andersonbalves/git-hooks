@@ -82,13 +82,15 @@ against the corporate proxies: cached/air-gapped database modes
 
 ## Maintenance automation
 
-- `harness-catalog` bump command: check upstream releases per mirror and
-  open a PR bumping `ref` + pins together (now manual: sync + edit `ref`).
+- Done by `harness-tui` (cli/): `update` bumps `ref` + pins together,
+  `sync` fills the default branch, per-mirror READMEs are generated with
+  license links.
 - Auto-generate the per-mirror README license links from the API when
-  reachable; resolve `branch` for the remaining mirrors (rate-limited on
-  first sync).
+  reachable (currently only the branch compare link comes from the API).
 - Skill asset: `.pre-commit-config.yaml` renderer that emits the consumer
   config directly from the catalog (currently assembled by the skill).
+- TUI: batch update from the update wizard (currently `U` applies the
+  default targets; per-mirror target choice is in the wizard already).
 
 ## Small items
 
