@@ -252,7 +252,11 @@ fn update(app: &mut App, message: Message, sender: &mpsc::Sender<Message>) {
                     plan.pr.number, plan.pr.head_ref, plan.pr.author
                 ),
                 format!("version: {}", plan.version),
-                format!("commit:  chore(release): {}", plan.version),
+                match &plan.merged_sha {
+                    Some(_) => "resume:  PR already merged; publishes the missing tag and release"
+                        .to_string(),
+                    None => format!("commit:  chore(release): {}", plan.version),
+                },
                 String::new(),
             ];
             lines.extend(plan.changelog_section.lines().map(str::to_string));
@@ -390,7 +394,7 @@ fn alt_action(character: char) -> Option<Action> {
 fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
     match action {
         Action::Quit => app.should_quit = true,
-        Action::CloseOrClear => go_back_or_quit(app),
+        Action::CloseOrClear => go_back(app),
         Action::Help => {
             app.overlay_stack.clear();
             app.overlay = Overlay::Help;
@@ -616,9 +620,37 @@ fn move_or_scroll(app: &mut App, by: CursorMove) {
     app.move_cursor(by, app.viewport);
 }
 
+const NOTICE_WIDTH: usize = 70;
+
+/// Shows the first line in the title bar. An error that does not fit there
+/// opens in the reader, so its cause is never cut off.
 fn notify(app: &mut App, key: ColorKey, message: &str) {
-    app.notice = Some((message.chars().take(70).collect(), key));
-    app.log_line(message);
+    let first = message.lines().next().unwrap_or_default();
+    let cut = message.trim_end() != first || first.chars().count() > NOTICE_WIDTH;
+    let mut notice: String = first.chars().take(NOTICE_WIDTH).collect();
+    if cut {
+        notice.push('…');
+    }
+    app.notice = Some((notice, key));
+    app.log_line(first);
+    if cut && key == ColorKey::Error {
+        push_overlay(
+            app,
+            Overlay::Reader {
+                title: "error".to_string(),
+                lines: message.lines().map(str::to_string).collect(),
+                scroll: 0,
+            },
+        );
+    }
+}
+
+/// A deferred commit still needs the user, so it reports like an error.
+fn settle(outcome: commit_flow::MutationOutcome) -> Result<String, String> {
+    match outcome {
+        commit_flow::MutationOutcome::Deferred { .. } => Err(outcome.display_summary()),
+        _ => Ok(outcome.display_summary()),
+    }
 }
 
 fn reset_overlays(app: &mut App) {
@@ -629,15 +661,13 @@ fn reset_overlays(app: &mut App) {
     app.overlay_stack.clear();
 }
 
-/// Steps back one level: nested modal → previous modal → tab → clear filter → quit.
-fn go_back_or_quit(app: &mut App) {
+/// Steps back one level: nested modal → previous modal → tab → clear filter.
+fn go_back(app: &mut App) {
     match &app.overlay {
         Overlay::None => {
             if matches!(app.tab, Tab::Mirrors | Tab::Hooks) && !app.filter.text.is_empty() {
                 app.filter.clear();
                 app.clamp_cursors();
-            } else {
-                app.should_quit = true;
             }
         }
         Overlay::ThemePicker { original, .. } => {
@@ -714,26 +744,21 @@ fn handle_toggle(app: &mut App, sender: &mpsc::Sender<Message>) {
                                 &GitCli,
                                 &mut |line| progress.progress(line),
                             )
-                            .map(|out| out.display_summary())
+                            .and_then(settle)
                         },
                     );
                 }
                 false => {
-                    let result = commit_flow::disable_and_commit(
-                        &app.root,
-                        &catalog,
-                        &slug,
-                        Local::now().date_naive(),
-                        &GitCli,
-                    );
-                    if let Err(error) = app.reload() {
-                        app.log_line(error);
-                    }
-                    refresh_git_state(app);
-                    match result {
-                        Ok(outcome) => notify(app, ColorKey::Success, &outcome.display_summary()),
-                        Err(error) => notify(app, ColorKey::Error, &error),
-                    }
+                    app.overlay = Overlay::Confirm {
+                        title: format!("disable {slug}"),
+                        lines: vec![
+                            format!("deletes the local files in {}/,", mirror.dir),
+                            "keeps the mirrors.yaml entry, regenerates the catalog and commits."
+                                .to_string(),
+                        ],
+                        scroll: 0,
+                        action: PendingAction::DisableMirror(slug),
+                    };
                 }
             }
         }
@@ -748,22 +773,22 @@ fn handle_toggle(app: &mut App, sender: &mpsc::Sender<Message>) {
             let Some(catalog) = app.catalog.clone() else {
                 return;
             };
-            let result = commit_flow::toggle_hooks_and_commit(
-                &app.root,
-                &catalog,
-                &toggle.targets,
-                toggle.enabled,
-                Local::now().date_naive(),
-                &GitCli,
-            );
-            if let Err(error) = app.reload() {
-                app.log_line(error);
-            }
-            refresh_git_state(app);
-            match result {
-                Ok(outcome) => notify(app, ColorKey::Success, &outcome.display_summary()),
-                Err(error) => notify(app, ColorKey::Error, &error),
-            }
+            let root = app.root.clone();
+            let label = match toggle.enabled {
+                true => "enabling hooks",
+                false => "disabling hooks",
+            };
+            run_op(app, sender, label, true, move |_progress| {
+                commit_flow::toggle_hooks_and_commit(
+                    &root,
+                    &catalog,
+                    &toggle.targets,
+                    toggle.enabled,
+                    Local::now().date_naive(),
+                    &GitCli,
+                )
+                .and_then(settle)
+            });
         }
         Tab::Doctor => {}
     }
@@ -1028,7 +1053,29 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                         Local::now().date_naive(),
                         &GitCli,
                     )
-                    .map(|out| out.display_summary())
+                    .and_then(settle)
+                },
+            );
+        }
+        PendingAction::DisableMirror(slug) => {
+            let Some(catalog) = app.catalog.clone() else {
+                return;
+            };
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                format!("disabling {slug}"),
+                true,
+                move |_progress| {
+                    commit_flow::disable_and_commit(
+                        &root,
+                        &catalog,
+                        &slug,
+                        Local::now().date_naive(),
+                        &GitCli,
+                    )
+                    .and_then(settle)
                 },
             );
         }
@@ -1054,7 +1101,7 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                         &GitCli,
                         &mut |line| progress.progress(line),
                     )
-                    .map(|out| out.display_summary())
+                    .and_then(settle)
                 },
             );
         }
@@ -1088,7 +1135,7 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                         &GitCli,
                         &mut |line| progress.progress(line),
                     )
-                    .map(|out| out.display_summary())
+                    .and_then(settle)
                 },
             );
         }
@@ -1135,7 +1182,7 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                         &GitCli,
                         &mut |line| progress.progress(line),
                     )
-                    .map(|out| out.display_summary())
+                    .and_then(settle)
                 },
             );
         }
@@ -1168,7 +1215,7 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                         &GitCli,
                         &mut |line| progress.progress(line),
                     )
-                    .map(|out| out.display_summary())
+                    .and_then(settle)
                 },
             );
         }
@@ -1181,7 +1228,7 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                 true,
                 move |_progress| {
                     commit_flow::commit_pending(&root, Local::now().date_naive(), None, &GitCli)
-                        .map(|out| out.display_summary())
+                        .and_then(settle)
                 },
             );
         }
@@ -1587,6 +1634,13 @@ fn start_generate_release(app: &mut App, sender: &mpsc::Sender<Message>) {
         "listing open PRs targeting main",
         false,
         move |progress| {
+            if let Some(plan) = release_flow::plan_unfinished_release(&root, &GitCli, &GhApi)? {
+                let version = plan.version;
+                let _ = progress
+                    .progress
+                    .send(Message::ReleasePreviewReady(Box::new(plan)));
+                return Ok(format!("release {version} is unfinished"));
+            }
             let prs = release_flow::open_release_prs(&root, &GhApi)?;
             let count = prs.len();
             let _ = progress.progress.send(Message::OpenPrsLoaded(prs));
@@ -1820,7 +1874,7 @@ fn dialog_key(
             };
             match key.code {
                 KeyCode::Esc => {
-                    go_back_or_quit(app);
+                    go_back(app);
                     return true;
                 }
                 KeyCode::Enter => {
@@ -1858,7 +1912,7 @@ fn dialog_key(
                 .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
             match key.code {
                 KeyCode::Esc => {
-                    go_back_or_quit(app);
+                    go_back(app);
                     return true;
                 }
                 KeyCode::Tab | KeyCode::Down => focus = (focus + 1) % fields,
@@ -1928,7 +1982,7 @@ fn dialog_key(
 
             match key.code {
                 KeyCode::Esc => {
-                    go_back_or_quit(app);
+                    go_back(app);
                     return true;
                 }
                 KeyCode::Char('x') if ctrl => {
@@ -2141,7 +2195,7 @@ mod tests {
     use ratatui::crossterm::event::KeyEvent;
 
     #[test]
-    fn enter_opens_edit_modal_with_confirmed_uninstall_and_space_toggles_directly() {
+    fn enter_opens_edit_modal_and_destructive_actions_ask_first() {
         let dir = tempfile::tempdir().expect("dir");
         let root = dir.path();
         let _ = crate::app::testing::catalog_fixture(root);
@@ -2207,7 +2261,7 @@ mod tests {
             .stage_and_commit(root, &[], "chore: initial")
             .unwrap();
 
-        let (sender, _receiver) = mpsc::channel();
+        let (sender, receiver) = mpsc::channel();
         let mut app = App::new(
             root.to_path_buf(),
             Theme::plain(),
@@ -2216,13 +2270,34 @@ mod tests {
         app.reload().unwrap();
         refresh_git_state(&mut app);
 
-        // Space on Mirrors tab disables the selected mirror directly, switching to feat/YYYYMMDD and committing.
+        // Space on an active mirror asks first; confirming disables it in the background,
+        // switching to feat/YYYYMMDD and committing.
         let selected_slug = app.selected_mirror().unwrap().slug.clone();
         handle_key(
             &mut app,
             KeyEvent::new(KeyCode::Char(' '), KeyModifiers::NONE),
             &sender,
         );
+        assert!(matches!(
+            &app.overlay,
+            Overlay::Confirm {
+                action: PendingAction::DisableMirror(slug),
+                ..
+            } if slug == &selected_slug
+        ));
+        assert_eq!(app.branch, "main", "nothing runs before the confirmation");
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
+            &sender,
+        );
+        assert!(app.busy.is_some(), "runs off the interface thread");
+        while app.busy.is_some() {
+            let message = receiver
+                .recv_timeout(Duration::from_secs(30))
+                .expect("the operation finishes");
+            update(&mut app, message, &sender);
+        }
         assert_eq!(app.overlay, Overlay::None);
         assert!(is_work_branch(&app.branch));
         assert_eq!(app.ahead_commits, 1);
@@ -2380,12 +2455,52 @@ mod tests {
             "closing AddDialog returns to root without quitting"
         );
 
-        // Pressing Esc again at the root screen (no overlay, empty filter) exits the CLI.
+        // Esc at the root screen does nothing; only Ctrl+Q quits.
         handle_key(
             &mut app,
             KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
             &sender,
         );
+        assert!(!app.should_quit);
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL),
+            &sender,
+        );
         assert!(app.should_quit);
+    }
+
+    #[test]
+    fn long_errors_open_in_full_and_the_footer_keeps_help_visible() {
+        let dir = tempfile::tempdir().expect("dir");
+        let _ = crate::app::testing::catalog_fixture(dir.path());
+        let mut app = App::new(
+            dir.path().to_path_buf(),
+            Theme::plain(),
+            crate::infra::user_config::Symbols::Unicode,
+        );
+        app.reload().unwrap();
+
+        for (width, filter) in [(60, ""), (80, "org"), (120, "")] {
+            app.filter.text = filter.to_string();
+            let mut terminal =
+                Terminal::new(ratatui::backend::TestBackend::new(width, 20)).unwrap();
+            let _ = terminal.draw(|frame| views::draw(frame, &mut app, 0));
+            let buffer = terminal.backend().buffer();
+            let footer: String = (0..width).map(|x| buffer[(x, 19)].symbol()).collect();
+            for key in ["f1 help", "ctrl-p palette", "ctrl-q quit"] {
+                assert!(footer.contains(key), "{key} at {width}: {footer}");
+            }
+        }
+
+        notify(&mut app, ColorKey::Error, "short");
+        assert_eq!(app.overlay, Overlay::None);
+        notify(&mut app, ColorKey::Success, "done\ncommitted");
+        assert_eq!(app.overlay, Overlay::None);
+        notify(&mut app, ColorKey::Error, "verify failed\nthe actual cause");
+        assert!(matches!(
+            &app.overlay,
+            Overlay::Reader { lines, .. } if lines[1] == "the actual cause"
+        ));
     }
 }

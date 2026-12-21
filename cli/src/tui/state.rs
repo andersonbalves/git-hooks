@@ -136,6 +136,8 @@ pub struct BumpToggle {
 #[derive(Debug, Clone, PartialEq)]
 pub enum PendingAction {
     RemoveMirror(Slug),
+    /// Disable a mirror: delete its local files, keep its manifest entry.
+    DisableMirror(Slug),
     /// Apply a prepared update (ref + the accepted pins), then sync + build.
     ApplyUpdate {
         slug: Slug,

@@ -177,7 +177,7 @@ impl GhApi {
     fn gh_in(&self, root: &Path, args: &[&str]) -> Result<String, String> {
         let output = process::run(Some(root), "gh", args).map_err(|error| error.to_string())?;
         if !output.ok {
-            return Err(output.problem());
+            return Err(output.details());
         }
         Ok(output.stdout)
     }

@@ -192,6 +192,11 @@ conflicts, computes `vYYYY.MM.DD.N`, commits `CHANGELOG.md` onto the PR branch,
 merges with `--merge --delete-branch --match-head-commit`, creates the tag and
 GitHub Release on `main`, and returns the local checkout to `main`.
 
+`release` refuses to run when the local PR branch has commits that are not on
+`origin`. If a step fails, run it again: the version and changelog commit
+already on the branch are reused, and a PR that was merged but never tagged is
+offered first, publishing only the missing tag and GitHub Release.
+
 ### `sync` — re-download at the pinned ref
 
 ```bash
@@ -295,7 +300,7 @@ a `feat/*` work branch, the live commit count ahead of `main` (`feat/20261202
   committing on `feat/YYYYMMDD` upon confirmation); `ctrl-d` shows the upstream
   compare in a scrollable reader; `ctrl-f`/`ctrl-r` check one or all; `ctrl-s`
   re-syncs; `ctrl-n` installs a mirror; `enter` edits ref, license and pins in
-  place (then syncs, rebuilds and commits); `space` enables/disables; `ctrl-x`
+  place (then syncs, rebuilds and commits); `space` enables, or disables after confirmation; `ctrl-x`
   uninstalls after confirmation; `ctrl-o` opens the upstream URL; `ctrl-y`
   copies the slug; `ctrl-e` opens `mirrors.yaml` in `$EDITOR`; `ctrl-g` builds.
 - **Hooks** — a tree: category → source → hooks, with `←`/`→` (or `enter` on a
@@ -312,7 +317,7 @@ commands: **Commit catalog change**, **Undo last catalog commit**, **Finalize
 branch**, and **Generate Release**), `ctrl-t` theme picker with live preview
 (`Enter` persists to `config.toml`), `ctrl-g` builds from any tab, arrows move,
 `home`/`end` jump, `pgdn`/`pgup` half page, `ctrl-q` quits, `esc` steps back or
-quits. Every long operation shows a spinner, streams its progress into the log
+clears the filter. Errors that do not fit the title bar open in full. Every long operation shows a spinner, streams its progress into the log
 line, and previews changes in a confirmation modal before mutating Git/GitHub.
 
 The interface holds one lock on operations: while something runs, other

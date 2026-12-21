@@ -487,6 +487,16 @@ pub fn merge_commit_subject(version: &CalVer, pr_number: u64) -> String {
     format!("chore(release): {version} (#{pr_number})")
 }
 
+/// Reads back [`merge_commit_subject`].
+pub fn parse_merge_commit_subject(subject: &str) -> Option<(CalVer, u64)> {
+    let (version, number) = subject
+        .trim()
+        .strip_prefix("chore(release): ")?
+        .strip_suffix(')')?
+        .split_once(" (#")?;
+    Some((CalVer::parse(version).ok()?, number.parse().ok()?))
+}
+
 /// Markdown body passed to `gh release create`.
 pub fn render_release_notes(version: &CalVer, commit_subjects: &[String]) -> String {
     let notes = CategorizedNotes::from_subjects(commit_subjects);
@@ -654,6 +664,29 @@ mod tests {
                 .unwrap_or_else(|| panic!("failed to parse {text:?}"));
             assert_eq!(parsed, commit);
         }
+    }
+
+    #[test]
+    fn merge_subject_round_trips_and_changelog_rewrite_is_byte_stable() {
+        let version = CalVer::parse("v2026.12.02.2").unwrap();
+        assert_eq!(
+            parse_merge_commit_subject(&merge_commit_subject(&version, 30)),
+            Some((version, 30))
+        );
+        assert_eq!(
+            parse_merge_commit_subject("chore(release): v2026.12.02.2"),
+            None
+        );
+
+        let subjects = vec!["feat(mirror): remove a/b".to_string()];
+        let older = CalVer::parse("v2026.12.02.1").unwrap();
+        let first = prepend_changelog(None, &older, &subjects);
+        assert_eq!(prepend_changelog(Some(&first), &older, &subjects), first);
+        let second = prepend_changelog(Some(&first), &version, &subjects);
+        assert_eq!(
+            prepend_changelog(Some(&second), &version, &subjects),
+            second
+        );
     }
 
     #[test]

@@ -27,6 +27,8 @@ pub trait GitOps: Send + Sync {
         paths: &[String],
         message: &str,
     ) -> Result<String, String>;
+    /// Removes `rel_path` from the index, leaving the file on disk alone.
+    fn unstage(&self, root: &Path, rel_path: &str) -> Result<(), String>;
     fn head_sha(&self, root: &Path) -> Result<String, String>;
     fn ahead_count(&self, root: &Path, base: &str) -> Result<usize, String>;
     fn commit_subjects_since(&self, root: &Path, base: &str) -> Result<Vec<String>, String>;
@@ -35,6 +37,8 @@ pub trait GitOps: Send + Sync {
     fn push_branch(&self, root: &Path, branch: &str) -> Result<(), String>;
     fn checkout_pr_branch(&self, root: &Path, branch: &str) -> Result<(), String>;
     fn sync_main(&self, root: &Path) -> Result<String, String>;
+    /// The latest first-parent commits of `main` as `(sha, subject)`, newest first.
+    fn recent_main_commits(&self, root: &Path) -> Result<Vec<(String, String)>, String>;
     fn tags(&self, root: &Path) -> Result<Vec<String>, String>;
 }
 
@@ -46,7 +50,7 @@ impl GitCli {
     fn git(&self, root: &Path, args: &[&str]) -> Result<String, String> {
         let out = process::run(Some(root), "git", args).map_err(|error| error.to_string())?;
         if !out.ok {
-            return Err(format!("git {}: {}", args.join(" "), out.problem()));
+            return Err(format!("git {}: {}", args.join(" "), out.details()));
         }
         Ok(out.stdout)
     }
@@ -159,6 +163,11 @@ impl GitOps for GitCli {
         self.head_sha(root)
     }
 
+    fn unstage(&self, root: &Path, rel_path: &str) -> Result<(), String> {
+        self.git(root, &["reset", "--quiet", "HEAD", "--", rel_path])?;
+        Ok(())
+    }
+
     fn head_sha(&self, root: &Path) -> Result<String, String> {
         Ok(self.git(root, &["rev-parse", "HEAD"])?.trim().to_string())
     }
@@ -205,7 +214,8 @@ impl GitOps for GitCli {
     }
 
     fn reset_last_commit(&self, root: &Path) -> Result<(), String> {
-        self.git(root, &["reset", "--hard", "HEAD~1"])?;
+        // `--keep` refuses to overwrite edits made since the last dirty check.
+        self.git(root, &["reset", "--keep", "HEAD~1"])?;
         Ok(())
     }
 
@@ -218,7 +228,21 @@ impl GitOps for GitCli {
         if self.has_origin(root) {
             self.git(root, &["fetch", "origin", branch])?;
             let remote_ref = format!("origin/{branch}");
-            self.git(root, &["checkout", "-B", branch, &remote_ref])?;
+            if self.ref_exists(root, &format!("refs/heads/{branch}")) {
+                let range = format!("{remote_ref}..{branch}");
+                let unpushed = self.git(root, &["rev-list", "--count", &range])?;
+                if unpushed.trim() != "0" {
+                    return Err(format!(
+                        "local `{branch}` has {} commit(s) that are not on origin; \
+                         push them with `harness-tui pr` (or drop them) and try again",
+                        unpushed.trim()
+                    ));
+                }
+                self.git(root, &["checkout", branch])?;
+                self.git(root, &["merge", "--ff-only", &remote_ref])?;
+            } else {
+                self.git(root, &["checkout", "-b", branch, &remote_ref])?;
+            }
         } else {
             self.git(root, &["checkout", branch])?;
         }
@@ -227,13 +251,29 @@ impl GitOps for GitCli {
 
     fn sync_main(&self, root: &Path) -> Result<String, String> {
         if self.has_origin(root) {
-            let _ = self.git(root, &["fetch", "origin", "main", "--tags"]);
+            self.git(root, &["fetch", "origin", "main", "--tags"])?;
         }
         self.git(root, &["checkout", "main"])?;
         if self.ref_exists(root, "origin/main") {
             self.git(root, &["merge", "--ff-only", "origin/main"])?;
         }
         self.head_sha(root)
+    }
+
+    fn recent_main_commits(&self, root: &Path) -> Result<Vec<(String, String)>, String> {
+        let base = self.resolve_base(root, "main");
+        if !self.ref_exists(root, &base) {
+            return Ok(Vec::new());
+        }
+        let out = self.git(
+            root,
+            &["log", "--first-parent", "-n", "50", "--format=%H %s", &base],
+        )?;
+        Ok(out
+            .lines()
+            .filter_map(|line| line.split_once(' '))
+            .map(|(sha, subject)| (sha.to_string(), subject.to_string()))
+            .collect())
     }
 
     fn tags(&self, root: &Path) -> Result<Vec<String>, String> {
@@ -263,6 +303,10 @@ pub struct FakeGitState {
     pub pushed_branches: Vec<String>,
     pub tags: Vec<String>,
     pub main_sha: String,
+    /// First-parent history of `main`, newest first: `(sha, subject)`.
+    pub main_commits: Vec<(String, String)>,
+    /// When set, `push_branch` fails with this message.
+    pub push_error: Option<String>,
     pub next_seq: usize,
 }
 
@@ -278,6 +322,8 @@ impl Default for FakeGitState {
             pushed_branches: Vec::new(),
             tags: Vec::new(),
             main_sha: "0000000000000000000000000000000000000001".to_string(),
+            main_commits: Vec::new(),
+            push_error: None,
             next_seq: 1,
         }
     }
@@ -369,6 +415,10 @@ impl GitOps for FakeGit {
         Ok(sha)
     }
 
+    fn unstage(&self, _root: &Path, _rel_path: &str) -> Result<(), String> {
+        Ok(())
+    }
+
     fn head_sha(&self, _root: &Path) -> Result<String, String> {
         let state = self.state.lock().unwrap();
         Ok(state
@@ -411,6 +461,9 @@ impl GitOps for FakeGit {
 
     fn push_branch(&self, _root: &Path, branch: &str) -> Result<(), String> {
         let mut state = self.state.lock().unwrap();
+        if let Some(error) = &state.push_error {
+            return Err(error.clone());
+        }
         let shas: Vec<String> = state.commits.iter().map(|(sha, _)| sha.clone()).collect();
         state.pushed_shas.extend(shas);
         state.pushed_branches.push(branch.to_string());
@@ -427,6 +480,10 @@ impl GitOps for FakeGit {
         state.branch = "main".to_string();
         state.commits.clear();
         Ok(state.main_sha.clone())
+    }
+
+    fn recent_main_commits(&self, _root: &Path) -> Result<Vec<(String, String)>, String> {
+        Ok(self.state.lock().unwrap().main_commits.clone())
     }
 
     fn tags(&self, _root: &Path) -> Result<Vec<String>, String> {
@@ -542,6 +599,49 @@ mod tests {
         let main_sha = git.sync_main(&work).unwrap();
         assert_eq!(git.current_branch(&work).unwrap(), "main");
         assert_eq!(main_sha.len(), 40);
+    }
+
+    #[test]
+    fn checking_out_a_pr_branch_never_discards_unpushed_commits() {
+        let (_temp, work) = init_repo_with_origin();
+        let git = GitCli;
+        let branch = "feat/20261202";
+        git.ensure_work_branch(&work, branch).unwrap();
+        std::fs::write(work.join("a.txt"), "a\n").unwrap();
+        git.stage_and_commit(&work, &[], "chore: pushed").unwrap();
+        git.push_branch(&work, branch).unwrap();
+        std::fs::write(work.join("b.txt"), "b\n").unwrap();
+        let unpushed = git.stage_and_commit(&work, &[], "chore: local").unwrap();
+
+        let error = git.checkout_pr_branch(&work, branch).unwrap_err();
+        assert!(error.contains("1 commit(s)"), "{error}");
+        assert_eq!(git.head_sha(&work).unwrap(), unpushed);
+
+        // Once pushed, a local branch left behind origin is fast-forwarded.
+        git.push_branch(&work, branch).unwrap();
+        git.reset_last_commit(&work).unwrap();
+        git.checkout_pr_branch(&work, branch).unwrap();
+        assert_eq!(git.head_sha(&work).unwrap(), unpushed);
+
+        // A branch that only exists on origin is created locally.
+        git.sync_main(&work).unwrap();
+        git.git(&work, &["branch", "-D", branch]).unwrap();
+        git.checkout_pr_branch(&work, branch).unwrap();
+        assert_eq!(git.head_sha(&work).unwrap(), unpushed);
+    }
+
+    #[test]
+    fn undo_refuses_to_overwrite_edits_made_since_the_commit() {
+        let (_temp, work) = init_repo_with_origin();
+        let git = GitCli;
+        std::fs::write(work.join("mirrors.yaml"), "mirrors: {a: 1}\n").unwrap();
+        git.stage_and_commit(&work, &[], "chore: edit").unwrap();
+        std::fs::write(work.join("mirrors.yaml"), "in progress\n").unwrap();
+        assert!(git.reset_last_commit(&work).is_err());
+        assert_eq!(
+            std::fs::read_to_string(work.join("mirrors.yaml")).unwrap(),
+            "in progress\n"
+        );
     }
 
     #[test]

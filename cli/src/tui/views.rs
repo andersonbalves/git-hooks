@@ -7,7 +7,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
     Block, Borders, Clear, List, ListItem, Paragraph, Scrollbar, ScrollbarOrientation,
-    ScrollbarState,
+    ScrollbarState, Wrap,
 };
 
 use crate::domain::check::Decision;
@@ -650,41 +650,41 @@ fn footer(frame: &mut Frame, app: &App, area: Rect) {
         },
         _ => Context::Overlay,
     };
-    let mut spans: Vec<Span> = Vec::new();
-    let mut actions = keys::bindings(context);
+    let mut items: Vec<(&str, &str)> = keys::bindings(context)
+        .into_iter()
+        .filter(|action| action.show_in_footer())
+        .map(|action| (action.key(), action.label()))
+        .collect();
+    let mut pinned: Vec<(&str, &str)> = Vec::new();
     if matches!(app.overlay, Overlay::None) {
-        actions.extend(keys::bindings(Context::Global));
+        items.push((Action::Build.key(), Action::Build.label()));
+        if matches!(app.tab, Tab::Mirrors | Tab::Hooks) && !app.filter.text.is_empty() {
+            pinned.push(("esc", "clear filter"));
+        }
+        pinned.extend(
+            [Action::Help, Action::Palette, Action::Quit]
+                .map(|action| (action.key(), action.label())),
+        );
     }
-    spans.extend(
-        actions
-            .into_iter()
-            .filter(|action| action.show_in_footer())
-            .flat_map(|action| {
-                let label = match action {
-                    Action::CloseOrClear => "back",
-                    other => other.label(),
-                };
-                vec![
-                    Span::styled(
-                        format!(" {}", action.key()),
-                        Style::default().fg(paint(app, ColorKey::Key)),
-                    ),
-                    styled(app, ColorKey::Muted, format!(" {label}")),
-                ]
-            }),
-    );
-    if matches!(app.overlay, Overlay::None) {
-        let esc_label =
-            match matches!(app.tab, Tab::Mirrors | Tab::Hooks) && !app.filter.text.is_empty() {
-                true => "clear filter",
-                false => "quit",
-            };
-        spans.push(Span::styled(
-            " esc",
-            Style::default().fg(paint(app, ColorKey::Key)),
-        ));
-        spans.push(styled(app, ColorKey::Muted, format!(" {esc_label}")));
-    }
+    // The pinned keys always show; the others give way on narrow terminals.
+    let width = |(key, label): &(&str, &str)| key.chars().count() + label.chars().count() + 2;
+    let mut free = (area.width as usize).saturating_sub(pinned.iter().map(width).sum());
+    let fitting = items.into_iter().take_while(|item| {
+        let fits = width(item) <= free;
+        free = free.saturating_sub(width(item));
+        fits
+    });
+    let spans: Vec<Span> = fitting
+        .collect::<Vec<_>>()
+        .into_iter()
+        .chain(pinned)
+        .flat_map(|(key, label)| {
+            [
+                styled(app, ColorKey::Key, format!(" {key}")),
+                styled(app, ColorKey::Muted, format!(" {label}")),
+            ]
+        })
+        .collect();
     frame.render_widget(
         Paragraph::new(Line::from(spans)).alignment(Alignment::Left),
         area,
@@ -1281,7 +1281,12 @@ fn reader_overlay(
         })
         .collect();
     let block = overlay_block(app, &format!("{title} — ↑↓/pgup/pgdn scrolls, esc closes"));
-    frame.render_widget(Paragraph::new(shown).block(block), popup);
+    frame.render_widget(
+        Paragraph::new(shown)
+            .wrap(Wrap { trim: false })
+            .block(block),
+        popup,
+    );
     frame.render_stateful_widget(
         Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .style(Style::default().fg(paint(app, ColorKey::ScrollbarThumb))),

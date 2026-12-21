@@ -510,12 +510,20 @@ fn dispatch(cli: Cli) -> Result<i32, String> {
         }
         Cmd::Release { pr, dry_run, yes } => {
             let github = crate_gh();
-            let chosen_pr = match pr {
-                Some(number) => number,
-                None => select_open_pr(&root, &ui, github.as_ref())?,
+            let unfinished = match pr {
+                Some(_) => None,
+                None => release_flow::plan_unfinished_release(&root, &git, github.as_ref())?,
             };
-            let plan =
-                release_flow::plan_release(&root, chosen_pr, today(), &git, github.as_ref())?;
+            let plan = match unfinished {
+                Some(plan) => plan,
+                None => {
+                    let number = match pr {
+                        Some(number) => number,
+                        None => select_open_pr(&root, &ui, github.as_ref())?,
+                    };
+                    release_flow::plan_release(&root, number, today(), &git, github.as_ref())?
+                }
+            };
             headless::network::print_release_plan(&ui, &plan);
             if dry_run {
                 ui.out("dry run: nothing merged or released");

@@ -6,8 +6,8 @@ use std::path::Path;
 use chrono::NaiveDate;
 
 use crate::domain::release::{
-    CalVer, CatalogCommit, is_work_branch, merge_commit_subject, pr_title, prepend_changelog,
-    render_changelog_section, render_pr_body, render_release_notes,
+    CalVer, CatalogCommit, is_work_branch, merge_commit_subject, parse_merge_commit_subject,
+    pr_title, prepend_changelog, render_changelog_section, render_pr_body, render_release_notes,
 };
 use crate::infra::fs as files;
 use crate::infra::git::GitOps;
@@ -41,6 +41,8 @@ pub struct ReleasePlan {
     pub commit_subjects: Vec<String>,
     pub changelog_section: String,
     pub release_notes: String,
+    /// Set when the PR is already merged and only the tag and GitHub Release are missing.
+    pub merged_sha: Option<String>,
 }
 
 /// Result of executing a Mode 4B [`ReleasePlan`].
@@ -124,6 +126,36 @@ pub fn open_release_prs(root: &Path, github: &dyn GitHubApi) -> Result<Vec<PullR
     github.open_prs(root, "main")
 }
 
+/// Finds a release that was merged into `main` but never tagged, because an earlier run failed
+/// in between. Only the newest release merge counts, so old deleted tags are left alone.
+pub fn plan_unfinished_release(
+    root: &Path,
+    git: &dyn GitOps,
+    github: &dyn GitHubApi,
+) -> Result<Option<ReleasePlan>, String> {
+    let tags = git.tags(root)?;
+    let latest = git
+        .recent_main_commits(root)?
+        .into_iter()
+        .find_map(|(sha, subject)| parse_merge_commit_subject(&subject).map(|found| (sha, found)));
+    let Some((sha, (version, pr_number))) = latest else {
+        return Ok(None);
+    };
+    if tags.contains(&version.to_string()) {
+        return Ok(None);
+    }
+    let pr = github.pr_details(root, pr_number)?;
+    let commit_subjects = pr.commit_subjects.clone();
+    Ok(Some(ReleasePlan {
+        changelog_section: render_changelog_section(&version, &commit_subjects),
+        release_notes: render_release_notes(&version, &commit_subjects),
+        pr,
+        version,
+        commit_subjects,
+        merged_sha: Some(sha),
+    }))
+}
+
 /// Validates a selected open PR, checks conflict state, computes `vYYYY.MM.DD.N` on `main`, and
 /// prepares the rendered `CHANGELOG.md` and release notes preview.
 pub fn plan_release(
@@ -140,6 +172,18 @@ pub fn plan_release(
         );
     }
 
+    // An untagged release would hand its version out twice, so it goes first.
+    if let Some(unfinished) = plan_unfinished_release(root, git, github)? {
+        if unfinished.pr.number == pr_number {
+            return Ok(unfinished);
+        }
+        return Err(format!(
+            "release {} was merged but never published; finish it first with \
+             `harness-tui release --pr {}`",
+            unfinished.version, unfinished.pr.number
+        ));
+    }
+
     let pr = github.pr_details(root, pr_number)?;
     if pr.base_ref != "main" {
         return Err(format!(
@@ -154,14 +198,23 @@ pub fn plan_release(
         ));
     }
 
-    let existing_tags = git.tags(root)?;
-    let version = CalVer::next_for_date(today, &existing_tags);
-
     let commit_subjects = if !pr.commit_subjects.is_empty() {
         pr.commit_subjects.clone()
     } else {
         git.commit_subjects_since(root, "main")?
     };
+
+    // A failed earlier run may have left its release commit on the branch: keep that version.
+    let existing_tags = git.tags(root)?;
+    let version = commit_subjects
+        .iter()
+        .rev()
+        .find_map(|subject| match CatalogCommit::parse_subject(subject) {
+            Some(CatalogCommit::Release { version }) => Some(version),
+            _ => None,
+        })
+        .filter(|version| !existing_tags.contains(&version.to_string()))
+        .unwrap_or_else(|| CalVer::next_for_date(today, &existing_tags));
 
     let changelog_section = render_changelog_section(&version, &commit_subjects);
     let release_notes = render_release_notes(&version, &commit_subjects);
@@ -172,6 +225,7 @@ pub fn plan_release(
         commit_subjects,
         changelog_section,
         release_notes,
+        merged_sha: None,
     })
 }
 
@@ -182,6 +236,9 @@ pub fn plan_release(
 /// 4. Approves the PR when authored by a different GitHub user.
 /// 5. Merges via merge commit (`--merge --delete-branch --match-head-commit`).
 /// 6. Syncs local `main`, tags and creates GitHub Release Notes on `main`.
+///
+/// Every step can fail and be retried: planning again reuses the release commit already on the
+/// branch, and a merged but untagged release skips straight to step 6.
 pub fn execute_release(
     root: &Path,
     plan: &ReleasePlan,
@@ -189,25 +246,46 @@ pub fn execute_release(
     github: &dyn GitHubApi,
     progress: &mut dyn FnMut(&str),
 ) -> Result<ReleaseOutcome, String> {
+    if git.is_dirty(root)? {
+        return Err("working tree has uncommitted changes; commit or clean them first".to_string());
+    }
+
+    let approved = match plan.merged_sha {
+        Some(_) => false,
+        None => merge_release_pr(root, plan, git, github, progress)?,
+    };
+
+    progress("syncing local `main`...");
+    let main_sha = git.sync_main(root)?;
+    let merge_sha = plan.merged_sha.clone().unwrap_or(main_sha);
+
+    let tag_name = plan.version.to_string();
+    progress(&format!("creating tag `{tag_name}` and GitHub Release..."));
+    let release_url =
+        github.create_release(root, &tag_name, &merge_sha, &tag_name, &plan.release_notes)?;
+    let _ = git.tags(root);
+
+    Ok(ReleaseOutcome {
+        version: plan.version,
+        pr_number: plan.pr.number,
+        merge_sha,
+        release_url,
+        approved,
+    })
+}
+
+/// Steps 1-5 of [`execute_release`]. Returns whether the PR was approved here.
+fn merge_release_pr(
+    root: &Path,
+    plan: &ReleasePlan,
+    git: &dyn GitOps,
+    github: &dyn GitHubApi,
+    progress: &mut dyn FnMut(&str),
+) -> Result<bool, String> {
     progress(&format!("checking out `{}`...", plan.pr.head_ref));
     git.checkout_pr_branch(root, &plan.pr.head_ref)?;
 
-    let changelog_path = root.join("CHANGELOG.md");
-    let existing = std::fs::read_to_string(&changelog_path).ok();
-    let updated_changelog =
-        prepend_changelog(existing.as_deref(), &plan.version, &plan.commit_subjects);
-    files::write_atomic(&changelog_path, &updated_changelog).map_err(|e| e.to_string())?;
-
-    let commit_subject = CatalogCommit::Release {
-        version: plan.version,
-    }
-    .subject();
-    progress(&format!("committing CHANGELOG.md (`{commit_subject}`)..."));
-    let changelog_head_sha =
-        git.stage_and_commit(root, &["CHANGELOG.md".to_string()], &commit_subject)?;
-
-    progress(&format!("pushing `{}`...", plan.pr.head_ref));
-    git.push_branch(root, &plan.pr.head_ref)?;
+    let head_sha = commit_and_push_changelog(root, plan, git, progress)?;
 
     let viewer = github.viewer_login(root).unwrap_or_default();
     let approved = if !viewer.is_empty() && !plan.pr.author.is_empty() && viewer != plan.pr.author {
@@ -223,24 +301,54 @@ pub fn execute_release(
         "merging PR #{} into `main` and deleting remote `{}`...",
         plan.pr.number, plan.pr.head_ref
     ));
-    github.merge_pr(root, plan.pr.number, &changelog_head_sha, &merge_subject)?;
+    github.merge_pr(root, plan.pr.number, &head_sha, &merge_subject)?;
+    Ok(approved)
+}
 
-    progress("syncing local `main`...");
-    let merge_sha = git.sync_main(root)?;
+/// Commits and pushes the changelog, undoing its own commit when either step fails so a retry
+/// starts clean. Returns the head to merge; an up-to-date changelog needs no new commit.
+fn commit_and_push_changelog(
+    root: &Path,
+    plan: &ReleasePlan,
+    git: &dyn GitOps,
+    progress: &mut dyn FnMut(&str),
+) -> Result<String, String> {
+    let path = root.join("CHANGELOG.md");
+    let existing = std::fs::read_to_string(&path).ok();
+    let updated = prepend_changelog(existing.as_deref(), &plan.version, &plan.commit_subjects);
+    if existing.as_ref() == Some(&updated) {
+        return git.head_sha(root);
+    }
+    files::write_atomic(&path, &updated).map_err(|e| e.to_string())?;
 
-    let tag_name = plan.version.to_string();
-    progress(&format!("creating tag `{tag_name}` and GitHub Release..."));
-    let release_url =
-        github.create_release(root, &tag_name, &merge_sha, &tag_name, &plan.release_notes)?;
-    let _ = git.tags(root);
-
-    Ok(ReleaseOutcome {
+    let subject = CatalogCommit::Release {
         version: plan.version,
-        pr_number: plan.pr.number,
-        merge_sha,
-        release_url,
-        approved,
-    })
+    }
+    .subject();
+    progress(&format!("committing CHANGELOG.md (`{subject}`)..."));
+    let sha = match git.stage_and_commit(root, &["CHANGELOG.md".to_string()], &subject) {
+        Ok(sha) => sha,
+        Err(error) => {
+            let unstaged = git.unstage(root, "CHANGELOG.md");
+            let restored = match &existing {
+                Some(text) => files::write_atomic(&path, text).map_err(|e| e.to_string()),
+                None => std::fs::remove_file(&path).map_err(|e| e.to_string()),
+            };
+            return Err(match unstaged.and(restored) {
+                Ok(()) => error,
+                Err(cleanup) => format!("{error}\nCHANGELOG.md was left modified: {cleanup}"),
+            });
+        }
+    };
+
+    progress(&format!("pushing `{}`...", plan.pr.head_ref));
+    if let Err(error) = git.push_branch(root, &plan.pr.head_ref) {
+        return Err(match git.reset_last_commit(root) {
+            Ok(()) => error,
+            Err(cleanup) => format!("{error}\nthe release commit was left unpushed: {cleanup}"),
+        });
+    }
+    Ok(sha)
 }
 
 #[cfg(test)]
@@ -373,5 +481,101 @@ mod tests {
         let outcome = execute_release(dir.path(), &plan, &git, &github, &mut |_| {}).unwrap();
         assert!(outcome.approved);
         assert_eq!(github.workflow.lock().unwrap().approved, vec![31]);
+    }
+
+    fn release_pr() -> PullRequest {
+        PullRequest {
+            number: 40,
+            title: "chore(catalog): updates from feat/20261202".to_string(),
+            head_ref: "feat/20261202".to_string(),
+            base_ref: "main".to_string(),
+            head_sha: String::new(),
+            author: "alice".to_string(),
+            mergeable: Mergeability::Mergeable,
+            url: "https://example.com/pull/40".to_string(),
+            commit_subjects: vec!["feat(mirror): add a/b@v1.0.0".to_string()],
+        }
+    }
+
+    #[test]
+    fn failed_merge_resumes_with_the_same_version_and_a_single_changelog_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = FakeGit::new("main");
+        let mut github = FakeGitHub::default()
+            .with_viewer("alice")
+            .with_pr(release_pr())
+            .unreachable("merge", "review required");
+
+        let plan = plan_release(dir.path(), 40, dec2(), &git, &github).unwrap();
+        let error = execute_release(dir.path(), &plan, &git, &github, &mut |_| {}).unwrap_err();
+        assert_eq!(error, "review required");
+        assert_eq!(git.with_state(|s| s.commits.len()), 1);
+
+        // GitHub now lists the pushed release commit; the retry happens a day later.
+        github.failing.clear();
+        github.workflow.lock().unwrap().prs[0]
+            .commit_subjects
+            .push("chore(release): v2026.12.02.1".to_string());
+        let dec3 = dec2().succ_opt().unwrap();
+        let plan = plan_release(dir.path(), 40, dec3, &git, &github).unwrap();
+        assert_eq!(plan.version.to_string(), "v2026.12.02.1");
+        let head = git.head_sha(dir.path()).unwrap();
+        execute_release(dir.path(), &plan, &git, &github, &mut |_| {}).unwrap();
+        let wf = github.workflow.lock().unwrap();
+        assert_eq!(wf.merged[0].1, head, "no second changelog commit");
+        assert_eq!(wf.created_releases[0].0, "v2026.12.02.1");
+    }
+
+    #[test]
+    fn failed_push_undoes_the_changelog_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = FakeGit::new("main");
+        git.with_state(|s| s.push_error = Some("rejected".to_string()));
+        let github = FakeGitHub::default().with_pr(release_pr());
+        let plan = plan_release(dir.path(), 40, dec2(), &git, &github).unwrap();
+        let error = execute_release(dir.path(), &plan, &git, &github, &mut |_| {}).unwrap_err();
+        assert_eq!(error, "rejected");
+        assert!(git.with_state(|s| s.commits.is_empty()));
+        assert!(github.workflow.lock().unwrap().merged.is_empty());
+    }
+
+    #[test]
+    fn merged_but_unpublished_release_is_finished_before_any_other() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = FakeGit::new("main");
+        let mut github = FakeGitHub::default()
+            .with_viewer("alice")
+            .with_pr(release_pr())
+            .with_pr(PullRequest {
+                number: 41,
+                ..release_pr()
+            })
+            .unreachable("release", "HTTP 502");
+        let plan = plan_release(dir.path(), 40, dec2(), &git, &github).unwrap();
+        execute_release(dir.path(), &plan, &git, &github, &mut |_| {}).unwrap_err();
+
+        github.failing.clear();
+        git.with_state(|s| {
+            s.main_commits = vec![
+                ("later".to_string(), "chore: unrelated".to_string()),
+                (
+                    "merge40".to_string(),
+                    "chore(release): v2026.12.02.1 (#40)".to_string(),
+                ),
+            ];
+        });
+        let error = plan_release(dir.path(), 41, dec2(), &git, &github).unwrap_err();
+        assert!(error.contains("--pr 40"), "{error}");
+
+        let plan = plan_release(dir.path(), 40, dec2(), &git, &github).unwrap();
+        let outcome = execute_release(dir.path(), &plan, &git, &github, &mut |_| {}).unwrap();
+        assert_eq!(outcome.merge_sha, "merge40");
+        assert_eq!(github.workflow.lock().unwrap().merged.len(), 1);
+
+        git.with_state(|s| s.tags = vec!["v2026.12.02.1".to_string()]);
+        assert_eq!(
+            plan_unfinished_release(dir.path(), &git, &github).unwrap(),
+            None
+        );
     }
 }

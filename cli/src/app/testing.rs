@@ -118,6 +118,7 @@ pub(crate) mod fakes {
         pub prs: Vec<PullRequest>,
         pub approved: Vec<u64>,
         pub merged: Vec<(u64, String, String)>,
+        pub merged_prs: Vec<PullRequest>,
         pub edited: Vec<(u64, String, String)>,
         pub created_releases: Vec<(String, String, String, String)>,
         pub next_pr_number: u64,
@@ -130,6 +131,7 @@ pub(crate) mod fakes {
                 prs: Vec::new(),
                 approved: Vec::new(),
                 merged: Vec::new(),
+                merged_prs: Vec::new(),
                 edited: Vec::new(),
                 created_releases: Vec::new(),
                 next_pr_number: 10,
@@ -314,11 +316,10 @@ pub(crate) mod fakes {
         }
 
         fn pr_details(&self, _root: &Path, number: u64) -> Result<PullRequest, String> {
-            self.workflow
-                .lock()
-                .unwrap()
-                .prs
+            let wf = self.workflow.lock().unwrap();
+            wf.prs
                 .iter()
+                .chain(&wf.merged_prs)
                 .find(|pr| pr.number == number)
                 .cloned()
                 .ok_or_else(|| format!("no open PR #{number}"))
@@ -403,6 +404,9 @@ pub(crate) mod fakes {
             expected_head_sha: &str,
             subject: &str,
         ) -> Result<(), String> {
+            if let Some(error) = self.failing.get("merge") {
+                return Err(error.clone());
+            }
             let mut wf = self.workflow.lock().unwrap();
             let Some(idx) = wf.prs.iter().position(|pr| pr.number == number) else {
                 return Err(format!("no open PR #{number}"));
@@ -413,7 +417,8 @@ pub(crate) mod fakes {
                     wf.prs[idx].head_sha
                 ));
             }
-            wf.prs.remove(idx);
+            let pr = wf.prs.remove(idx);
+            wf.merged_prs.push(pr);
             wf.merged
                 .push((number, expected_head_sha.to_string(), subject.to_string()));
             Ok(())
@@ -427,6 +432,9 @@ pub(crate) mod fakes {
             title: &str,
             notes: &str,
         ) -> Result<String, String> {
+            if let Some(error) = self.failing.get("release") {
+                return Err(error.clone());
+            }
             let mut wf = self.workflow.lock().unwrap();
             wf.created_releases.push((
                 tag.to_string(),

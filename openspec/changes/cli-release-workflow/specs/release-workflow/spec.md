@@ -94,3 +94,15 @@ The `Finalize branch` command palette action and `harness-tui pr` subcommand SHA
 #### Scenario: Conflicting PR blocked from release
 - **WHEN** the user selects an open PR whose GitHub mergeability state indicates conflicts with `main`
 - **THEN** the tool aborts before pushing a changelog commit or merging and reports the conflict
+
+#### Scenario: Local PR branch has unpushed commits
+- **WHEN** the user confirms a release and the local PR branch has commits that are not on `origin`
+- **THEN** the tool aborts before switching branches and keeps those commits untouched
+
+#### Scenario: Retrying after a failed approval or merge
+- **WHEN** a previous run pushed `chore(release): vYYYY.MM.DD.N` to the PR branch but the PR was not merged
+- **THEN** the retry reuses that version and does not add a duplicate changelog commit
+
+#### Scenario: Merged release was never published
+- **WHEN** the newest release merge on `main` has no matching tag
+- **THEN** the tool offers to publish its tag and GitHub Release before releasing any other PR

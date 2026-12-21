@@ -18,6 +18,20 @@ pub struct Output {
 }
 
 impl Output {
+    /// Everything the process said, for failures whose cause is rarely on the
+    /// first line (Git hooks print every check they ran).
+    pub fn details(&self) -> String {
+        let text = [self.stderr.trim(), self.stdout.trim()]
+            .into_iter()
+            .filter(|text| !text.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
+        match text.is_empty() {
+            true => self.problem(),
+            false => text,
+        }
+    }
+
     /// The first problem line, for error messages.
     pub fn problem(&self) -> String {
         let line = self
@@ -88,6 +102,9 @@ mod tests {
         let out = run(None, "sh", &["-c", "echo boom >&2; exit 3"]).expect("sh");
         assert!(!out.ok);
         assert_eq!(out.problem(), "boom");
+
+        let out = run(None, "sh", &["-c", "echo first >&2; echo cause; exit 1"]).expect("sh");
+        assert_eq!(out.details(), "first\ncause");
     }
 
     #[test]

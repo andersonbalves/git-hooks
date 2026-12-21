@@ -204,13 +204,19 @@ pub fn print_release_plan(ui: &Ui, plan: &crate::app::release_flow::ReleasePlan)
             plan.version, plan.pr.number, plan.pr.head_ref, plan.pr.author
         ),
     ));
-    ui.out(&format!(
-        "commit: {}",
-        ui.paint(
-            ColorKey::Warning,
-            &format!("chore(release): {}", plan.version)
-        )
-    ));
+    match &plan.merged_sha {
+        Some(sha) => ui.out(&format!(
+            "resuming: PR already merged at {}; only the tag and GitHub Release are missing",
+            &sha[..sha.len().min(12)]
+        )),
+        None => ui.out(&format!(
+            "commit: {}",
+            ui.paint(
+                ColorKey::Warning,
+                &format!("chore(release): {}", plan.version)
+            )
+        )),
+    }
     ui.out("");
     for line in plan.changelog_section.lines() {
         ui.out(line);

@@ -101,7 +101,7 @@ impl Action {
     pub fn label(self) -> &'static str {
         match self {
             Self::Quit => "quit",
-            Self::CloseOrClear => "back / quit",
+            Self::CloseOrClear => "back",
             Self::Help => "help",
             Self::Palette => "palette",
             Self::TabMirrors => "mirrors tab",
@@ -161,6 +161,7 @@ impl Action {
         if self.key().is_empty() {
             return false;
         }
+        // Help, palette and quit are pinned by the footer itself.
         !matches!(
             self,
             Self::CursorDown
@@ -180,6 +181,8 @@ impl Action {
                 | Self::EditManifest
                 | Self::OpenUpstream
                 | Self::ThemePicker
+                | Self::Help
+                | Self::Palette
                 | Self::Quit
         )
     }
