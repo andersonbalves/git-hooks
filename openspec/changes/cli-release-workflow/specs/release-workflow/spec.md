@@ -7,7 +7,7 @@ Orchestrates trunk-based catalog maintenance, atomic commits, pull request prepa
 ## ADDED Requirements
 
 ### Requirement: Single-target bump replaces batch updates
-The CLI and TUI MUST NOT expose an `update all` batch action (`ctrl-u` or unfiltered multi-mirror `update`) and SHALL instead provide a single-mirror `bump` action (`ctrl-b` in the TUI and `harness-tui bump <selector>` headlessly).
+The CLI and TUI MUST NOT expose an `update all` action that puts several mirrors in one commit (`ctrl-u` or unfiltered multi-mirror `update`) and SHALL instead provide a single-mirror `bump` action (`ctrl-b` in the TUI and `harness-tui bump <selector>` headlessly).
 
 #### Scenario: User invokes bump without a target or with multiple targets
 - **WHEN** a user runs `harness-tui bump` without specifying a single mirror selector
@@ -16,6 +16,24 @@ The CLI and TUI MUST NOT expose an `update all` batch action (`ctrl-u` or unfilt
 #### Scenario: TUI keybindings omit update all
 - **WHEN** the user opens the TUI footer, help overlay, or command palette
 - **THEN** `update all` (`ctrl-u`) is absent and `bump` (`ctrl-b`) is bound for the selected mirror
+
+### Requirement: Sequential bump queue
+The TUI SHALL provide a bump queue (`ctrl-a`) that lists every outdated mirror for a single review and then bumps the accepted ones in sequence, creating one commit per mirror.
+
+#### Scenario: A mirror in the queue fails
+- **WHEN** a mirror cannot be downloaded, verified or committed
+- **THEN** the queue stops there, keeps the commits already created, and reports the failure and the mirrors not started
+
+#### Scenario: User stops the queue
+- **WHEN** the user presses `esc` while the queue runs
+- **THEN** the current mirror is finished and no other mirror is started
+
+### Requirement: Release tab with a suggested next step
+The TUI SHALL provide a Release tab showing the commits ahead of `main` and which are not pushed, the open PRs, the next version and its changelog preview, and SHALL run the single next step on `enter` through the existing preview and confirmation.
+
+#### Scenario: Commits are not pushed
+- **WHEN** the `feat/*` branch has commits that are not on `origin`
+- **THEN** the suggested step is to push and open or update the PR, not to release
 
 ### Requirement: Fast-path bump preview with inline tag override
 When `ctrl-b` is triggered on a mirror in the TUI, the interface SHALL automatically check upstream if no check result is cached, open directly on the preview for the recommended target showing proposed pin updates and the exact commit message, and allow switching to another upstream tag before confirming.
@@ -34,6 +52,14 @@ Before creating any catalog commit, the CLI and TUI MUST ensure HEAD is on a `fe
 #### Scenario: Starting a bump from clean main
 - **WHEN** the user confirms a mirror bump while on a clean `main` branch on `2026-12-02`
 - **THEN** the tool creates or checks out `feat/20261202`, applies the bump, rebuilds outputs, verifies the catalog, and commits
+
+#### Scenario: Local main is behind origin
+- **WHEN** the user confirms a mutation on a local `main` that is behind `origin/main`
+- **THEN** the tool creates the work branch from `origin/main`, changes no file, and asks the user to review the operation again
+
+#### Scenario: Bump fails to download or sync
+- **WHEN** a bump fails before the catalog is rebuilt
+- **THEN** the tool restores `mirrors.yaml` and the mirror's directory, leaving the working tree clean
 
 #### Scenario: Continuing work on an existing feature branch
 - **WHEN** the user performs another catalog mutation while already on `feat/20261201`

@@ -52,6 +52,13 @@ pub fn user_config_path() -> Option<PathBuf> {
         .map(|dirs| dirs.config_dir().join("config.toml"))
 }
 
+/// Where the last upstream checks of the repository at `root` are remembered.
+pub fn check_cache_path(root: &Path) -> Option<PathBuf> {
+    let id = super::fs::sha256_hex(root.to_string_lossy().as_bytes());
+    directories::ProjectDirs::from("", "", "harness-tui")
+        .map(|dirs| dirs.cache_dir().join(format!("checks-{}.json", &id[..16])))
+}
+
 /// A path shown relative to `root` when it is inside it, else as given.
 pub fn display(path: &Path, root: &Path) -> String {
     path.strip_prefix(root)

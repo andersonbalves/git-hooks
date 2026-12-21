@@ -8,6 +8,9 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use crate::app::check::MirrorCheck;
+use crate::app::check_cache::{self, CheckedMirror};
+use crate::app::release_flow::ReleaseOverview;
+use crate::app::update::UpdatePlan;
 use crate::domain::catalog::{Catalog, Mirror};
 use crate::domain::check::Decision;
 use crate::domain::finding::Finding;
@@ -17,22 +20,24 @@ use crate::domain::policy::Export;
 use crate::infra::user_config::Symbols;
 use crate::theme::Theme;
 
-/// The three tabs.
+/// The tabs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Mirrors,
     Hooks,
     Doctor,
+    Release,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 3] = [Tab::Mirrors, Tab::Hooks, Tab::Doctor];
+    pub const ALL: [Tab; 4] = [Tab::Mirrors, Tab::Hooks, Tab::Doctor, Tab::Release];
 
     pub fn title(self) -> &'static str {
         match self {
             Self::Mirrors => "Mirrors",
             Self::Hooks => "Hooks",
             Self::Doctor => "Doctor",
+            Self::Release => "Release",
         }
     }
 }
@@ -85,6 +90,12 @@ pub enum Overlay {
         lines: Vec<String>,
         scroll: usize,
         action: PendingAction,
+    },
+    /// Review the outdated mirrors before bumping them one commit at a time.
+    BumpQueue {
+        /// Each plan, and whether it takes part.
+        items: Vec<(UpdatePlan, bool)>,
+        cursor: usize,
     },
     /// Choose an open PR targeting `main` for `Generate Release`.
     PrPicker {
@@ -268,7 +279,11 @@ pub struct App {
 
     pub catalog: Option<Catalog>,
     pub export: Option<Export>,
-    pub checks: HashMap<Slug, MirrorCheck>,
+    pub checks: HashMap<Slug, CheckedMirror>,
+    /// Where checks are remembered; `None` keeps them in memory only.
+    pub check_cache: Option<PathBuf>,
+    /// Unix seconds, set by the loop so views need no clock.
+    pub now: i64,
     pub doctor: Option<Vec<Finding>>,
 
     pub tab: Tab,
@@ -276,6 +291,11 @@ pub struct App {
     pub hooks: ListState,
     pub doctor_cursor: usize,
     pub doctor_offset: usize,
+    pub release: Option<ReleaseOverview>,
+    pub release_loading: bool,
+    /// Identifies the latest refresh, so answers to older ones are ignored.
+    pub release_generation: u64,
+    pub release_scroll: usize,
     /// Shared live filter across Mirrors and Hooks: typing appends directly.
     pub filter: Input,
 
@@ -286,6 +306,8 @@ pub struct App {
     pub hooks_collapsed: HashSet<String>,
     pub log: Vec<String>,
     pub busy: Option<Busy>,
+    /// Set while a bump queue runs; storing `true` stops it before the next mirror.
+    pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     pub should_quit: bool,
     pub notice: Option<(String, crate::theme::ColorKey)>,
     /// Terminal rows, for page scrolling; set by the loop each frame.
@@ -342,18 +364,25 @@ impl App {
             catalog: None,
             export: None,
             checks: HashMap::new(),
+            check_cache: None,
+            now: 0,
             doctor: None,
             tab: Tab::Mirrors,
             mirrors: ListState::default(),
             hooks: ListState::default(),
             doctor_cursor: 0,
             doctor_offset: 0,
+            release: None,
+            release_loading: false,
+            release_generation: 0,
+            release_scroll: 0,
             filter: Input::default(),
             overlay: Overlay::None,
             overlay_stack: Vec::new(),
             hooks_collapsed: HashSet::new(),
             log: Vec::new(),
             busy: None,
+            cancel: None,
             should_quit: false,
             notice: None,
             viewport: 30,
@@ -367,18 +396,81 @@ impl App {
     pub fn reload(&mut self) -> Result<(), String> {
         let catalog = crate::app::load::catalog(&self.root).map_err(|error| error.to_string())?;
         let export = crate::domain::policy::export(&catalog);
+        let selected = self.operation_target();
         let checks = self
             .checks
-            .iter()
-            .filter(|(slug, _)| catalog.mirror(slug).is_some())
-            .map(|(slug, check)| (slug.clone(), check.clone()))
+            .drain()
+            .filter_map(|(slug, checked)| Some((checked.revalidate(catalog.mirror(&slug)?)?, slug)))
+            .map(|(checked, slug)| (slug, checked))
             .collect();
         self.catalog = Some(catalog);
         self.export = Some(export);
         self.checks = checks;
+        self.select_mirror(selected.as_ref());
         self.clamp_cursors();
         self.doctor = None;
         Ok(())
+    }
+
+    /// Keeps the cursor on a mirror after the list changed order.
+    fn select_mirror(&mut self, slug: Option<&Slug>) {
+        let index = self
+            .filtered_mirrors()
+            .iter()
+            .position(|row| Some(&row.mirror.slug) == slug);
+        if let Some(index) = index {
+            self.mirrors.cursor = index;
+        }
+    }
+
+    /// Takes the checks remembered from earlier sessions that still apply.
+    pub fn load_remembered_checks(&mut self) {
+        let (Some(path), Some(catalog)) = (&self.check_cache, &self.catalog) else {
+            return;
+        };
+        for checked in check_cache::load(path) {
+            if let Some(mirror) = catalog.mirror(&checked.check.slug)
+                && let Some(checked) = checked.revalidate(mirror)
+            {
+                self.checks.insert(mirror.slug.clone(), checked);
+            }
+        }
+    }
+
+    /// Stores fresh answers from upstream and remembers them.
+    pub fn record_checks(&mut self, checks: Vec<MirrorCheck>) {
+        let selected = self.operation_target();
+        for check in checks {
+            if let Some(mirror) = self.catalog.as_ref().and_then(|c| c.mirror(&check.slug)) {
+                let checked = CheckedMirror::new(check, mirror, self.now);
+                self.checks.insert(checked.check.slug.clone(), checked);
+            }
+        }
+        self.select_mirror(selected.as_ref());
+        if let Some(path) = &self.check_cache
+            && let Err(error) = check_cache::save(path, self.checks.values())
+        {
+            self.log_line(format!("checks not remembered: {error}"));
+        }
+    }
+
+    /// How long ago `at` was, for people.
+    pub fn age(&self, at: i64) -> String {
+        match self.now.saturating_sub(at) {
+            ..60 => "just now".to_string(),
+            seconds @ 60..3600 => format!("{}m ago", seconds / 60),
+            seconds @ 3600..86400 => format!("{}h ago", seconds / 3600),
+            seconds => format!("{}d ago", seconds / 86400),
+        }
+    }
+
+    /// Folds every category of the hooks tree: the view a session starts with.
+    pub fn fold_categories(&mut self) {
+        if let Some(catalog) = &self.catalog {
+            self.hooks_collapsed
+                .extend(catalog.sources.iter().map(|source| source.category.clone()));
+        }
+        self.clamp_cursors();
     }
 
     pub fn clamp_cursors(&mut self) {
@@ -411,7 +503,8 @@ impl App {
         }
     }
 
-    /// The visible mirror rows, after the filter, alphabetical by slug.
+    /// The visible mirror rows after the filter: outdated ones first, then
+    /// alphabetical by slug.
     pub fn filtered_mirrors(&self) -> Vec<MirrorRow<'_>> {
         let Some(catalog) = &self.catalog else {
             return Vec::new();
@@ -421,7 +514,10 @@ impl App {
             .iter()
             .filter(|mirror| self.filter.matches(mirror.slug.as_str()))
             .map(|mirror| MirrorRow {
-                status: self.checks.get(&mirror.slug).map(|check| &check.status),
+                status: self
+                    .checks
+                    .get(&mirror.slug)
+                    .map(|checked| &checked.check.status),
                 exported: mirror
                     .source
                     .and_then(|source| {
@@ -433,7 +529,10 @@ impl App {
                 mirror,
             })
             .collect();
-        rows.sort_by(|a, b| a.mirror.slug.cmp(&b.mirror.slug));
+        rows.sort_by_key(|row| {
+            let outdated = matches!(row.status, Some(Decision::UpdateAvailable { .. }));
+            (!(outdated && row.mirror.entry.enabled), &row.mirror.slug)
+        });
         rows
     }
 
@@ -768,20 +867,6 @@ impl App {
         self.selected_mirror().map(|mirror| mirror.slug.clone())
     }
 
-    /// Mirrors marked with space, falling back to the one under the cursor.
-    pub fn marked_or_selected(&self) -> Vec<Slug> {
-        self.selected_mirror()
-            .map(|mirror| vec![mirror.slug.clone()])
-            .unwrap_or_default()
-    }
-
-    pub fn outdated(&self) -> Vec<&MirrorCheck> {
-        self.checks
-            .values()
-            .filter(|check| check.is_outdated())
-            .collect()
-    }
-
     /// Move the cursor of the active list, keeping it on screen.
     pub fn move_cursor(&mut self, by: CursorMove, viewport: usize) {
         let (len, filtering_list) = match self.tab {
@@ -790,6 +875,12 @@ impl App {
             Tab::Doctor => (
                 self.doctor.as_ref().map_or(0, Vec::len),
                 &mut self.doctor_cursor,
+            ),
+            Tab::Release => (
+                self.release
+                    .as_ref()
+                    .map_or(0, |release| release.changelog.lines().count()),
+                &mut self.release_scroll,
             ),
         };
         let cursor = filtering_list;
@@ -861,6 +952,13 @@ pub enum Message {
     OpenPrsLoaded(Vec<crate::infra::github::PullRequest>),
     /// Prepared Mode 4B release preview for `Generate Release`.
     ReleasePreviewReady(Box<crate::app::release_flow::ReleasePlan>),
+    /// Every mirror has a fresh check: review the queue.
+    BumpQueueReady,
+    /// The state of the batch for the Release tab.
+    ReleaseOverview {
+        generation: u64,
+        result: Result<Box<ReleaseOverview>, String>,
+    },
     /// Active open PR number updated for the title bar badge.
     PrUpdated(Option<u64>),
     Done(OpResult),
@@ -951,6 +1049,32 @@ mod tests {
         };
         app.move_cursor(CursorMove::End, 10);
         assert_eq!(app.mirrors.cursor, 0);
+    }
+
+    #[test]
+    fn outdated_mirrors_come_first_and_the_cursor_follows_its_mirror() {
+        let (_dir, mut app) = app();
+        app.now = 10_000;
+        assert_eq!(app.operation_target().unwrap().as_str(), "org/alpha");
+        app.record_checks(vec![MirrorCheck {
+            slug: Slug::parse("org/beta").unwrap(),
+            kind: crate::domain::check::RefKind::Tag,
+            status: Decision::UpdateAvailable {
+                target: "v2.1.0".into(),
+                commit: None,
+                date: None,
+            },
+            latest_release: None,
+        }]);
+        assert_eq!(
+            app.filtered_mirrors()[0].mirror.slug.as_str(),
+            "org/beta",
+            "outdated first"
+        );
+        assert_eq!(app.operation_target().unwrap().as_str(), "org/alpha");
+
+        assert_eq!(app.age(9_990), "just now");
+        assert_eq!(app.age(10_000 - 7_200), "2h ago");
     }
 
     #[test]

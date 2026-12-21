@@ -6,6 +6,7 @@
 pub mod add_remove;
 pub mod build;
 pub mod check;
+pub mod check_cache;
 pub mod commit_flow;
 pub mod diff;
 pub mod doctor;

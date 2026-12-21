@@ -16,6 +16,7 @@ pub enum Action {
     TabMirrors,
     TabHooks,
     TabDoctor,
+    TabRelease,
     NextTab,
     PrevTab,
     CursorDown,
@@ -29,6 +30,7 @@ pub enum Action {
     CheckSelected,
     CheckAll,
     BumpSelected,
+    BumpQueue,
     ShowDiff,
     SyncSelected,
     AddMirror,
@@ -46,6 +48,9 @@ pub enum Action {
     Expand,
     /// Doctor tab: run the checks again.
     DoctorRun,
+    /// Release tab: run the suggested step, or read the state again.
+    NextStep,
+    ReleaseRefresh,
     /// Palette-only workflow actions.
     CommitCatalogChange,
     UndoLastCommit,
@@ -64,6 +69,7 @@ impl Action {
             Self::TabMirrors => "alt-1",
             Self::TabHooks => "alt-2",
             Self::TabDoctor => "alt-3",
+            Self::TabRelease => "alt-4",
             Self::NextTab => "tab",
             Self::PrevTab => "shift-tab",
             Self::CursorDown => "↓",
@@ -77,6 +83,7 @@ impl Action {
             Self::CheckSelected => "ctrl-f",
             Self::CheckAll => "ctrl-r",
             Self::BumpSelected => "ctrl-b",
+            Self::BumpQueue => "ctrl-a",
             Self::ShowDiff => "ctrl-d",
             Self::SyncSelected => "ctrl-s",
             Self::AddMirror => "ctrl-n",
@@ -90,7 +97,8 @@ impl Action {
             Self::DoctorFix => "ctrl-f",
             Self::Collapse => "←",
             Self::Expand => "→",
-            Self::DoctorRun => "ctrl-r",
+            Self::DoctorRun | Self::ReleaseRefresh => "ctrl-r",
+            Self::NextStep => "enter",
             Self::CommitCatalogChange
             | Self::UndoLastCommit
             | Self::FinalizeBranch
@@ -107,6 +115,7 @@ impl Action {
             Self::TabMirrors => "mirrors tab",
             Self::TabHooks => "hooks tab",
             Self::TabDoctor => "doctor tab",
+            Self::TabRelease => "release tab",
             Self::NextTab => "next tab",
             Self::PrevTab => "previous tab",
             Self::CursorDown => "cursor down",
@@ -120,6 +129,7 @@ impl Action {
             Self::CheckSelected => "check selected",
             Self::CheckAll => "check all",
             Self::BumpSelected => "bump",
+            Self::BumpQueue => "bump queue",
             Self::ShowDiff => "diff",
             Self::SyncSelected => "sync",
             Self::AddMirror => "install",
@@ -134,6 +144,8 @@ impl Action {
             Self::Collapse => "fold group",
             Self::Expand => "unfold group",
             Self::DoctorRun => "run checks",
+            Self::NextStep => "next release step",
+            Self::ReleaseRefresh => "refresh",
             Self::CommitCatalogChange => "Commit catalog change",
             Self::UndoLastCommit => "Undo last catalog commit",
             Self::FinalizeBranch => "Finalize branch",
@@ -175,6 +187,7 @@ impl Action {
                 | Self::TabMirrors
                 | Self::TabHooks
                 | Self::TabDoctor
+                | Self::TabRelease
                 | Self::NextTab
                 | Self::PrevTab
                 | Self::CheckSelected
@@ -196,6 +209,7 @@ pub enum Context {
     Mirrors,
     Hooks,
     Doctor,
+    Release,
     /// Palette-only release workflow commands.
     Workflow,
     /// Inside overlays: keys that interact with them.
@@ -211,6 +225,7 @@ pub fn bindings(context: Context) -> Vec<Action> {
             Action::TabMirrors,
             Action::TabHooks,
             Action::TabDoctor,
+            Action::TabRelease,
             Action::Build,
             Action::Help,
             Action::Palette,
@@ -233,6 +248,7 @@ pub fn bindings(context: Context) -> Vec<Action> {
             Action::PageUp,
             Action::ToggleMark,
             Action::BumpSelected,
+            Action::BumpQueue,
             Action::EditMirror,
             Action::AddMirror,
             Action::CheckAll,
@@ -261,6 +277,12 @@ pub fn bindings(context: Context) -> Vec<Action> {
             Action::DoctorRun,
             Action::OpenDetail,
             Action::DoctorFix,
+        ],
+        Context::Release => vec![
+            Action::CursorDown,
+            Action::CursorUp,
+            Action::NextStep,
+            Action::ReleaseRefresh,
         ],
         Context::Workflow => vec![
             Action::CommitCatalogChange,

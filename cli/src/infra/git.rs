@@ -27,11 +27,15 @@ pub trait GitOps: Send + Sync {
         paths: &[String],
         message: &str,
     ) -> Result<String, String>;
+    /// Puts `paths` back as they are in `HEAD`, deleting untracked files inside them.
+    fn restore_paths(&self, root: &Path, paths: &[&str]) -> Result<(), String>;
     /// Removes `rel_path` from the index, leaving the file on disk alone.
     fn unstage(&self, root: &Path, rel_path: &str) -> Result<(), String>;
     fn head_sha(&self, root: &Path) -> Result<String, String>;
     fn ahead_count(&self, root: &Path, base: &str) -> Result<usize, String>;
     fn commit_subjects_since(&self, root: &Path, base: &str) -> Result<Vec<String>, String>;
+    /// How many of the commits ahead of `main` are not on `origin/<branch>` yet.
+    fn unpushed_count(&self, root: &Path, branch: &str) -> Result<usize, String>;
     fn is_head_pushed(&self, root: &Path, branch: &str) -> Result<bool, String>;
     fn reset_last_commit(&self, root: &Path) -> Result<(), String>;
     fn push_branch(&self, root: &Path, branch: &str) -> Result<(), String>;
@@ -138,10 +142,31 @@ impl GitOps for GitCli {
             ));
         }
         let branch_ref = format!("refs/heads/{desired_branch}");
+        if self.has_origin(root) {
+            // Offline, the last known `origin/main` is still the best base.
+            let _ = self.git(root, &["fetch", "origin", "main"]);
+        }
+        // A local `main` with commits of its own is kept as the base.
+        let remote_main = "refs/remotes/origin/main";
+        let behind = self.ref_exists(root, remote_main)
+            && self
+                .git(root, &["merge-base", "--is-ancestor", "HEAD", remote_main])
+                .is_ok();
+        let base = match behind {
+            true => "origin/main",
+            false => "HEAD",
+        };
         if self.ref_exists(root, &branch_ref) {
             self.git(root, &["checkout", desired_branch])?;
+            // Left over from a batch that was already merged: start from the current `main`.
+            if behind && self.ahead_count(root, "main")? == 0 {
+                self.git(root, &["merge", "--ff-only", base])?;
+            }
         } else {
-            self.git(root, &["checkout", "-b", desired_branch])?;
+            self.git(
+                root,
+                &["checkout", "--no-track", "-b", desired_branch, base],
+            )?;
         }
         Ok(desired_branch.to_string())
     }
@@ -161,6 +186,16 @@ impl GitOps for GitCli {
         }
         self.git(root, &["commit", "-m", message])?;
         self.head_sha(root)
+    }
+
+    fn restore_paths(&self, root: &Path, paths: &[&str]) -> Result<(), String> {
+        let mut restore = vec!["restore", "--source=HEAD", "--staged", "--worktree", "--"];
+        restore.extend(paths);
+        self.git(root, &restore)?;
+        let mut clean = vec!["clean", "-fdq", "--"];
+        clean.extend(paths);
+        self.git(root, &clean)?;
+        Ok(())
     }
 
     fn unstage(&self, root: &Path, rel_path: &str) -> Result<(), String> {
@@ -197,6 +232,22 @@ impl GitOps for GitCli {
             .filter(|line| !line.is_empty())
             .map(str::to_string)
             .collect())
+    }
+
+    fn unpushed_count(&self, root: &Path, branch: &str) -> Result<usize, String> {
+        let remote_ref = format!("origin/{branch}");
+        match self.ref_exists(root, &remote_ref) {
+            true => {
+                let out = self.git(
+                    root,
+                    &["rev-list", "--count", &format!("{remote_ref}..HEAD")],
+                )?;
+                out.trim()
+                    .parse()
+                    .map_err(|error| format!("invalid rev-list count: {error}"))
+            }
+            false => self.ahead_count(root, "main"),
+        }
     }
 
     fn is_head_pushed(&self, root: &Path, branch: &str) -> Result<bool, String> {
@@ -415,6 +466,16 @@ impl GitOps for FakeGit {
         Ok(sha)
     }
 
+    fn restore_paths(&self, root: &Path, paths: &[&str]) -> Result<(), String> {
+        let state = self.state.lock().unwrap();
+        for path in paths {
+            if let Some(text) = state.head_files.get(*path) {
+                std::fs::write(root.join(path), text).map_err(|error| error.to_string())?;
+            }
+        }
+        Ok(())
+    }
+
     fn unstage(&self, _root: &Path, _rel_path: &str) -> Result<(), String> {
         Ok(())
     }
@@ -441,6 +502,15 @@ impl GitOps for FakeGit {
             .iter()
             .map(|(_, subject)| subject.clone())
             .collect())
+    }
+
+    fn unpushed_count(&self, _root: &Path, _branch: &str) -> Result<usize, String> {
+        let state = self.state.lock().unwrap();
+        Ok(state
+            .commits
+            .iter()
+            .filter(|(sha, _)| !state.pushed_shas.contains(sha))
+            .count())
     }
 
     fn is_head_pushed(&self, _root: &Path, _branch: &str) -> Result<bool, String> {
@@ -584,6 +654,8 @@ mod tests {
             .unwrap();
         assert_eq!(git.ahead_count(&work, "main").unwrap(), 2);
         assert!(!git.is_head_pushed(&work, "feat/20261202").unwrap());
+        assert_eq!(git.unpushed_count(&work, "feat/20261202").unwrap(), 1);
+        assert_eq!(git.unpushed_count(&work, "feat/never-pushed").unwrap(), 2);
         assert_eq!(
             git.commit_subjects_since(&work, "main").unwrap(),
             vec![
@@ -628,6 +700,68 @@ mod tests {
         git.git(&work, &["branch", "-D", branch]).unwrap();
         git.checkout_pr_branch(&work, branch).unwrap();
         assert_eq!(git.head_sha(&work).unwrap(), unpushed);
+    }
+
+    #[test]
+    fn work_branches_start_from_the_current_remote_main() {
+        let (temp, work) = init_repo_with_origin();
+        let git = GitCli;
+        // Someone else moves `main` on origin.
+        let other = temp.path().join("other");
+        let origin = temp.path().join("origin.git");
+        git.git(
+            temp.path(),
+            &[
+                "clone",
+                "-q",
+                origin.to_str().unwrap(),
+                other.to_str().unwrap(),
+            ],
+        )
+        .unwrap();
+        for (key, value) in [("user.name", "Test"), ("user.email", "test@example.com")] {
+            git.git(&other, &["config", key, value]).unwrap();
+        }
+        let advance = |name: &str| {
+            std::fs::write(other.join(name), "x\n").unwrap();
+            let sha = git.stage_and_commit(&other, &[], "chore: remote").unwrap();
+            git.push_branch(&other, "main").unwrap();
+            sha
+        };
+
+        let first = advance("one.txt");
+        git.ensure_work_branch(&work, "feat/20261202").unwrap();
+        assert_eq!(git.head_sha(&work).unwrap(), first);
+
+        // An already merged branch of the same day catches up as well.
+        let second = advance("two.txt");
+        git.git(&work, &["checkout", "main"]).unwrap();
+        git.ensure_work_branch(&work, "feat/20261202").unwrap();
+        assert_eq!(git.head_sha(&work).unwrap(), second);
+
+        // Local commits on `main` are never left behind.
+        git.git(&work, &["checkout", "main"]).unwrap();
+        std::fs::write(work.join("local.txt"), "x\n").unwrap();
+        let local = git.stage_and_commit(&work, &[], "chore: local").unwrap();
+        git.ensure_work_branch(&work, "feat/20261203").unwrap();
+        assert_eq!(git.head_sha(&work).unwrap(), local);
+    }
+
+    #[test]
+    fn restoring_paths_leaves_the_rest_of_the_tree_alone() {
+        let (_temp, work) = init_repo_with_origin();
+        let git = GitCli;
+        std::fs::create_dir(work.join("mirror")).unwrap();
+        std::fs::write(work.join("mirror/kept"), "old\n").unwrap();
+        git.stage_and_commit(&work, &[], "chore: mirror").unwrap();
+        std::fs::write(work.join("mirrors.yaml"), "changed\n").unwrap();
+        std::fs::remove_file(work.join("mirror/kept")).unwrap();
+        std::fs::write(work.join("mirror/new"), "new\n").unwrap();
+        std::fs::write(work.join("mine.txt"), "mine\n").unwrap();
+
+        git.restore_paths(&work, &["mirrors.yaml", "mirror"])
+            .unwrap();
+        assert_eq!(git.changed_files(&work).unwrap(), vec!["mine.txt"]);
     }
 
     #[test]

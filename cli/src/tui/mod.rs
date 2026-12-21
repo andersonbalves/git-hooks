@@ -5,6 +5,8 @@
 //! `update` applying a message and starting effects. Views are pure.
 
 pub mod keys;
+mod queue;
+mod release;
 pub mod state;
 pub mod views;
 
@@ -60,6 +62,10 @@ pub fn dump_frame(
         crate::infra::user_config::Symbols::Unicode,
     );
     app.reload()?;
+    app.check_cache = paths::check_cache_path(&root);
+    app.now = Local::now().timestamp();
+    app.load_remembered_checks();
+    app.fold_categories();
     refresh_git_state(&mut app);
     app.viewport = 30;
     match tab {
@@ -70,6 +76,15 @@ pub fn dump_frame(
                 &root,
                 app.catalog.as_ref().expect("catalog loaded"),
             ));
+        }
+        Some("release") => {
+            app.tab = Tab::Release;
+            app.release = Some(release_flow::overview(
+                &root,
+                Local::now().date_naive(),
+                &GitCli,
+                &GhApi,
+            )?);
         }
         _ => {}
     }
@@ -100,7 +115,12 @@ fn event_loop(
 
     let mut app = App::new(root.clone(), theme, symbols);
     app.reload()?;
+    app.check_cache = paths::check_cache_path(&root);
+    app.now = Local::now().timestamp();
+    app.load_remembered_checks();
+    app.fold_categories();
     refresh_git_state(&mut app);
+    release::find_open_pr(&app, &sender);
     app.log_line(format!(
         "{} mirrors loaded; ctrl-r checks upstream, ctrl-b bumps selected, f1 shows keys",
         app.catalog
@@ -109,6 +129,7 @@ fn event_loop(
     ));
 
     loop {
+        app.now = Local::now().timestamp();
         app.viewport = terminal
             .size()
             .map(|size| size.height as usize)
@@ -171,7 +192,7 @@ fn update(app: &mut App, message: Message, sender: &mpsc::Sender<Message>) {
             }
         }
         Message::Checks(checks) => {
-            for check in checks {
+            for check in &checks {
                 let symbol = match check.is_outdated() {
                     true => "update available",
                     false => match &check.status {
@@ -181,8 +202,8 @@ fn update(app: &mut App, message: Message, sender: &mpsc::Sender<Message>) {
                     },
                 };
                 app.log_line(format!("{}: {symbol}", check.slug));
-                app.checks.insert(check.slug.clone(), check);
             }
+            app.record_checks(checks);
         }
         Message::DoctorFindings(findings) => {
             let count = findings.len();
@@ -192,14 +213,17 @@ fn update(app: &mut App, message: Message, sender: &mpsc::Sender<Message>) {
             app.log_line(format!("doctor: {count} findings"));
         }
         Message::Text { title, lines } => {
-            app.overlay = Overlay::Reader {
-                title,
-                lines,
-                scroll: 0,
-            };
+            push_overlay(
+                app,
+                Overlay::Reader {
+                    title,
+                    lines,
+                    scroll: 0,
+                },
+            );
         }
         Message::BumpReady { slug, check, tags } => {
-            app.checks.insert(slug.clone(), check.clone());
+            app.record_checks(vec![check.clone()]);
             open_bump_from_check(app, slug, &check, tags);
         }
         Message::TagsLoaded { slug, options } => {
@@ -267,10 +291,14 @@ fn update(app: &mut App, message: Message, sender: &mpsc::Sender<Message>) {
                 action: PendingAction::GenerateRelease(plan),
             };
         }
+        Message::BumpQueueReady => queue::review(app),
+        Message::ReleaseOverview { generation, result } => {
+            release::receive(app, generation, result)
+        }
         Message::PrUpdated(pr_num) => {
             app.open_pr_number = pr_num;
         }
-        Message::Done(result) => finish_operation(app, result),
+        Message::Done(result) => finish_operation(app, result, sender),
     }
 }
 
@@ -311,7 +339,8 @@ fn handle_key(
             Overlay::Wizard {
                 step: WizardStep::Preview { .. },
                 ..
-            } => Some(Action::ToggleMark),
+            }
+            | Overlay::BumpQueue { .. } => Some(Action::ToggleMark),
             _ => None,
         },
         KeyCode::Char(character)
@@ -360,6 +389,7 @@ fn ctrl_action(app: &App, lower: char) -> Option<Action> {
         'c' | 'q' => Some(Action::Quit),
         'p' => Some(Action::Palette),
         't' => Some(Action::ThemePicker),
+        'd' if matches!(app.overlay, Overlay::BumpQueue { .. }) => Some(Action::ShowDiff),
         _ if !matches!(app.overlay, Overlay::None) => None,
         'g' => Some(Action::Build),
         _ => match (app.tab, lower) {
@@ -368,6 +398,7 @@ fn ctrl_action(app: &App, lower: char) -> Option<Action> {
             (Tab::Mirrors, 'r') => Some(Action::CheckAll),
             (Tab::Mirrors, 'f') => Some(Action::CheckSelected),
             (Tab::Mirrors, 'b') => Some(Action::BumpSelected),
+            (Tab::Mirrors, 'a') => Some(Action::BumpQueue),
             (Tab::Mirrors, 'd') => Some(Action::ShowDiff),
             (Tab::Mirrors, 's') => Some(Action::SyncSelected),
             (Tab::Mirrors, 'e') => Some(Action::EditManifest),
@@ -375,6 +406,7 @@ fn ctrl_action(app: &App, lower: char) -> Option<Action> {
             (Tab::Mirrors | Tab::Hooks, 'y') => Some(Action::Copy),
             (Tab::Doctor, 'r') => Some(Action::DoctorRun),
             (Tab::Doctor, 'f') => Some(Action::DoctorFix),
+            (Tab::Release, 'r') => Some(Action::ReleaseRefresh),
             _ => None,
         },
     }
@@ -386,6 +418,7 @@ fn alt_action(character: char) -> Option<Action> {
         '1' => Some(Action::TabMirrors),
         '2' => Some(Action::TabHooks),
         '3' => Some(Action::TabDoctor),
+        '4' => Some(Action::TabRelease),
         _ => None,
     }
 }
@@ -406,41 +439,12 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
                 cursor: 0,
             };
         }
-        Action::TabMirrors => {
-            app.tab = Tab::Mirrors;
-            reset_overlays(app);
-        }
-        Action::TabHooks => {
-            app.tab = Tab::Hooks;
-            reset_overlays(app);
-        }
-        Action::TabDoctor => {
-            app.tab = Tab::Doctor;
-            reset_overlays(app);
-            if app.doctor.is_none() {
-                start_doctor(app, sender);
-            }
-        }
-        Action::NextTab => {
-            app.tab = match app.tab {
-                Tab::Mirrors => Tab::Hooks,
-                Tab::Hooks => Tab::Doctor,
-                Tab::Doctor => Tab::Mirrors,
-            };
-            if app.tab == Tab::Doctor && app.doctor.is_none() {
-                start_doctor(app, sender);
-            }
-        }
-        Action::PrevTab => {
-            app.tab = match app.tab {
-                Tab::Mirrors => Tab::Doctor,
-                Tab::Hooks => Tab::Mirrors,
-                Tab::Doctor => Tab::Hooks,
-            };
-            if app.tab == Tab::Doctor && app.doctor.is_none() {
-                start_doctor(app, sender);
-            }
-        }
+        Action::TabMirrors => open_tab(app, Tab::Mirrors, sender),
+        Action::TabHooks => open_tab(app, Tab::Hooks, sender),
+        Action::TabDoctor => open_tab(app, Tab::Doctor, sender),
+        Action::TabRelease => open_tab(app, Tab::Release, sender),
+        Action::NextTab => step_tab(app, 1, sender),
+        Action::PrevTab => step_tab(app, Tab::ALL.len() - 1, sender),
         Action::CursorDown => move_or_scroll(app, CursorMove::Next),
         Action::CursorUp => move_or_scroll(app, CursorMove::Previous),
         Action::CursorHome => move_or_scroll(app, CursorMove::Home),
@@ -470,6 +474,9 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
             start_check(app, sender, slugs);
         }
         Action::BumpSelected => start_bump_fast_path(app, sender),
+        Action::BumpQueue => queue::start(app, sender),
+        Action::NextStep => release::run_next_step(app, sender),
+        Action::ReleaseRefresh => release::refresh(app, sender),
         Action::ShowDiff => start_diff(app, sender),
         Action::SyncSelected => {
             let Some(slug) = app.operation_target() else {
@@ -558,6 +565,18 @@ fn move_or_scroll(app: &mut App, by: CursorMove) {
                 CursorMove::HalfUp => *scroll as isize - half,
             };
             *scroll = next.max(0) as usize;
+            return;
+        }
+        Overlay::BumpQueue { items, cursor } => {
+            let max = items.len().saturating_sub(1);
+            *cursor = match by {
+                CursorMove::Next => (*cursor + 1).min(max),
+                CursorMove::Previous => cursor.saturating_sub(1),
+                CursorMove::HalfDown => (*cursor + 10).min(max),
+                CursorMove::HalfUp => cursor.saturating_sub(10),
+                CursorMove::Home => 0,
+                CursorMove::End => max,
+            };
             return;
         }
         Overlay::PrPicker { prs, cursor } => {
@@ -668,6 +687,9 @@ fn go_back(app: &mut App) {
             if matches!(app.tab, Tab::Mirrors | Tab::Hooks) && !app.filter.text.is_empty() {
                 app.filter.clear();
                 app.clamp_cursors();
+            } else if let Some(cancel) = &app.cancel {
+                cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                notify(app, ColorKey::Info, "stopping after the current mirror");
             }
         }
         Overlay::ThemePicker { original, .. } => {
@@ -790,11 +812,17 @@ fn handle_toggle(app: &mut App, sender: &mpsc::Sender<Message>) {
                 .and_then(settle)
             });
         }
-        Tab::Doctor => {}
+        Tab::Doctor | Tab::Release => {}
     }
 }
 
 fn toggle_in_overlay(app: &mut App) {
+    if let Overlay::BumpQueue { items, cursor } = &mut app.overlay {
+        if let Some((_, accepted)) = items.get_mut(*cursor) {
+            *accepted = !*accepted;
+        }
+        return;
+    }
     let in_preview = matches!(
         &app.overlay,
         Overlay::Wizard {
@@ -833,23 +861,16 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
                 }
                 return;
             }
+            Tab::Release => {
+                release::run_next_step(app, sender);
+                return;
+            }
             Tab::Doctor => {
-                let detail = app.doctor.as_ref().and_then(|findings| {
-                    findings.get(app.doctor_cursor).map(|finding| {
-                        let mut lines = vec![
-                            format!("severity: {}", finding.severity.label()),
-                            format!("code:    {:?}", finding.code),
-                            format!("subject: {}", finding.subject),
-                            String::new(),
-                            finding.message.clone(),
-                        ];
-                        if let Some(hint) = &finding.hint {
-                            lines.push(String::new());
-                            lines.push(format!("hint: {hint}"));
-                        }
-                        (finding.subject.to_string(), lines)
-                    })
-                });
+                let detail = app
+                    .doctor
+                    .as_ref()
+                    .and_then(|findings| findings.get(app.doctor_cursor))
+                    .map(|finding| (finding.subject.to_string(), views::finding_detail(finding)));
                 if let Some((title, lines)) = detail {
                     app.overlay = Overlay::Reader {
                         title,
@@ -943,32 +964,20 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
             run_pending(app, pending, sender);
         }
         Overlay::PrPicker { prs, cursor } => {
-            if let Some(chosen) = prs.get(*cursor).cloned() {
-                let pr_number = chosen.number;
+            if let Some(pr_number) = prs.get(*cursor).map(|pr| pr.number) {
                 app.overlay = Overlay::None;
                 app.overlay_stack.clear();
-                let root = app.root.clone();
-                run_op(
-                    app,
-                    sender,
-                    format!("preparing release for PR #{pr_number}"),
-                    false,
-                    move |progress| {
-                        let plan = release_flow::plan_release(
-                            &root,
-                            pr_number,
-                            Local::now().date_naive(),
-                            &GitCli,
-                            &GhApi,
-                        )?;
-                        let version = plan.version;
-                        let _ = progress
-                            .progress
-                            .send(Message::ReleasePreviewReady(Box::new(plan)));
-                        Ok(format!("release {version} ready to review"))
-                    },
-                );
+                start_release_preview(app, sender, pr_number);
             }
+        }
+        Overlay::BumpQueue { .. } if app.busy.is_some() => {
+            notify(app, ColorKey::Warning, "an operation is already running");
+        }
+        Overlay::BumpQueue { items, .. } => {
+            let plans = queue::accepted(items);
+            app.overlay = Overlay::None;
+            app.overlay_stack.clear();
+            queue::run(app, sender, plans);
         }
         Overlay::Confirm { action, .. } => {
             let pending = action.clone();
@@ -1292,6 +1301,21 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
     }
 }
 
+fn open_tab(app: &mut App, tab: Tab, sender: &mpsc::Sender<Message>) {
+    reset_overlays(app);
+    app.tab = tab;
+    match tab {
+        Tab::Doctor if app.doctor.is_none() => start_doctor(app, sender),
+        Tab::Release => release::refresh(app, sender),
+        _ => {}
+    }
+}
+
+fn step_tab(app: &mut App, by: usize, sender: &mpsc::Sender<Message>) {
+    let current = Tab::ALL.iter().position(|tab| *tab == app.tab).unwrap_or(0);
+    open_tab(app, Tab::ALL[(current + by) % Tab::ALL.len()], sender);
+}
+
 /// Runs one operation on a background thread, marking the interface busy.
 fn run_op<F>(
     app: &mut App,
@@ -1329,8 +1353,9 @@ fn run_op<F>(
     });
 }
 
-fn finish_operation(app: &mut App, result: OpResult) {
+fn finish_operation(app: &mut App, result: OpResult, sender: &mpsc::Sender<Message>) {
     app.busy = None;
+    app.cancel = None;
     let key = match result.ok {
         true => ColorKey::Success,
         false => ColorKey::Error,
@@ -1341,6 +1366,9 @@ fn finish_operation(app: &mut App, result: OpResult) {
             app.log_line(error);
         }
         refresh_git_state(app);
+        if app.tab == Tab::Release {
+            release::refresh(app, sender);
+        }
     }
 }
 
@@ -1396,8 +1424,8 @@ fn start_bump_fast_path(app: &mut App, sender: &mpsc::Sender<Message>) {
         );
         return;
     }
-    if let Some(check) = app.checks.get(&slug).cloned() {
-        open_bump_from_check(app, slug, &check, Vec::new());
+    if let Some(checked) = app.checks.get(&slug).cloned() {
+        open_bump_from_check(app, slug, &checked.check, Vec::new());
         return;
     }
 
@@ -1618,6 +1646,30 @@ fn start_finalize_branch(app: &mut App, sender: &mpsc::Sender<Message>) {
     );
 }
 
+fn start_release_preview(app: &mut App, sender: &mpsc::Sender<Message>, pr_number: u64) {
+    let root = app.root.clone();
+    run_op(
+        app,
+        sender,
+        format!("preparing release for PR #{pr_number}"),
+        false,
+        move |progress| {
+            let plan = release_flow::plan_release(
+                &root,
+                pr_number,
+                Local::now().date_naive(),
+                &GitCli,
+                &GhApi,
+            )?;
+            let version = plan.version;
+            let _ = progress
+                .progress
+                .send(Message::ReleasePreviewReady(Box::new(plan)));
+            Ok(format!("release {version} ready to review"))
+        },
+    );
+}
+
 fn start_generate_release(app: &mut App, sender: &mpsc::Sender<Message>) {
     if app.dirty {
         notify(
@@ -1650,8 +1702,27 @@ fn start_generate_release(app: &mut App, sender: &mpsc::Sender<Message>) {
 }
 
 fn start_diff(app: &mut App, sender: &mpsc::Sender<Message>) {
-    let Some(slug) = app.operation_target() else {
+    let target = match &app.overlay {
+        Overlay::BumpQueue { items, cursor } => {
+            items.get(*cursor).map(|(plan, _)| plan.slug.clone())
+        }
+        _ => app.operation_target(),
+    };
+    let Some(slug) = target else {
         return;
+    };
+    // A tag cannot tell what is newer; the last check can.
+    let to = match app.checks.get(&slug).map(|checked| &checked.check.status) {
+        Some(Decision::UpdateAvailable { target, .. }) => Some(target.clone()),
+        Some(Decision::UpToDate) => {
+            notify(
+                app,
+                ColorKey::Info,
+                "already up to date: nothing to compare",
+            );
+            return;
+        }
+        Some(Decision::Unreachable { .. }) | None => None,
     };
     let Some(catalog) = app.catalog.clone() else {
         return;
@@ -1662,7 +1733,7 @@ fn start_diff(app: &mut App, sender: &mpsc::Sender<Message>) {
         "fetching the compare",
         false,
         move |progress| {
-            let comparison = crate::app::diff::run(&catalog, &GhApi, &slug, None)?;
+            let comparison = crate::app::diff::run(&catalog, &GhApi, &slug, to.as_deref())?;
             let mut lines = vec![format!("compare: {}", comparison.html_url)];
             for commit in comparison.commits.iter().take(60) {
                 lines.push(format!(
@@ -1718,28 +1789,16 @@ fn start_doctor(app: &mut App, sender: &mpsc::Sender<Message>) {
         return;
     };
     let root = app.root.clone();
-    run_op(app, sender, "running the checks", false, move |_| {
+    run_op(app, sender, "running the checks", false, move |progress| {
         let findings = crate::app::doctor::run(&root, &catalog);
         let errors = findings
             .iter()
             .filter(|finding| finding.severity == Severity::Error)
             .count();
-        let _ = progress_send(&findings, &catalog);
-        Ok(format!(
-            "{errors} errors, {} warnings",
-            findings.len() - errors
-        ))
+        let warnings = findings.len() - errors;
+        let _ = progress.progress.send(Message::DoctorFindings(findings));
+        Ok(format!("{errors} errors, {warnings} warnings"))
     });
-}
-
-/// Hands the doctor findings to the loop as a typed message.
-fn progress_send(
-    findings: &[crate::domain::finding::Finding],
-    _catalog: &crate::domain::catalog::Catalog,
-) -> Result<(), String> {
-    // Routed through the closure's sender in `run_op`; see start_doctor.
-    let _ = findings;
-    Ok(())
 }
 
 fn start_doctor_fix(app: &mut App, sender: &mpsc::Sender<Message>) {
@@ -1774,7 +1833,7 @@ fn copy_selection(app: &mut App) {
         Tab::Hooks => app
             .selected_hook()
             .map(|row| format!("      - id: {}", row.id)),
-        Tab::Doctor => None,
+        Tab::Doctor | Tab::Release => None,
     };
     match copied {
         Some(text) => {

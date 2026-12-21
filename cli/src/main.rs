@@ -34,7 +34,7 @@ struct Cli {
     #[arg(long, value_name = "FILE", global = true)]
     dump_frame: Option<PathBuf>,
 
-    /// Which tab --dump-frame renders (mirrors, hooks or doctor)
+    /// Which tab --dump-frame renders (mirrors, hooks, doctor or release)
     #[arg(long, value_name = "TAB", global = true)]
     dump_tab: Option<String>,
 

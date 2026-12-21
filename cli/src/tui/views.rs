@@ -25,7 +25,7 @@ fn pad(text: &str, width: usize) -> String {
 }
 
 /// The role's color, or the terminal default when the theme leaves it unset.
-fn paint(app: &App, key: ColorKey) -> Color {
+pub(super) fn paint(app: &App, key: ColorKey) -> Color {
     match app.theme.get(key) {
         Some(color) => color,
         None => Color::Reset,
@@ -51,13 +51,14 @@ pub fn draw(frame: &mut Frame, app: &mut App, spinner: usize) {
         Tab::Mirrors => mirrors_tab(frame, app, rows[2]),
         Tab::Hooks => hooks_tab(frame, app, rows[2]),
         Tab::Doctor => doctor_tab(frame, app, rows[2]),
+        Tab::Release => super::release::draw(frame, app, rows[2]),
     }
     status_line(frame, app, rows[3]);
     footer(frame, app, rows[4]);
     draw_overlay(frame, app, area);
 }
 
-fn styled<'a>(app: &App, key: ColorKey, text: impl Into<String>) -> Span<'a> {
+pub(super) fn styled<'a>(app: &App, key: ColorKey, text: impl Into<String>) -> Span<'a> {
     Span::styled(text.into(), Style::default().fg(paint(app, key)))
 }
 
@@ -136,7 +137,7 @@ fn tab_bar(frame: &mut Frame, app: &App, area: Rect) {
 }
 
 /// Scrolls a cursor so it stays inside `height`, returning the offset.
-fn scroll_offset(cursor: usize, offset: &mut usize, height: usize, len: usize) {
+pub(super) fn scroll_offset(cursor: usize, offset: &mut usize, height: usize, len: usize) {
     if len == 0 || height == 0 {
         *offset = 0;
         return;
@@ -154,7 +155,7 @@ fn scroll_offset(cursor: usize, offset: &mut usize, height: usize, len: usize) {
 fn mirrors_tab(frame: &mut Frame, app: &mut App, area: Rect) {
     let columns = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([Constraint::Percentage(52), Constraint::Percentage(48)])
+        .constraints([Constraint::Percentage(56), Constraint::Percentage(44)])
         .split(area);
     mirror_list(frame, app, columns[0]);
     mirror_details(frame, app, columns[1]);
@@ -194,7 +195,7 @@ fn mirror_list(frame: &mut Frame, app: &mut App, area: Rect) {
                     Span::raw(" "),
                     dimmed(app, "  -"),
                     Span::raw(" "),
-                    dimmed(app, format!("at {}", row.reference)),
+                    dimmed(app, format!("  {}", row.reference)),
                 ]
             } else {
                 let status = row.status.as_ref();
@@ -209,18 +210,21 @@ fn mirror_list(frame: &mut Frame, app: &mut App, area: Rect) {
                     styled(app, key, symbol),
                     Span::raw(" "),
                 ];
-                spans.push(match status {
-                    Some(Decision::UpdateAvailable { target, .. }) => {
-                        styled(app, ColorKey::Warning, format!("→ {target}"))
+                spans.push(styled(app, ColorKey::Muted, row.reference.clone()));
+                match status {
+                    Some(Decision::UpdateAvailable { target, commit, .. }) => {
+                        // A branch keeps its name; what moves is the commit.
+                        let to = match commit {
+                            Some(sha) if *target == row.reference => &sha[..sha.len().min(7)],
+                            _ => target,
+                        };
+                        spans.push(styled(app, ColorKey::Warning, format!(" → {to}")));
                     }
                     Some(Decision::Unreachable { .. }) => {
-                        styled(app, ColorKey::Error, "unreachable")
+                        spans.push(styled(app, ColorKey::Error, " unreachable"));
                     }
-                    Some(Decision::UpToDate) => {
-                        styled(app, ColorKey::Muted, format!("at {}", row.reference))
-                    }
-                    None => styled(app, ColorKey::Pending, "not checked"),
-                });
+                    Some(Decision::UpToDate) | None => {}
+                }
                 spans
             };
             ListItem::new(Line::from(spans)).style(match selected {
@@ -230,10 +234,19 @@ fn mirror_list(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
-    let title = match app.filter.text.is_empty() {
+    let mut title = match app.filter.text.is_empty() {
         true => "mirrors".to_string(),
         false => format!("mirrors /{}█", app.filter.text),
     };
+    let unchecked = rows
+        .iter()
+        .filter(|row| row.enabled && row.status.is_none())
+        .count();
+    if unchecked > 0 {
+        title.push_str(&format!(" · {unchecked} not checked (ctrl-r)"));
+    } else if let Some(oldest) = app.checks.values().map(|checked| checked.at).min() {
+        title.push_str(&format!(" · checked {}", app.age(oldest)));
+    }
     let block = Block::bordered()
         .title(styled(app, ColorKey::Header, title))
         .border_style(Style::default().fg(paint(app, ColorKey::Border)));
@@ -264,11 +277,13 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
             false => "disabled — local files removed (space enables)",
         },
     ));
-    lines.push(field(app, "upstream", &mirror.entry.upstream_url(slug)));
+    let upstream = mirror.entry.upstream_url(slug);
+    let shown = upstream.trim_start_matches("https://");
+    lines.push(field(app, "upstream", shown));
     lines.push(field(app, "category", mirror.entry.category.as_str()));
     lines.push(field(app, "pinned at", &mirror.reference));
     if mirror.entry.enabled {
-        match check.map(|check| &check.status) {
+        match check.map(|checked| &checked.check.status) {
             Some(Decision::UpdateAvailable {
                 target,
                 commit,
@@ -285,6 +300,9 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
             Some(Decision::UpToDate) => lines.push(field(app, "status", "up to date")),
             Some(Decision::Unreachable { reason }) => lines.push(field(app, "unreachable", reason)),
             None => lines.push(field(app, "status", "not checked yet (ctrl-r)")),
+        }
+        if let Some(checked) = check {
+            lines.push(field(app, "checked", &app.age(checked.at)));
         }
     }
     if let Some(lock) = &mirror.lock {
@@ -327,7 +345,7 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
     lines.push(field(app, "hooks", &exported.to_string()));
 
     let bumps = check
-        .and_then(|check| match &check.status {
+        .and_then(|checked| match &checked.check.status {
             Decision::UpdateAvailable { target, .. } => Some(target),
             _ => None,
         })
@@ -340,7 +358,7 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
             let marker = bumps
                 .iter()
                 .find(|bump| &bump.hook == hook)
-                .map(|bump| format!("→ {}", bump.to.to_list().join(", ")))
+                .map(|bump| format!(" → {}", bump.to.to_list().join(", ")))
                 .unwrap_or_default();
             lines.push(Line::from(vec![
                 styled(app, ColorKey::Base, format!("  {hook}: ")),
@@ -371,7 +389,7 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
     render_pane(frame, app, area, &slug.to_string(), lines);
 }
 
-fn field<'a>(app: &'a App, label: &str, value: &str) -> Line<'a> {
+pub(super) fn field<'a>(app: &'a App, label: &str, value: &str) -> Line<'a> {
     Line::from(vec![
         styled(app, ColorKey::Muted, format!("{label:>13} ")),
         styled(app, ColorKey::Base, value.to_string()),
@@ -457,9 +475,16 @@ fn hook_list(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
-    let all_leaves = app.filtered_hooks();
-    let total_shown = all_leaves.len();
-    let active_shown = all_leaves.iter().filter(|row| row.enabled).count();
+    // Category totals, because folded groups hide their hooks from the tree.
+    let (active_shown, total_shown) = tree.iter().fold((0, 0), |(active, total), row| match row {
+        HooksRow::Group {
+            depth: 0,
+            count,
+            active_count,
+            ..
+        } => (active + active_count, total + count),
+        _ => (active, total),
+    });
     let counts = match active_shown == total_shown {
         true => format!("{total_shown}"),
         false => format!("{active_shown}/{total_shown} active"),
@@ -544,6 +569,21 @@ fn hook_details(frame: &mut Frame, app: &App, area: Rect) {
 }
 
 fn doctor_tab(frame: &mut Frame, app: &mut App, area: Rect) {
+    let columns = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(56), Constraint::Percentage(44)])
+        .split(area);
+    let detail = app
+        .doctor
+        .as_ref()
+        .and_then(|findings| findings.get(app.doctor_cursor))
+        .map(finding_detail)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|line| styled(app, ColorKey::Base, line).into())
+        .collect();
+    render_pane(frame, app, columns[1], "finding", detail);
+    let area = columns[0];
     let findings = app.doctor.clone().unwrap_or_default();
     let inner_height = area.height.saturating_sub(2) as usize;
     let (cursor, offset) = (app.doctor_cursor, app.doctor_offset);
@@ -565,7 +605,8 @@ fn doctor_tab(frame: &mut Frame, app: &mut App, area: Rect) {
             ListItem::new(Line::from(vec![
                 styled(app, key, label),
                 Span::raw(" "),
-                styled(app, ColorKey::Base, finding.line()),
+                styled(app, ColorKey::Muted, format!("{} ", finding.subject)),
+                styled(app, ColorKey::Base, finding.message.clone()),
             ]))
             .style(match selected {
                 true => Style::default().bg(paint(app, ColorKey::Accent)),
@@ -594,11 +635,29 @@ fn doctor_tab(frame: &mut Frame, app: &mut App, area: Rect) {
     frame.render_widget(List::new(items).block(block), area);
 }
 
-fn render_pane(frame: &mut Frame, app: &App, area: Rect, title: &str, lines: Vec<Line>) {
+/// Everything a finding has to say, for the side pane and the reader.
+pub(super) fn finding_detail(finding: &crate::domain::finding::Finding) -> Vec<String> {
+    let mut lines = vec![
+        format!("severity: {}", finding.severity.label()),
+        format!("code:     {:?}", finding.code),
+        format!("subject:  {}", finding.subject),
+        String::new(),
+        finding.message.clone(),
+    ];
+    if let Some(hint) = &finding.hint {
+        lines.push(String::new());
+        lines.push(format!("hint: {hint}"));
+    }
+    lines
+}
+
+pub(super) fn render_pane(frame: &mut Frame, app: &App, area: Rect, title: &str, lines: Vec<Line>) {
     let block = Block::bordered()
         .title(styled(app, ColorKey::Header, title.to_string()))
         .border_style(Style::default().fg(paint(app, ColorKey::Border)));
-    let paragraph = Paragraph::new(lines).block(block);
+    let paragraph = Paragraph::new(lines)
+        .wrap(Wrap { trim: false })
+        .block(block);
     frame.render_widget(paragraph, area);
 }
 
@@ -606,7 +665,7 @@ fn status_line(frame: &mut Frame, app: &App, area: Rect) {
     let (outdated, total) = (
         app.checks
             .values()
-            .filter(|check| check.is_outdated())
+            .filter(|checked| checked.check.is_outdated())
             .count(),
         app.checks.len(),
     );
@@ -647,6 +706,7 @@ fn footer(frame: &mut Frame, app: &App, area: Rect) {
             Tab::Mirrors => Context::Mirrors,
             Tab::Hooks => Context::Hooks,
             Tab::Doctor => Context::Doctor,
+            Tab::Release => Context::Release,
         },
         _ => Context::Overlay,
     };
@@ -660,6 +720,8 @@ fn footer(frame: &mut Frame, app: &App, area: Rect) {
         items.push((Action::Build.key(), Action::Build.label()));
         if matches!(app.tab, Tab::Mirrors | Tab::Hooks) && !app.filter.text.is_empty() {
             pinned.push(("esc", "clear filter"));
+        } else if app.cancel.is_some() {
+            pinned.push(("esc", "stop queue"));
         }
         pinned.extend(
             [Action::Help, Action::Palette, Action::Quit]
@@ -706,6 +768,9 @@ fn draw_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
             scroll,
             ..
         } => confirm_overlay(frame, app, area, &title, &lines, scroll),
+        Overlay::BumpQueue { items, cursor } => {
+            super::queue::draw(frame, app, area, &items, cursor)
+        }
         Overlay::PrPicker { prs, cursor } => pr_picker_overlay(frame, app, area, &prs, cursor),
         Overlay::AddDialog {
             slug,
@@ -736,7 +801,7 @@ fn draw_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
     }
 }
 
-fn centered(area: Rect, percent_x: u16, percent_y: u16) -> Rect {
+pub(super) fn centered(area: Rect, percent_x: u16, percent_y: u16) -> Rect {
     let popup = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
@@ -756,7 +821,7 @@ fn centered(area: Rect, percent_x: u16, percent_y: u16) -> Rect {
     vertical[1]
 }
 
-fn overlay_block<'a>(app: &'a App, title: &str) -> Block<'a> {
+pub(super) fn overlay_block<'a>(app: &'a App, title: &str) -> Block<'a> {
     Block::bordered()
         .title(styled(app, ColorKey::Title, title.to_string()))
         .border_style(Style::default().fg(paint(app, ColorKey::BorderFocus)))
@@ -784,6 +849,7 @@ fn help_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
         ("mirrors", Context::Mirrors),
         ("hooks", Context::Hooks),
         ("doctor", Context::Doctor),
+        ("release", Context::Release),
         ("release workflow (ctrl-p palette)", Context::Workflow),
     ] {
         lines.push(Line::from(styled(app, ColorKey::HelpGroup, group)));

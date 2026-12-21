@@ -88,7 +88,21 @@ fn ensure_clean_and_branch(
                 .to_string(),
         );
     }
-    git.ensure_work_branch(root, &work_branch_name(today))
+    ensure_branch(root, today, git)
+}
+
+/// Moves to the work branch. When that brought in newer commits, whatever the caller planned was
+/// computed from an older catalog, so it has to be reviewed again.
+fn ensure_branch(root: &Path, today: NaiveDate, git: &dyn GitOps) -> Result<String, String> {
+    let before = git.head_sha(root)?;
+    let branch = git.ensure_work_branch(root, &work_branch_name(today))?;
+    if git.head_sha(root)? != before {
+        return Err(format!(
+            "`main` was behind origin: now on `{branch}` with the current catalog. \
+             Nothing was changed; review the operation and run it again"
+        ));
+    }
+    Ok(branch)
 }
 
 fn verify_clean_catalog(root: &Path) -> Result<(usize, usize), String> {
@@ -526,8 +540,8 @@ pub fn commit_pending(
     if !git.is_dirty(root)? {
         return Err("working tree is clean: nothing to commit".to_string());
     }
-    let (written, hooks) = verify_clean_catalog(root)?;
     let branch = git.ensure_work_branch(root, &work_branch_name(today))?;
+    let (written, hooks) = verify_clean_catalog(root)?;
     let catalog = load::catalog(root).map_err(|e| e.to_string())?;
     let commit = infer_catalog_commit(root, &catalog, git, custom_summary)?;
     let subject = commit.subject();
@@ -553,7 +567,7 @@ pub fn bump_and_commit(
     progress: &mut dyn FnMut(&str),
 ) -> Result<MutationOutcome, String> {
     let branch = ensure_clean_and_branch(root, today, git)?;
-    let outcomes = update::apply(
+    let applied = update::apply(
         root,
         catalog,
         std::slice::from_ref(plan),
@@ -561,11 +575,26 @@ pub fn bump_and_commit(
         downloader,
         github,
         progress,
-    )?;
-    let synced = match outcomes.into_iter().next() {
-        Some(Ok(synced)) => synced,
-        Some(Err(error)) => return Err(error),
-        None => return Err("no bump outcome".to_string()),
+    )
+    .and_then(|outcomes| {
+        outcomes
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| Err("no bump outcome".to_string()))
+    });
+    let synced = match applied {
+        Ok(synced) => synced,
+        // The tree was clean, so everything changed in these paths came from this bump.
+        Err(error) => {
+            let mut paths = vec!["mirrors.yaml"];
+            if let Some(mirror) = catalog.mirror(&plan.slug) {
+                paths.push(&mirror.dir);
+            }
+            return Err(match git.restore_paths(root, &paths) {
+                Ok(()) => error,
+                Err(cleanup) => format!("{error}\nfiles were left modified: {cleanup}"),
+            });
+        }
     };
 
     let commit = match plan.from != plan.to {
@@ -616,6 +645,67 @@ pub fn bump_and_commit(
             reason,
         }),
     }
+}
+
+/// How a [`bump_queue`] ended. Every entry of `done` is already committed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct QueueReport {
+    pub done: Vec<Slug>,
+    /// The mirror the queue stopped at, and why.
+    pub failed: Option<(Slug, String)>,
+    pub remaining: Vec<Slug>,
+}
+
+/// Bumps mirrors one after the other, one commit each. Stops at the first mirror that cannot be
+/// committed, or before the next one once `cancel` is set.
+pub fn bump_queue(
+    root: &Path,
+    plans: &[update::UpdatePlan],
+    today: NaiveDate,
+    sync_options: &sync::Overrides,
+    downloader: &dyn Downloader,
+    github: &dyn GitHubApi,
+    git: &dyn GitOps,
+    cancel: &std::sync::atomic::AtomicBool,
+    progress: &mut dyn FnMut(&str),
+) -> QueueReport {
+    let mut report = QueueReport::default();
+    for (index, plan) in plans.iter().enumerate() {
+        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            report.remaining = plans[index..].iter().map(|p| p.slug.clone()).collect();
+            return report;
+        }
+        let position = format!("[{}/{}]", index + 1, plans.len());
+        progress(&format!("{position} {}", plan.slug));
+        // Each commit moves the catalog, so every bump starts from what is on disk.
+        let outcome = load::catalog(root)
+            .map_err(|error| error.to_string())
+            .and_then(|catalog| {
+                bump_and_commit(
+                    root,
+                    &catalog,
+                    plan,
+                    today,
+                    sync_options,
+                    downloader,
+                    github,
+                    git,
+                    &mut |line| progress(&format!("{position} {line}")),
+                )
+            });
+        let problem = match outcome {
+            Ok(outcome @ MutationOutcome::Deferred { .. }) => outcome.display_summary(),
+            Ok(_) => {
+                report.done.push(plan.slug.clone());
+                continue;
+            }
+            Err(error) => error,
+        };
+        report.failed = Some((plan.slug.clone(), problem));
+        report.remaining = plans[index + 1..].iter().map(|p| p.slug.clone()).collect();
+        return report;
+    }
+    report
 }
 
 /// Adds a new mirror, rebuilds/verifies when possible, and commits (or defers when pins are needed).
@@ -889,7 +979,7 @@ pub fn edit_mirror_and_commit(
             ));
         }
     }
-    let branch = git.ensure_work_branch(root, &work_branch_name(today))?;
+    let branch = ensure_branch(root, today, git)?;
     let mirror = catalog.mirror(slug).ok_or("mirror vanished")?;
 
     let mut changes: Vec<edit::Change> = Vec::new();
@@ -1114,6 +1204,64 @@ mod tests {
             other => panic!("expected Committed, got {other:?}"),
         }
         assert_eq!(git.ahead_count(dir.path(), "main").unwrap(), 1);
+    }
+
+    #[test]
+    fn the_queue_commits_each_bump_and_stops_at_the_first_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let git = FakeGit::new("main");
+        let catalog = buildable_fixture(dir.path(), &git);
+        let slug = Slug::parse("org/tagged").unwrap();
+        let mut mirror = catalog.mirror(&slug).unwrap().clone();
+        let mut plans = Vec::new();
+        for target in ["v1.1.0", "v1.2.0", "v1.3.0"] {
+            plans.push(update::UpdatePlan::plan(&mirror, target, None, None));
+            mirror.reference = target.to_string();
+        }
+        let github = FakeGitHub::default()
+            .commit("v1.1.0", &"4".repeat(40), "2026-12-02", "release")
+            .repo("org/tagged", "main");
+        // Only the first target can be downloaded.
+        let downloader = FakeDownloader::serving(
+            &archive_url("org/tagged", "v1.1.0"),
+            &[
+                (
+                    "tagged-v1.1.0/.pre-commit-hooks.yaml",
+                    &b"- id: tagged-check\n  name: tagged-check\n  entry: tool\n  language: python\n"[..],
+                ),
+                ("tagged-v1.1.0/LICENSE", b"MIT License\n"),
+            ],
+        );
+        let run = |cancelled: bool| {
+            bump_queue(
+                dir.path(),
+                &plans,
+                dec2(),
+                &sync::Overrides::default(),
+                &downloader,
+                &github,
+                &git,
+                &std::sync::atomic::AtomicBool::new(cancelled),
+                &mut |_| {},
+            )
+        };
+
+        let cancelled = run(true);
+        assert!(cancelled.done.is_empty() && cancelled.failed.is_none());
+        assert_eq!(cancelled.remaining.len(), 3);
+
+        let report = run(false);
+        assert_eq!(report.done, vec![slug.clone()]);
+        assert_eq!(report.failed.as_ref().map(|(at, _)| at), Some(&slug));
+        assert_eq!(report.remaining.len(), 1);
+        assert!(
+            !git.is_dirty(dir.path()).unwrap(),
+            "the failed bump is undone"
+        );
+        assert_eq!(
+            git.commit_subjects_since(dir.path(), "main").unwrap(),
+            vec!["feat(mirror): bump org/tagged from v1.0.0 to v1.1.0"]
+        );
     }
 
     #[test]

@@ -156,12 +156,15 @@ harness-tui bump <SEL> [--to REF] [--dry-run] [--skip-pins] [--yes]
    that do not track the ref are left alone;
 3. prints the plan, the standardized commit subject, and a diff of
    `mirrors.yaml` — `--dry-run` stops here;
-4. ensures `feat/YYYYMMDD` (refusing if the working tree is already dirty),
+4. ensures `feat/YYYYMMDD`, created from the current `origin/main` (refusing if
+   the working tree is already dirty, and asking for a new review when `main`
+   was behind),
    edits `mirrors.yaml`, `sync`s at the new ref, `build`s, `verify`s, and
    commits `feat(mirror): bump <slug> from <old> to <new>`.
 
-Batch `update` across multiple mirrors is intentionally absent so every commit
-tracks a single mirror. If upstream added a new hook without a pin yet, `bump`
+Every commit tracks a single mirror. To move several at once, use the bump
+queue of the interface (`ctrl-a`): it still creates one commit per mirror. A bump whose
+download or sync fails is undone. If upstream added a new hook without a pin yet, `bump`
 leaves the synced files on `feat/YYYYMMDD` so you can set `pins:` and finish
 with `harness-tui commit`.
 
@@ -289,27 +292,38 @@ count. `theme list` prints every color role with a swatch and its purpose;
 
 Run without a subcommand. The title bar displays the active branch and, while on
 a `feat/*` work branch, the live commit count ahead of `main` (`feat/20261202
-(+3 commits)`) plus any open PR badge. Three tabs, `alt-1`/`alt-2`/`alt-3` or
-`Tab`:
+(+3 commits)`) plus any open PR badge. Four tabs,
+`alt-1`/`alt-2`/`alt-3`/`alt-4` or `Tab`:
 
-- **Mirrors** — alphabetical, with type-to-filter, status symbols and a details
-  pane (upstream, pinned ref and target, commit, sync date, license, pins with
+- **Mirrors** — outdated first (`v1.2 → v1.3`), then alphabetical, with
+  type-to-filter, status symbols and a details pane (upstream, pinned ref and target, commit, sync date, license, pins with
   the proposed bump, dropped hooks). `ctrl-b` opens the fast-path bump preview
   for the selected mirror (auto-checking upstream when unchecked, showing pin
   changes and the exact commit message, with `v` to pick another tag, and
-  committing on `feat/YYYYMMDD` upon confirmation); `ctrl-d` shows the upstream
-  compare in a scrollable reader; `ctrl-f`/`ctrl-r` check one or all; `ctrl-s`
+  committing on `feat/YYYYMMDD` upon confirmation); `ctrl-a` opens the **bump
+  queue**: every outdated mirror in one review, `space` leaves one out, `ctrl-d`
+  shows its diff, jumps that may break users are marked, and `enter`
+  bumps them in sequence with one commit each, stopping at the first failure
+  (what was committed stays) or, with `esc`, after the current mirror;
+  `ctrl-d` shows the upstream compare in a scrollable reader; `ctrl-f`/`ctrl-r` check one or all; `ctrl-s`
   re-syncs; `ctrl-n` installs a mirror; `enter` edits ref, license and pins in
   place (then syncs, rebuilds and commits); `space` enables, or disables after confirmation; `ctrl-x`
   uninstalls after confirmation; `ctrl-o` opens the upstream URL; `ctrl-y`
   copies the slug; `ctrl-e` opens `mirrors.yaml` in `$EDITOR`; `ctrl-g` builds.
-- **Hooks** — a tree: category → source → hooks, with `←`/`→` (or `enter` on a
+- **Hooks** — a tree that starts folded by category: category → source → hooks, with `←`/`→` (or `enter` on a
   group) folding and unfolding and type-to-filter over id, name, description and
   language. `space` toggles a hook or a single source group and commits on
   `feat/YYYYMMDD`; `ctrl-y` copies the consumer snippet (`      - id: ...`).
 - **Doctor** — the findings from `doctor`, `ctrl-r` re-runs them, `enter` opens
   the full detail of a finding, `ctrl-f` applies the available fix and `ctrl-g`
   rebuilds.
+- **Release** — the state of the batch: commits and which are not pushed yet, open
+  PRs, next CalVer version and changelog preview. The first line names the next
+  step (commit, open or update the PR, release, or publish an unfinished
+  release) and `enter` runs it, always with a preview; `ctrl-r` refreshes.
+
+Upstream checks are remembered per repository in the user cache directory, with
+their age, and dropped when the mirror's ref or locked commit changes.
 
 Global keys: `f1` help (grouped, with the symbol legend), `ctrl-p` command
 palette (searchable, runs any action — including palette-only release workflow

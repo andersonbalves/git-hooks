@@ -121,6 +121,155 @@ pub fn execute_pr(
     }
 }
 
+/// The version a branch would release as. A failed earlier run may have left its release commit
+/// on the branch: that version is kept until it is tagged.
+fn release_version(commit_subjects: &[String], tags: &[String], today: NaiveDate) -> CalVer {
+    commit_subjects
+        .iter()
+        .rev()
+        .find_map(|subject| match CatalogCommit::parse_subject(subject) {
+            Some(CatalogCommit::Release { version }) => Some(version),
+            _ => None,
+        })
+        .filter(|version| !tags.contains(&version.to_string()))
+        .unwrap_or_else(|| CalVer::next_for_date(today, tags))
+}
+
+/// Where the current batch stands between the first commit and the published release.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReleaseOverview {
+    pub branch: String,
+    pub dirty: bool,
+    /// Commits ahead of `main`, oldest first; the last `unpushed` are only local.
+    pub commits: Vec<String>,
+    pub unpushed: usize,
+    pub open_prs: Vec<PullRequest>,
+    /// A release merged into `main` but never tagged, with its PR.
+    pub unfinished: Option<(CalVer, u64)>,
+    pub version: CalVer,
+    /// Empty when there is nothing to release yet.
+    pub changelog: String,
+    pub github_error: Option<String>,
+}
+
+/// The one action that moves the batch forward.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NextStep {
+    CommitPending,
+    PublishUnfinished,
+    FinalizeBranch,
+    Release(u64),
+    ChooseRelease,
+    Blocked(String),
+    Nothing,
+}
+
+impl ReleaseOverview {
+    /// The open PR of the current branch.
+    pub fn pr(&self) -> Option<&PullRequest> {
+        self.open_prs.iter().find(|pr| pr.head_ref == self.branch)
+    }
+
+    pub fn next_step(&self) -> NextStep {
+        let on_work_branch = is_work_branch(&self.branch);
+        if !on_work_branch
+            && !matches!(self.branch.as_str(), "main" | "master")
+            && self.open_prs.is_empty()
+            && self.unfinished.is_none()
+        {
+            return NextStep::Blocked(format!(
+                "`{}` is not a release branch; switch to `main` or `feat/*`",
+                self.branch
+            ));
+        }
+        if self.dirty {
+            return NextStep::CommitPending;
+        }
+        if self.unfinished.is_some() {
+            return NextStep::PublishUnfinished;
+        }
+        if on_work_branch {
+            if self.commits.is_empty() {
+                return NextStep::Nothing;
+            }
+            if self.unpushed > 0 {
+                return NextStep::FinalizeBranch;
+            }
+        }
+        if let Some(error) = &self.github_error {
+            return NextStep::Blocked(format!("GitHub did not answer: {error}"));
+        }
+        let candidate = match (on_work_branch, self.open_prs.as_slice()) {
+            (true, _) => match self.pr() {
+                Some(pr) => pr,
+                None => return NextStep::FinalizeBranch,
+            },
+            (false, []) => return NextStep::Nothing,
+            (false, [only]) => only,
+            (false, _) => return NextStep::ChooseRelease,
+        };
+        match candidate.mergeable {
+            Mergeability::Conflicting => NextStep::Blocked(format!(
+                "PR #{} conflicts with `main`; resolve the conflicts first",
+                candidate.number
+            )),
+            _ => NextStep::Release(candidate.number),
+        }
+    }
+}
+
+/// Reads the state of the batch. GitHub failures are part of the answer, so the local half
+/// stays useful offline.
+pub fn overview(
+    root: &Path,
+    today: NaiveDate,
+    git: &dyn GitOps,
+    github: &dyn GitHubApi,
+) -> Result<ReleaseOverview, String> {
+    let branch = git.current_branch(root)?;
+    let dirty = git.is_dirty(root)?;
+    let tags = git.tags(root)?;
+    let (commits, unpushed) = match is_work_branch(&branch) {
+        true => (
+            git.commit_subjects_since(root, "main")?,
+            git.unpushed_count(root, &branch)?,
+        ),
+        false => (Vec::new(), 0),
+    };
+
+    let mut github_error = None;
+    let open_prs = github.open_prs(root, "main").unwrap_or_else(|error| {
+        github_error = Some(error);
+        Vec::new()
+    });
+    let unfinished = plan_unfinished_release(root, git, github).unwrap_or_else(|error| {
+        github_error.get_or_insert(error);
+        None
+    });
+    let subjects = match open_prs.as_slice() {
+        [only] if commits.is_empty() => github
+            .pr_details(root, only.number)
+            .map(|pr| pr.commit_subjects)
+            .unwrap_or_default(),
+        _ => commits.clone(),
+    };
+    let version = release_version(&subjects, &tags, today);
+    Ok(ReleaseOverview {
+        branch,
+        dirty,
+        commits,
+        unpushed,
+        open_prs,
+        unfinished: unfinished.map(|plan| (plan.version, plan.pr.number)),
+        version,
+        changelog: match subjects.is_empty() {
+            true => String::new(),
+            false => render_changelog_section(&version, &subjects),
+        },
+        github_error,
+    })
+}
+
 /// Lists open Pull Requests targeting `main`.
 pub fn open_release_prs(root: &Path, github: &dyn GitHubApi) -> Result<Vec<PullRequest>, String> {
     github.open_prs(root, "main")
@@ -204,17 +353,8 @@ pub fn plan_release(
         git.commit_subjects_since(root, "main")?
     };
 
-    // A failed earlier run may have left its release commit on the branch: keep that version.
     let existing_tags = git.tags(root)?;
-    let version = commit_subjects
-        .iter()
-        .rev()
-        .find_map(|subject| match CatalogCommit::parse_subject(subject) {
-            Some(CatalogCommit::Release { version }) => Some(version),
-            _ => None,
-        })
-        .filter(|version| !existing_tags.contains(&version.to_string()))
-        .unwrap_or_else(|| CalVer::next_for_date(today, &existing_tags));
+    let version = release_version(&commit_subjects, &existing_tags, today);
 
     let changelog_section = render_changelog_section(&version, &commit_subjects);
     let release_notes = render_release_notes(&version, &commit_subjects);
@@ -577,5 +717,44 @@ mod tests {
             plan_unfinished_release(dir.path(), &git, &github).unwrap(),
             None
         );
+    }
+
+    #[test]
+    fn overview_walks_the_batch_one_step_at_a_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let git = FakeGit::new("feat/20261202");
+        let github = FakeGitHub::default().with_viewer("alice");
+        let step = |github: &FakeGitHub| {
+            overview(root, dec2(), &git, github)
+                .expect("overview")
+                .next_step()
+        };
+
+        assert_eq!(step(&github), NextStep::Nothing);
+        git.with_state(|s| s.dirty = true);
+        assert_eq!(step(&github), NextStep::CommitPending);
+        git.stage_and_commit(root, &[], "feat(mirror): add a/b@v1.0.0")
+            .unwrap();
+        assert_eq!(step(&github), NextStep::FinalizeBranch);
+
+        let plan = plan_pr(root, &git, &github).unwrap();
+        execute_pr(root, &plan, &git, &github, &mut |_| {}).unwrap();
+        assert_eq!(step(&github), NextStep::Release(10));
+        let seen = overview(root, dec2(), &git, &github).unwrap();
+        assert_eq!(seen.version.to_string(), "v2026.12.02.1");
+        assert!(seen.changelog.contains("a/b"));
+
+        // A commit on top of the open PR has to be pushed before releasing.
+        git.stage_and_commit(root, &[], "feat(mirror): remove c/d")
+            .unwrap();
+        assert_eq!(step(&github), NextStep::FinalizeBranch);
+        git.push_branch(root, "feat/20261202").unwrap();
+        github.workflow.lock().unwrap().prs[0].mergeable = Mergeability::Conflicting;
+        assert!(matches!(step(&github), NextStep::Blocked(_)));
+
+        git.with_state(|s| s.branch = "feature/other".to_string());
+        github.workflow.lock().unwrap().prs.clear();
+        assert!(matches!(step(&github), NextStep::Blocked(_)));
     }
 }
