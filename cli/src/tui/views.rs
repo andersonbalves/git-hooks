@@ -85,6 +85,17 @@ fn title_bar(frame: &mut Frame, app: &App, area: Rect, spinner: usize) {
         styled(app, ColorKey::Muted, " · "),
         styled(app, ColorKey::Info, &app.branch),
     ];
+    if crate::domain::release::is_work_branch(&app.branch) && app.ahead_commits > 0 {
+        let plural = if app.ahead_commits == 1 { "" } else { "s" };
+        spans.push(styled(
+            app,
+            ColorKey::Success,
+            format!(" (+{} commit{plural})", app.ahead_commits),
+        ));
+    }
+    if let Some(pr_number) = app.open_pr_number {
+        spans.push(styled(app, ColorKey::Key, format!(" · PR #{pr_number}")));
+    }
     if app.dirty {
         spans.push(styled(app, ColorKey::Warning, " *"));
     }
@@ -688,8 +699,14 @@ fn draw_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
         Overlay::ThemePicker { names, cursor, .. } => {
             theme_overlay(frame, app, area, &names, cursor)
         }
-        Overlay::Wizard { step, .. } => wizard_overlay(frame, app, area, &step),
-        Overlay::Confirm { title, lines, .. } => confirm_overlay(frame, app, area, &title, &lines),
+        Overlay::Wizard { slug, step } => wizard_overlay(frame, app, area, &slug, &step),
+        Overlay::Confirm {
+            title,
+            lines,
+            scroll,
+            ..
+        } => confirm_overlay(frame, app, area, &title, &lines, scroll),
+        Overlay::PrPicker { prs, cursor } => pr_picker_overlay(frame, app, area, &prs, cursor),
         Overlay::AddDialog {
             slug,
             category,
@@ -767,6 +784,7 @@ fn help_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
         ("mirrors", Context::Mirrors),
         ("hooks", Context::Hooks),
         ("doctor", Context::Doctor),
+        ("release workflow (ctrl-p palette)", Context::Workflow),
     ] {
         lines.push(Line::from(styled(app, ColorKey::HelpGroup, group)));
         for action in keys::bindings(context) {
@@ -790,14 +808,18 @@ fn help_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
 }
 
 fn help_line<'a>(app: &'a App, action: Action) -> Line<'a> {
+    let key_span = match action.key() {
+        "" => styled(app, ColorKey::Muted, format!("  {:>7}", "palette")),
+        key => styled(app, ColorKey::Key, format!("  {:>7}", key)),
+    };
     Line::from(vec![
-        styled(app, ColorKey::Key, format!("  {:>7}", action.key())),
+        key_span,
         styled(app, ColorKey::Base, format!("  {}", action.label())),
     ])
 }
 
 fn palette_overlay(app: &mut App, frame: &mut Frame, area: Rect, query: &str, cursor: usize) {
-    let popup = centered(area, 55, 45);
+    let popup = centered(area, 58, 50);
     frame.render_widget(Clear, popup);
     let matches: Vec<Action> = keys::all_actions()
         .into_iter()
@@ -810,12 +832,21 @@ fn palette_overlay(app: &mut App, frame: &mut Frame, area: Rect, query: &str, cu
         styled(app, ColorKey::Key, ":"),
         styled(app, ColorKey::Base, format!("{query}█")),
     ])];
-    let inner = popup.height.saturating_sub(4) as usize;
-    for action in matches.iter().skip(cursor).take(inner) {
-        lines.push(Line::from(vec![
-            styled(app, ColorKey::Key, format!("  {:>7}", action.key())),
-            styled(app, ColorKey::Base, action.label()),
-        ]));
+    let inner = popup.height.saturating_sub(3) as usize;
+    let clamped = cursor.min(matches.len().saturating_sub(1));
+    let mut offset = 0;
+    scroll_offset(clamped, &mut offset, inner, matches.len());
+    for (index, action) in matches.iter().enumerate().skip(offset).take(inner) {
+        let selected = index == clamped;
+        let key_span = match action.key() {
+            "" => styled(app, ColorKey::Muted, format!("  {:>7}  ", "palette")),
+            key => styled(app, ColorKey::Key, format!("  {:>7}  ", key)),
+        };
+        let row = Line::from(vec![key_span, styled(app, ColorKey::Base, action.label())]);
+        lines.push(match selected {
+            true => row.style(Style::default().bg(paint(app, ColorKey::Accent))),
+            false => row,
+        });
     }
     let block = overlay_block(app, "command palette — esc closes, enter runs");
     frame.render_widget(Paragraph::new(lines).block(block), popup);
@@ -845,8 +876,14 @@ fn theme_overlay(frame: &mut Frame, app: &mut App, area: Rect, names: &[String],
     frame.render_widget(List::new(items).block(block), popup);
 }
 
-fn wizard_overlay(frame: &mut Frame, app: &mut App, area: Rect, step: &WizardStep) {
-    let popup = centered(area, 65, 60);
+fn wizard_overlay(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    slug: &crate::domain::ids::Slug,
+    step: &WizardStep,
+) {
+    let popup = centered(area, 68, 62);
     frame.render_widget(Clear, popup);
     let mut lines: Vec<Line> = Vec::new();
     match step {
@@ -878,20 +915,29 @@ fn wizard_overlay(frame: &mut Frame, app: &mut App, area: Rect, step: &WizardSte
                 });
                 lines.push(item_line);
             }
-            let block = overlay_block(app, "update — choose the target");
+            let block = overlay_block(app, &format!("bump {slug} — choose target"));
             frame.render_widget(Paragraph::new(lines).block(block), popup);
         }
         WizardStep::Preview {
             target,
+            commit_subject,
             bumps,
             warnings,
             ..
         } => {
+            lines.push(Line::from(vec![
+                styled(app, ColorKey::Muted, "commit  "),
+                styled(app, ColorKey::Warning, commit_subject.clone()),
+            ]));
+            lines.push(Line::from(""));
             lines.push(Line::from(styled(
                 app,
                 ColorKey::HelpGroup,
-                "what changes in mirrors.yaml",
+                "pin bumps in mirrors.yaml",
             )));
+            if bumps.is_empty() {
+                lines.push(styled(app, ColorKey::Muted, "  (no tracked pins changed)").into());
+            }
             for (index, bump) in bumps.iter().enumerate() {
                 let (mark, key) = match bump.accepted {
                     true => ("[x]", ColorKey::Success),
@@ -912,32 +958,114 @@ fn wizard_overlay(frame: &mut Frame, app: &mut App, area: Rect, step: &WizardSte
             if !warnings.is_empty() {
                 lines.push(Line::from(""));
                 for warning in warnings {
-                    lines.push(styled(app, ColorKey::Warning, warning).into());
+                    lines.push(styled(app, ColorKey::Muted, warning).into());
                 }
             }
             lines.push(Line::from(""));
             lines.push(
                 styled(
                     app,
-                    ColorKey::Muted,
-                    format!("space toggles a pin · enter applies → {target} · esc cancels"),
+                    ColorKey::Key,
+                    "enter apply & commit · space toggle pin · v other tag · esc cancel",
                 )
                 .into(),
             );
-            let block = overlay_block(app, "update — review");
+            let block = overlay_block(app, &format!("bump {slug} → {target}"));
             frame.render_widget(Paragraph::new(lines).block(block), popup);
         }
     }
 }
 
-fn confirm_overlay(frame: &mut Frame, app: &App, area: Rect, title: &str, lines: &[String]) {
-    let popup = centered(area, 60, 35);
+fn pr_picker_overlay(
+    frame: &mut Frame,
+    app: &App,
+    area: Rect,
+    prs: &[crate::infra::github::PullRequest],
+    cursor: usize,
+) {
+    let popup = centered(area, 76, 55);
     frame.render_widget(Clear, popup);
-    let mut text: Vec<Line> = lines.iter().map(|line| Line::from(line.clone())).collect();
-    text.push(Line::from(""));
-    text.push(styled(app, ColorKey::Key, "enter confirms · esc cancels").into());
-    let block = overlay_block(app, &format!("{title} — enter confirms"));
-    frame.render_widget(Paragraph::new(text).block(block), popup);
+    let items: Vec<ListItem> = prs
+        .iter()
+        .enumerate()
+        .map(|(index, pr)| {
+            let selected = index == cursor;
+            let (state_key, state_label) = match pr.mergeable {
+                crate::infra::github::Mergeability::Mergeable => (ColorKey::Success, "mergeable  "),
+                crate::infra::github::Mergeability::Conflicting => (ColorKey::Error, "CONFLICTING"),
+                crate::infra::github::Mergeability::Unknown => (ColorKey::Muted, "checking   "),
+            };
+            ListItem::new(Line::from(vec![
+                styled(app, ColorKey::Key, format!(" #{:<5}", pr.number)),
+                styled(app, ColorKey::Info, format!("{:<18} ", pr.head_ref)),
+                styled(app, ColorKey::Muted, format!("@{:<12} ", pr.author)),
+                styled(app, state_key, format!("[{state_label}] ")),
+                styled(app, ColorKey::Base, pr.title.clone()),
+            ]))
+            .style(match selected {
+                true => Style::default().bg(paint(app, ColorKey::Accent)),
+                false => Style::default(),
+            })
+        })
+        .collect();
+    let block = overlay_block(
+        app,
+        "Generate Release — select open PR targeting `main` (enter previews, esc cancels)",
+    );
+    frame.render_widget(List::new(items).block(block), popup);
+}
+
+fn confirm_overlay(
+    frame: &mut Frame,
+    app: &App,
+    area: Rect,
+    title: &str,
+    lines: &[String],
+    scroll: usize,
+) {
+    let is_preview = lines.len() > 8;
+    let popup = match is_preview {
+        true => centered(area, 76, 80),
+        false => centered(area, 62, 36),
+    };
+    frame.render_widget(Clear, popup);
+
+    if !is_preview {
+        let mut text: Vec<Line> = lines.iter().map(|line| Line::from(line.clone())).collect();
+        text.push(Line::from(""));
+        text.push(styled(app, ColorKey::Key, "enter confirms · esc cancels").into());
+        let block = overlay_block(app, &format!("{title} — enter confirms"));
+        frame.render_widget(Paragraph::new(text).block(block), popup);
+        return;
+    }
+
+    let inner_height = popup.height.saturating_sub(2) as usize;
+    let clamped_scroll = scroll.min(lines.len().saturating_sub(1));
+    let shown: Vec<Line> = lines
+        .iter()
+        .skip(clamped_scroll)
+        .take(inner_height)
+        .map(|line| {
+            if line.starts_with("## ") || line.starts_with("### ") {
+                styled(app, ColorKey::HelpGroup, line.clone()).into()
+            } else if line.starts_with("- ") {
+                styled(app, ColorKey::Base, line.clone()).into()
+            } else {
+                styled(app, ColorKey::Muted, line.clone()).into()
+            }
+        })
+        .collect();
+    let block = overlay_block(
+        app,
+        &format!("{title} — ↑↓/pgup/pgdn scroll · enter confirms · esc cancels"),
+    );
+    frame.render_widget(Paragraph::new(shown).block(block), popup);
+    frame.render_stateful_widget(
+        Scrollbar::new(ScrollbarOrientation::VerticalRight)
+            .style(Style::default().fg(paint(app, ColorKey::ScrollbarThumb))),
+        popup,
+        &mut ScrollbarState::new(lines.len()).position(clamped_scroll),
+    );
 }
 
 fn input_field<'a>(app: &'a App, label: &str, text: &str, focused: bool) -> Line<'a> {

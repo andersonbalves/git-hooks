@@ -105,10 +105,39 @@ pub(crate) fn archive_url(slug: &str, reference: &str) -> String {
 pub(crate) mod fakes {
     use std::collections::BTreeMap;
     use std::io::Write as _;
+    use std::path::Path;
+    use std::sync::Mutex;
 
-    use crate::infra::github::{Commit, Comparison, FileChange, GitHubApi, RepoInfo, Tag};
+    use crate::infra::github::{
+        Commit, Comparison, FileChange, GitHubApi, Mergeability, PullRequest, RepoInfo, Tag,
+    };
 
-    /// Canned GitHub answers, keyed by `owner/repo`.
+    #[derive(Debug)]
+    pub struct FakeWorkflowState {
+        pub viewer: String,
+        pub prs: Vec<PullRequest>,
+        pub approved: Vec<u64>,
+        pub merged: Vec<(u64, String, String)>,
+        pub edited: Vec<(u64, String, String)>,
+        pub created_releases: Vec<(String, String, String, String)>,
+        pub next_pr_number: u64,
+    }
+
+    impl Default for FakeWorkflowState {
+        fn default() -> Self {
+            Self {
+                viewer: "maintainer".to_string(),
+                prs: Vec::new(),
+                approved: Vec::new(),
+                merged: Vec::new(),
+                edited: Vec::new(),
+                created_releases: Vec::new(),
+                next_pr_number: 10,
+            }
+        }
+    }
+
+    /// Canned GitHub answers, keyed by `owner/repo`, plus mutable PR/Release state.
     #[derive(Default)]
     pub struct FakeGitHub {
         pub repos: BTreeMap<String, RepoInfo>,
@@ -117,6 +146,7 @@ pub(crate) mod fakes {
         pub compare: BTreeMap<String, Comparison>,
         pub releases: BTreeMap<String, String>,
         pub failing: BTreeMap<String, String>,
+        pub workflow: Mutex<FakeWorkflowState>,
     }
 
     impl FakeGitHub {
@@ -195,6 +225,16 @@ pub(crate) mod fakes {
             self.failing.insert(slug.to_string(), reason.to_string());
             self
         }
+
+        pub fn with_viewer(self, login: &str) -> Self {
+            self.workflow.lock().unwrap().viewer = login.to_string();
+            self
+        }
+
+        pub fn with_pr(self, pr: PullRequest) -> Self {
+            self.workflow.lock().unwrap().prs.push(pr);
+            self
+        }
     }
 
     impl GitHubApi for FakeGitHub {
@@ -255,6 +295,148 @@ pub(crate) mod fakes {
                     .cloned()
                     .unwrap_or_else(|| format!("https://github.com/{owner}/{repo}/releases"))
             }))
+        }
+
+        fn viewer_login(&self, _root: &Path) -> Result<String, String> {
+            Ok(self.workflow.lock().unwrap().viewer.clone())
+        }
+
+        fn open_prs(&self, _root: &Path, base: &str) -> Result<Vec<PullRequest>, String> {
+            Ok(self
+                .workflow
+                .lock()
+                .unwrap()
+                .prs
+                .iter()
+                .filter(|pr| pr.base_ref == base)
+                .cloned()
+                .collect())
+        }
+
+        fn pr_details(&self, _root: &Path, number: u64) -> Result<PullRequest, String> {
+            self.workflow
+                .lock()
+                .unwrap()
+                .prs
+                .iter()
+                .find(|pr| pr.number == number)
+                .cloned()
+                .ok_or_else(|| format!("no open PR #{number}"))
+        }
+
+        fn find_open_pr(
+            &self,
+            _root: &Path,
+            head_branch: &str,
+            base: &str,
+        ) -> Result<Option<PullRequest>, String> {
+            Ok(self
+                .workflow
+                .lock()
+                .unwrap()
+                .prs
+                .iter()
+                .find(|pr| pr.head_ref == head_branch && pr.base_ref == base)
+                .cloned())
+        }
+
+        fn create_pr(
+            &self,
+            _root: &Path,
+            base: &str,
+            head: &str,
+            title: &str,
+            _body: &str,
+        ) -> Result<PullRequest, String> {
+            let mut wf = self.workflow.lock().unwrap();
+            let number = wf.next_pr_number;
+            wf.next_pr_number += 1;
+            let pr = PullRequest {
+                number,
+                title: title.to_string(),
+                head_ref: head.to_string(),
+                base_ref: base.to_string(),
+                head_sha: String::new(),
+                author: wf.viewer.clone(),
+                mergeable: Mergeability::Mergeable,
+                url: format!("https://github.example.com/acme/git-hooks/pull/{number}"),
+                commit_subjects: Vec::new(),
+            };
+            wf.prs.push(pr.clone());
+            Ok(pr)
+        }
+
+        fn edit_pr(
+            &self,
+            _root: &Path,
+            number: u64,
+            title: &str,
+            body: &str,
+        ) -> Result<String, String> {
+            let mut wf = self.workflow.lock().unwrap();
+            wf.edited
+                .push((number, title.to_string(), body.to_string()));
+            let Some(pr) = wf.prs.iter_mut().find(|pr| pr.number == number) else {
+                return Err(format!("no open PR #{number}"));
+            };
+            pr.title = title.to_string();
+            Ok(pr.url.clone())
+        }
+
+        fn approve_pr(&self, _root: &Path, number: u64) -> Result<(), String> {
+            let mut wf = self.workflow.lock().unwrap();
+            let viewer = wf.viewer.clone();
+            let Some(pr) = wf.prs.iter().find(|pr| pr.number == number) else {
+                return Err(format!("no open PR #{number}"));
+            };
+            if pr.author == viewer {
+                return Err("Can not approve your own pull request".to_string());
+            }
+            wf.approved.push(number);
+            Ok(())
+        }
+
+        fn merge_pr(
+            &self,
+            _root: &Path,
+            number: u64,
+            expected_head_sha: &str,
+            subject: &str,
+        ) -> Result<(), String> {
+            let mut wf = self.workflow.lock().unwrap();
+            let Some(idx) = wf.prs.iter().position(|pr| pr.number == number) else {
+                return Err(format!("no open PR #{number}"));
+            };
+            if !wf.prs[idx].head_sha.is_empty() && wf.prs[idx].head_sha != expected_head_sha {
+                return Err(format!(
+                    "head commit mismatch: expected {expected_head_sha}, got {}",
+                    wf.prs[idx].head_sha
+                ));
+            }
+            wf.prs.remove(idx);
+            wf.merged
+                .push((number, expected_head_sha.to_string(), subject.to_string()));
+            Ok(())
+        }
+
+        fn create_release(
+            &self,
+            _root: &Path,
+            tag: &str,
+            target_sha: &str,
+            title: &str,
+            notes: &str,
+        ) -> Result<String, String> {
+            let mut wf = self.workflow.lock().unwrap();
+            wf.created_releases.push((
+                tag.to_string(),
+                target_sha.to_string(),
+                title.to_string(),
+                notes.to_string(),
+            ));
+            Ok(format!(
+                "https://github.example.com/acme/git-hooks/releases/tag/{tag}"
+            ))
         }
     }
 

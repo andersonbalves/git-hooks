@@ -25,6 +25,7 @@ dev = [
 
 [project.scripts]
 harness-catalog = "runners.catalog:main"
+harness-catalog-commit-guard = "runners.catalog_commit_guard:main"
 harness-check-properties = "runners.check_properties:main"
 harness-diff-coverage = "runners.diff_coverage:main"
 harness-no-push-to-branch = "runners.no_push_to_branch:main"

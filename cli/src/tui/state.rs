@@ -83,7 +83,13 @@ pub enum Overlay {
     Confirm {
         title: String,
         lines: Vec<String>,
+        scroll: usize,
         action: PendingAction,
+    },
+    /// Choose an open PR targeting `main` for `Generate Release`.
+    PrPicker {
+        prs: Vec<crate::infra::github::PullRequest>,
+        cursor: usize,
     },
     /// A scrollable wall of text: the upstream compare, hook details...
     Reader {
@@ -100,12 +106,14 @@ pub enum WizardStep {
         options: Vec<WizardTarget>,
         cursor: usize,
     },
-    /// Preview and toggle the pin bumps before applying.
+    /// Fast-path preview: toggle pin bumps, inspect commit subject, or press `v` for other tags.
     Preview {
         target: String,
         target_commit: Option<String>,
+        commit_subject: String,
         bumps: Vec<BumpToggle>,
         warnings: Vec<String>,
+        all_targets: Vec<WizardTarget>,
     },
 }
 
@@ -152,6 +160,14 @@ pub enum PendingAction {
         /// The whole pins map after the edit.
         pins: Option<Pins>,
     },
+    /// Build, verify and commit a pending single-unit catalog edit.
+    CommitCatalog,
+    /// Revert the latest unpushed commit on `feat/*`.
+    UndoLastCommit,
+    /// Push `feat/*` and open or update its Pull Request targeting `main`.
+    FinalizeBranch(crate::app::release_flow::PrPlan),
+    /// Execute Mode 4B CalVer release for a selected Pull Request.
+    GenerateRelease(Box<crate::app::release_flow::ReleasePlan>),
 }
 
 /// A hook as the interface shows it: an owned snapshot, so tree rows,
@@ -245,6 +261,8 @@ pub struct App {
     pub repo_name: String,
     pub branch: String,
     pub dirty: bool,
+    pub ahead_commits: usize,
+    pub open_pr_number: Option<u64>,
 
     pub catalog: Option<Catalog>,
     pub export: Option<Export>,
@@ -317,6 +335,8 @@ impl App {
             repo_name,
             branch: String::new(),
             dirty: false,
+            ahead_commits: 0,
+            open_pr_number: None,
             catalog: None,
             export: None,
             checks: HashMap::new(),
@@ -822,6 +842,25 @@ pub enum Message {
         title: String,
         lines: Vec<String>,
     },
+    /// Fast-path auto-check completed for `ctrl-b`, ready to open `WizardStep::Preview`.
+    BumpReady {
+        slug: Slug,
+        check: MirrorCheck,
+        tags: Vec<WizardTarget>,
+    },
+    /// Upstream tags fetched for `v` inside `WizardStep::Preview`.
+    TagsLoaded {
+        slug: Slug,
+        options: Vec<WizardTarget>,
+    },
+    /// Prepared PR preview for `Finalize branch`.
+    PrPreviewReady(crate::app::release_flow::PrPlan),
+    /// Open PRs targeting `main` loaded for `Generate Release`.
+    OpenPrsLoaded(Vec<crate::infra::github::PullRequest>),
+    /// Prepared Mode 4B release preview for `Generate Release`.
+    ReleasePreviewReady(Box<crate::app::release_flow::ReleasePlan>),
+    /// Active open PR number updated for the title bar badge.
+    PrUpdated(Option<u64>),
     Done(OpResult),
 }
 

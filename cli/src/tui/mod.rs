@@ -8,30 +8,33 @@ pub mod keys;
 pub mod state;
 pub mod views;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use chrono::Local;
 use ratatui::Terminal;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use crate::domain::catalog::Catalog;
+use crate::app::{commit_flow, release_flow};
 use crate::domain::check::Decision;
 use crate::domain::finding::Severity;
 use crate::domain::ids::Slug;
 use crate::domain::ids::{Category, HookId, RefName};
 use crate::domain::manifest::{PinValue, Pins};
-use crate::infra::github::GhApi;
+use crate::domain::release::{CatalogCommit, is_work_branch};
+use crate::infra::git::{GitCli, GitOps};
+use crate::infra::github::{GhApi, GitHubApi};
 use crate::infra::http::Http;
 use crate::infra::paths;
 use crate::infra::user_config::UserConfig;
 use crate::theme::{ColorKey, Theme};
 use crate::tui::keys::Action;
+use crate::tui::state::Input;
 use crate::tui::state::{
     App, BumpToggle, Busy, CursorMove, Message, OpResult, Overlay, PendingAction, Tab, WizardStep,
     WizardTarget,
 };
-use crate::tui::state::{Input, OpSender};
 
 /// Runs the interface until the user quits.
 pub fn run(
@@ -57,7 +60,7 @@ pub fn dump_frame(
         crate::infra::user_config::Symbols::Unicode,
     );
     app.reload()?;
-    app.branch = git_branch(&root);
+    refresh_git_state(&mut app);
     app.viewport = 30;
     match tab {
         Some("hooks") => app.tab = Tab::Hooks,
@@ -97,10 +100,9 @@ fn event_loop(
 
     let mut app = App::new(root.clone(), theme, symbols);
     app.reload()?;
-    app.branch = git_branch(&root);
-    app.dirty = git_dirty(&root);
+    refresh_git_state(&mut app);
     app.log_line(format!(
-        "{} mirrors loaded; ctrl-r checks upstream, f1 shows the keys",
+        "{} mirrors loaded; ctrl-r checks upstream, ctrl-b bumps selected, f1 shows keys",
         app.catalog
             .as_ref()
             .map_or(0, |catalog| catalog.mirrors.len())
@@ -146,7 +148,7 @@ fn event_loop(
                     if let Err(error) = app.reload() {
                         app.log_line(error);
                     }
-                    app.dirty = git_dirty(&root);
+                    refresh_git_state(&mut app);
                     app.log_line("mirrors.yaml edited");
                 }
                 None => notify(&mut app, ColorKey::Warning, "set $EDITOR to use this"),
@@ -196,6 +198,74 @@ fn update(app: &mut App, message: Message, sender: &mpsc::Sender<Message>) {
                 scroll: 0,
             };
         }
+        Message::BumpReady { slug, check, tags } => {
+            app.checks.insert(slug.clone(), check.clone());
+            open_bump_from_check(app, slug, &check, tags);
+        }
+        Message::TagsLoaded { slug, options } => {
+            if options.is_empty() {
+                notify(app, ColorKey::Info, "no upstream tags found");
+            } else {
+                push_overlay(
+                    app,
+                    Overlay::Wizard {
+                        slug,
+                        step: WizardStep::Target { options, cursor: 0 },
+                    },
+                );
+            }
+        }
+        Message::PrPreviewReady(plan) => {
+            let header = match &plan.existing_pr {
+                Some(pr) => format!("action: update existing PR #{} ({})", pr.number, pr.url),
+                None => "action: push branch & open new PR -> main".to_string(),
+            };
+            let mut lines = vec![
+                format!("branch: {}", plan.branch),
+                format!("title:  {}", plan.title),
+                header,
+                String::new(),
+            ];
+            lines.extend(plan.body.lines().map(str::to_string));
+            app.overlay = Overlay::Confirm {
+                title: format!("Finalize branch `{}`", plan.branch),
+                lines,
+                scroll: 0,
+                action: PendingAction::FinalizeBranch(plan),
+            };
+        }
+        Message::OpenPrsLoaded(prs) => {
+            if prs.is_empty() {
+                notify(
+                    app,
+                    ColorKey::Info,
+                    "no open pull requests targeting `main`",
+                );
+            } else {
+                app.overlay = Overlay::PrPicker { prs, cursor: 0 };
+            }
+        }
+        Message::ReleasePreviewReady(plan) => {
+            let mut lines = vec![
+                format!(
+                    "PR:      #{} (`{}` by @{})",
+                    plan.pr.number, plan.pr.head_ref, plan.pr.author
+                ),
+                format!("version: {}", plan.version),
+                format!("commit:  chore(release): {}", plan.version),
+                String::new(),
+            ];
+            lines.extend(plan.changelog_section.lines().map(str::to_string));
+            app.overlay = Overlay::Confirm {
+                title: format!("Generate Release {}", plan.version),
+                lines,
+                scroll: 0,
+                action: PendingAction::GenerateRelease(plan),
+            };
+        }
+        Message::PrUpdated(pr_num) => {
+            app.open_pr_number = pr_num;
+        }
         Message::Done(result) => finish_operation(app, result),
     }
 }
@@ -212,6 +282,21 @@ fn handle_key(
 
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
+
+    if !ctrl
+        && !alt
+        && matches!(key.code, KeyCode::Char('v') | KeyCode::Char('V'))
+        && matches!(
+            app.overlay,
+            Overlay::Wizard {
+                step: WizardStep::Preview { .. },
+                ..
+            }
+        )
+    {
+        switch_preview_to_tag_picker(app, sender);
+        return;
+    }
 
     if let Some(action) = match key.code {
         KeyCode::F(1) => Some(Action::Help),
@@ -275,10 +360,10 @@ fn ctrl_action(app: &App, lower: char) -> Option<Action> {
         'g' => Some(Action::Build),
         _ => match (app.tab, lower) {
             (Tab::Mirrors, 'n') => Some(Action::AddMirror),
+            (Tab::Mirrors, 'x') => Some(Action::RemoveMirror),
             (Tab::Mirrors, 'r') => Some(Action::CheckAll),
-            (Tab::Mirrors, 'u') => Some(Action::UpdateAllOutdated),
             (Tab::Mirrors, 'f') => Some(Action::CheckSelected),
-            (Tab::Mirrors, 'a') => Some(Action::UpdateSelected),
+            (Tab::Mirrors, 'b') => Some(Action::BumpSelected),
             (Tab::Mirrors, 'd') => Some(Action::ShowDiff),
             (Tab::Mirrors, 's') => Some(Action::SyncSelected),
             (Tab::Mirrors, 'e') => Some(Action::EditManifest),
@@ -380,8 +465,7 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
                 .unwrap_or_default();
             start_check(app, sender, slugs);
         }
-        Action::UpdateSelected => start_update_wizard(app),
-        Action::UpdateAllOutdated => update_all_outdated(app, sender),
+        Action::BumpSelected => start_bump_fast_path(app, sender),
         Action::ShowDiff => start_diff(app, sender),
         Action::SyncSelected => {
             let Some(slug) = app.operation_target() else {
@@ -402,8 +486,9 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
                 title: format!("sync {slug}"),
                 lines: vec![
                     format!("re-downloads the verbatim files at `{}`", mirror.reference),
-                    "and rewrites the mirror's lock.".to_string(),
+                    "and commits if lock checksums changed.".to_string(),
                 ],
+                scroll: 0,
                 action: PendingAction::Sync(slug),
             };
         }
@@ -448,12 +533,16 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
         Action::DoctorRun => start_doctor(app, sender),
         Action::Collapse => app.collapse_selected(),
         Action::Expand => app.expand_selected(),
+        Action::CommitCatalogChange => open_commit_catalog_confirm(app),
+        Action::UndoLastCommit => open_undo_confirm(app),
+        Action::FinalizeBranch => start_finalize_branch(app, sender),
+        Action::GenerateRelease => start_generate_release(app, sender),
     }
 }
 
 fn move_or_scroll(app: &mut App, by: CursorMove) {
     match &mut app.overlay {
-        Overlay::Reader { lines, scroll, .. } => {
+        Overlay::Reader { lines, scroll, .. } | Overlay::Confirm { lines, scroll, .. } => {
             let max_scroll = lines.len().saturating_sub(1);
             let half = (app.viewport.max(2) / 2) as isize;
             let next = match by {
@@ -465,6 +554,16 @@ fn move_or_scroll(app: &mut App, by: CursorMove) {
                 CursorMove::HalfUp => *scroll as isize - half,
             };
             *scroll = next.max(0) as usize;
+            return;
+        }
+        Overlay::PrPicker { prs, cursor } => {
+            let max = prs.len().saturating_sub(1);
+            *cursor = match by {
+                CursorMove::Next | CursorMove::HalfDown => (*cursor + 1).min(max),
+                CursorMove::Previous | CursorMove::HalfUp => cursor.saturating_sub(1),
+                CursorMove::Home => 0,
+                CursorMove::End => max,
+            };
             return;
         }
         Overlay::ThemePicker { names, cursor, .. } => {
@@ -569,8 +668,9 @@ fn open_uninstall_confirm(app: &mut App, slug: Slug) {
             title: format!("uninstall {slug}"),
             lines: vec![
                 "deletes the entry permanently from mirrors.yaml,".to_string(),
-                format!("deletes {dir}/ and regenerates the catalog."),
+                format!("deletes {dir}/, regenerates the catalog and commits."),
             ],
+            scroll: 0,
             action: PendingAction::RemoveMirror(slug),
         },
     );
@@ -603,26 +703,35 @@ fn handle_toggle(app: &mut App, sender: &mpsc::Sender<Message>) {
                         format!("enabling {slug}"),
                         true,
                         move |progress| {
-                            crate::app::add_remove::enable(
+                            commit_flow::enable_and_commit(
                                 &root,
                                 &catalog,
                                 &slug,
+                                Local::now().date_naive(),
+                                &Default::default(),
                                 &Http,
                                 &GhApi,
-                                &Default::default(),
+                                &GitCli,
                                 &mut |line| progress.progress(line),
                             )
+                            .map(|out| out.display_summary())
                         },
                     );
                 }
                 false => {
-                    let result = crate::app::add_remove::disable(&app.root, &catalog, &slug);
+                    let result = commit_flow::disable_and_commit(
+                        &app.root,
+                        &catalog,
+                        &slug,
+                        Local::now().date_naive(),
+                        &GitCli,
+                    );
                     if let Err(error) = app.reload() {
                         app.log_line(error);
                     }
-                    app.dirty = git_dirty(&app.root);
+                    refresh_git_state(app);
                     match result {
-                        Ok(summary) => notify(app, ColorKey::Success, &summary),
+                        Ok(outcome) => notify(app, ColorKey::Success, &outcome.display_summary()),
                         Err(error) => notify(app, ColorKey::Error, &error),
                     }
                 }
@@ -639,18 +748,20 @@ fn handle_toggle(app: &mut App, sender: &mpsc::Sender<Message>) {
             let Some(catalog) = app.catalog.clone() else {
                 return;
             };
-            let result = crate::app::add_remove::set_hooks_enabled(
+            let result = commit_flow::toggle_hooks_and_commit(
                 &app.root,
                 &catalog,
                 &toggle.targets,
                 toggle.enabled,
+                Local::now().date_naive(),
+                &GitCli,
             );
             if let Err(error) = app.reload() {
                 app.log_line(error);
             }
-            app.dirty = git_dirty(&app.root);
+            refresh_git_state(app);
             match result {
-                Ok(summary) => notify(app, ColorKey::Success, &summary),
+                Ok(outcome) => notify(app, ColorKey::Success, &outcome.display_summary()),
                 Err(error) => notify(app, ColorKey::Error, &error),
             }
         }
@@ -763,10 +874,12 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
             step: WizardStep::Target { options, cursor },
         } => {
             let chosen = options.get(*cursor).cloned();
+            let all_targets = options.clone();
             if let Some(option) = chosen {
-                if let Some(step) = preview_step(app, slug, &option) {
+                if let Some(step) = preview_step(app, slug, &option, all_targets) {
                     let slug = slug.clone();
-                    push_overlay(app, Overlay::Wizard { slug, step });
+                    app.overlay = Overlay::Wizard { slug, step };
+                    app.overlay_stack.clear();
                 } else {
                     app.overlay = Overlay::None;
                     app.overlay_stack.clear();
@@ -775,13 +888,7 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
         }
         Overlay::Wizard {
             slug,
-            step:
-                WizardStep::Preview {
-                    target,
-                    bumps,
-                    warnings,
-                    ..
-                },
+            step: WizardStep::Preview { target, bumps, .. },
         } => {
             let pins_after = match bumps.is_empty() {
                 true => None,
@@ -801,25 +908,42 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
                         pins
                     }),
             };
-            let toggled_off = bumps.iter().filter(|bump| !bump.accepted).count();
-            let mut lines = vec![
-                "edits mirrors.yaml (ref + pins), re-downloads the mirror".to_string(),
-                "at the new ref and regenerates the catalog.".to_string(),
-            ];
-            if toggled_off > 0 {
-                lines.push(format!("{toggled_off} pin(s) will stay as they are."));
-            }
-            let _ = warnings;
-            let confirm = Overlay::Confirm {
-                title: format!("update {slug} → {target}"),
-                lines,
-                action: PendingAction::ApplyUpdate {
-                    slug: slug.clone(),
-                    target: target.clone(),
-                    pins_after,
-                },
+            let pending = PendingAction::ApplyUpdate {
+                slug: slug.clone(),
+                target: target.clone(),
+                pins_after,
             };
-            push_overlay(app, confirm);
+            app.overlay = Overlay::None;
+            app.overlay_stack.clear();
+            run_pending(app, pending, sender);
+        }
+        Overlay::PrPicker { prs, cursor } => {
+            if let Some(chosen) = prs.get(*cursor).cloned() {
+                let pr_number = chosen.number;
+                app.overlay = Overlay::None;
+                app.overlay_stack.clear();
+                let root = app.root.clone();
+                run_op(
+                    app,
+                    sender,
+                    format!("preparing release for PR #{pr_number}"),
+                    false,
+                    move |progress| {
+                        let plan = release_flow::plan_release(
+                            &root,
+                            pr_number,
+                            Local::now().date_naive(),
+                            &GitCli,
+                            &GhApi,
+                        )?;
+                        let version = plan.version;
+                        let _ = progress
+                            .progress
+                            .send(Message::ReleasePreviewReady(Box::new(plan)));
+                        Ok(format!("release {version} ready to review"))
+                    },
+                );
+            }
         }
         Overlay::Confirm { action, .. } => {
             let pending = action.clone();
@@ -831,18 +955,45 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
     }
 }
 
-/// Builds the preview step from a chosen target.
-fn preview_step(app: &App, slug: &Slug, option: &WizardTarget) -> Option<WizardStep> {
+/// Builds the fast-path preview step from a chosen target.
+fn preview_step(
+    app: &App,
+    slug: &Slug,
+    option: &WizardTarget,
+    all_targets: Vec<WizardTarget>,
+) -> Option<WizardStep> {
     let mirror = app.catalog.as_ref()?.mirror(slug)?;
     let bumps =
         crate::domain::pins::PinBump::propose(&mirror.entry.pins, &mirror.reference, &option.name);
+    let commit_subject = match mirror.reference != option.name {
+        true => match (
+            RefName::parse(&mirror.reference),
+            RefName::parse(&option.name),
+        ) {
+            (Ok(from), Ok(to)) => CatalogCommit::MirrorBump {
+                slug: slug.clone(),
+                from,
+                to,
+            }
+            .subject(),
+            _ => format!(
+                "feat(mirror): bump {slug} from {} to {}",
+                mirror.reference, option.name
+            ),
+        },
+        false => CatalogCommit::MirrorConfigure {
+            slug: slug.clone(),
+            detail: "sync".to_string(),
+        }
+        .subject(),
+    };
     let warnings = vec![
-        "hooks added upstream are not pinned yet: build will refuse".to_string(),
-        "until a pin is added; the doctor tab shows which.".to_string(),
+        "if upstream added unpinned hooks, files stay on feat/YYYYMMDD for `commit`.".to_string(),
     ];
     Some(WizardStep::Preview {
         target: option.name.clone(),
         target_commit: option.commit.clone(),
+        commit_subject,
         bumps: bumps
             .into_iter()
             .map(|bump| BumpToggle {
@@ -853,6 +1004,7 @@ fn preview_step(app: &App, slug: &Slug, option: &WizardTarget) -> Option<WizardS
             })
             .collect(),
         warnings,
+        all_targets,
     })
 }
 
@@ -868,7 +1020,16 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                 sender,
                 format!("uninstalling {slug}"),
                 true,
-                move |_progress| crate::app::add_remove::uninstall(&root, &catalog, &slug),
+                move |_progress| {
+                    commit_flow::remove_and_commit(
+                        &root,
+                        &catalog,
+                        &slug,
+                        Local::now().date_naive(),
+                        &GitCli,
+                    )
+                    .map(|out| out.display_summary())
+                },
             );
         }
         PendingAction::Sync(slug) => {
@@ -882,22 +1043,18 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                 format!("syncing {slug}"),
                 true,
                 move |progress| {
-                    let mirror = catalog.mirror(&slug).ok_or("mirror vanished")?.clone();
-                    let outcome = crate::app::sync::run(
+                    commit_flow::sync_and_commit(
                         &root,
-                        &catalog.manifest,
-                        &mirror,
+                        &catalog,
+                        &slug,
+                        Local::now().date_naive(),
+                        &Default::default(),
                         &Http,
                         &GhApi,
-                        &Default::default(),
+                        &GitCli,
                         &mut |line| progress.progress(line),
-                    )?;
-                    Ok(format!(
-                        "{}: synced at `{}` ({} files)",
-                        outcome.slug,
-                        outcome.reference,
-                        outcome.written.len()
-                    ))
+                    )
+                    .map(|out| out.display_summary())
                 },
             );
         }
@@ -913,38 +1070,25 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
             run_op(
                 app,
                 sender,
-                format!("updating {slug}"),
+                format!("bumping {slug}"),
                 true,
                 move |progress| {
                     let mirror = catalog.mirror(&slug).ok_or("mirror vanished")?.clone();
                     let mut plan =
                         crate::app::update::UpdatePlan::plan(&mirror, &target, None, None);
                     plan.pins_after = pins_after;
-                    let outcomes = crate::app::update::apply(
+                    commit_flow::bump_and_commit(
                         &root,
                         &catalog,
-                        &[plan],
+                        &plan,
+                        Local::now().date_naive(),
                         &Default::default(),
                         &Http,
                         &GhApi,
+                        &GitCli,
                         &mut |line| progress.progress(line),
-                    )?;
-                    match outcomes.into_iter().next() {
-                        Some(Ok(synced)) => match crate::app::add_remove::rebuild_outputs(&root) {
-                            Ok((written, hooks)) => Ok(format!(
-                                "{}: updated to `{}` ({} files); rebuilt {written} outputs ({hooks} hooks)",
-                                synced.slug,
-                                synced.reference,
-                                synced.written.len()
-                            )),
-                            Err(error) => Err(format!(
-                                "{}: updated to `{}` — the build refused:\n{error}",
-                                synced.slug, synced.reference
-                            )),
-                        },
-                        Some(Err(error)) => Err(error),
-                        None => Err("no outcome".to_string()),
-                    }
+                    )
+                    .map(|out| out.display_summary())
                 },
             );
         }
@@ -980,25 +1124,18 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                         reference: resolved,
                         license: None,
                     };
-                    let added = crate::app::add_remove::add(
+                    commit_flow::add_and_commit(
                         &root,
                         &catalog,
                         &new,
+                        Local::now().date_naive(),
+                        &Default::default(),
                         &Http,
                         &GhApi,
-                        &Default::default(),
+                        &GitCli,
                         &mut |line| progress.progress(line),
-                    )?;
-                    match crate::app::add_remove::rebuild_outputs(&root) {
-                        Ok((written, hooks)) => Ok(format!(
-                            "installed {} at `{}` ({}); rebuilt {written} outputs ({hooks} hooks)",
-                            added.slug, added.reference, added.license
-                        )),
-                        Err(_) => Ok(format!(
-                            "installed {} at `{}`; license {} — now set its pins (enter)",
-                            added.slug, added.reference, added.license
-                        )),
-                    }
+                    )
+                    .map(|out| out.display_summary())
                 },
             );
         }
@@ -1018,7 +1155,90 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                 format!("editing {slug}"),
                 true,
                 move |progress| {
-                    apply_edit(&root, &catalog, &slug, reference, license, pins, progress)
+                    commit_flow::edit_mirror_and_commit(
+                        &root,
+                        &catalog,
+                        &slug,
+                        reference,
+                        license,
+                        pins,
+                        Local::now().date_naive(),
+                        &Http,
+                        &GhApi,
+                        &GitCli,
+                        &mut |line| progress.progress(line),
+                    )
+                    .map(|out| out.display_summary())
+                },
+            );
+        }
+        PendingAction::CommitCatalog => {
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                "committing catalog change",
+                true,
+                move |_progress| {
+                    commit_flow::commit_pending(&root, Local::now().date_naive(), None, &GitCli)
+                        .map(|out| out.display_summary())
+                },
+            );
+        }
+        PendingAction::UndoLastCommit => {
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                "reverting last commit",
+                true,
+                move |_progress| commit_flow::undo_last_commit(&root, &GitCli),
+            );
+        }
+        PendingAction::FinalizeBranch(plan) => {
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                format!("finalizing {}", plan.branch),
+                true,
+                move |progress| {
+                    let outcome =
+                        release_flow::execute_pr(&root, &plan, &GitCli, &GhApi, &mut |line| {
+                            progress.progress(line)
+                        })?;
+                    let _ = progress
+                        .progress
+                        .send(Message::PrUpdated(Some(outcome.number)));
+                    let verb = if outcome.updated_existing {
+                        "updated"
+                    } else {
+                        "opened"
+                    };
+                    Ok(format!("{verb} PR #{}: {}", outcome.number, outcome.url))
+                },
+            );
+        }
+        PendingAction::GenerateRelease(plan) => {
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                format!("releasing {}", plan.version),
+                true,
+                move |progress| {
+                    let outcome = release_flow::execute_release(
+                        &root,
+                        &plan,
+                        &GitCli,
+                        &GhApi,
+                        &mut |line| progress.progress(line),
+                    )?;
+                    let _ = progress.progress.send(Message::PrUpdated(None));
+                    Ok(format!(
+                        "released {} (merged PR #{}) -> {}",
+                        outcome.version, outcome.pr_number, outcome.release_url
+                    ))
                 },
             );
         }
@@ -1069,11 +1289,11 @@ fn finish_operation(app: &mut App, result: OpResult) {
         false => ColorKey::Error,
     };
     notify(app, key, &result.summary);
-    if result.reload && result.ok {
+    if result.reload {
         if let Err(error) = app.reload() {
             app.log_line(error);
         }
-        app.dirty = git_dirty(&app.root);
+        refresh_git_state(app);
     }
 }
 
@@ -1103,10 +1323,19 @@ fn start_check(app: &mut App, sender: &mpsc::Sender<Message>, slugs: Vec<Slug>) 
     });
 }
 
-fn start_update_wizard(app: &mut App) {
+/// Fast-path `ctrl-b`: opens the bump preview immediately when checked, or auto-checks first.
+fn start_bump_fast_path(app: &mut App, sender: &mpsc::Sender<Message>) {
     let Some(slug) = app.operation_target() else {
         return;
     };
+    if app.dirty {
+        notify(
+            app,
+            ColorKey::Warning,
+            "working tree has uncommitted changes; commit or clean first",
+        );
+        return;
+    }
     if app
         .catalog
         .as_ref()
@@ -1120,14 +1349,64 @@ fn start_update_wizard(app: &mut App) {
         );
         return;
     }
-    let Some(check) = app.checks.get(&slug).cloned() else {
-        notify(
-            app,
-            ColorKey::Pending,
-            "not checked yet: press ctrl-r first",
-        );
+    if let Some(check) = app.checks.get(&slug).cloned() {
+        open_bump_from_check(app, slug, &check, Vec::new());
+        return;
+    }
+
+    let Some(catalog) = app.catalog.clone() else {
         return;
     };
+    run_op(
+        app,
+        sender,
+        format!("checking {slug}"),
+        false,
+        move |progress| {
+            let github = GhApi;
+            let selectors = vec![slug.to_string()];
+            let (mut checks, findings) = crate::app::check::run(&catalog, &github, &selectors)
+                .map_err(|findings| {
+                    findings
+                        .iter()
+                        .map(|finding| finding.line())
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                })?;
+            for finding in &findings {
+                progress.progress(finding.line());
+            }
+            let check = checks
+                .pop()
+                .ok_or_else(|| format!("no check result for {slug}"))?;
+            let tags = fetch_tag_options(&github, &slug).unwrap_or_default();
+            let _ = progress
+                .progress
+                .send(Message::BumpReady { slug, check, tags });
+            Ok("upstream checked".to_string())
+        },
+    );
+}
+
+fn fetch_tag_options(github: &dyn GitHubApi, slug: &Slug) -> Result<Vec<WizardTarget>, String> {
+    Ok(github
+        .tags(slug.owner(), slug.repo())?
+        .into_iter()
+        .take(30)
+        .map(|t| WizardTarget {
+            name: t.name,
+            commit: (!t.sha.is_empty()).then_some(t.sha),
+            date: t.date,
+        })
+        .collect())
+}
+
+fn open_bump_from_check(
+    app: &mut App,
+    slug: Slug,
+    check: &crate::app::check::MirrorCheck,
+    tags: Vec<WizardTarget>,
+) {
     match &check.status {
         Decision::UpdateAvailable {
             target,
@@ -1139,76 +1418,179 @@ fn start_update_wizard(app: &mut App) {
                 commit: commit.clone(),
                 date: date.clone(),
             };
-            app.overlay = match preview_step(app, &slug, &option) {
+            app.wizard_cursor = 0;
+            app.overlay = match preview_step(app, &slug, &option, tags) {
                 Some(step) => Overlay::Wizard { slug, step },
                 None => Overlay::None,
             };
         }
-        Decision::UpToDate => notify(app, ColorKey::Info, "up to date"),
+        Decision::UpToDate => notify(app, ColorKey::Info, "already up to date"),
         Decision::Unreachable { reason } => notify(app, ColorKey::Error, reason),
     }
 }
 
-fn update_all_outdated(app: &mut App, sender: &mpsc::Sender<Message>) {
-    let Some(catalog) = app.catalog.clone() else {
+fn switch_preview_to_tag_picker(app: &mut App, sender: &mpsc::Sender<Message>) {
+    let Overlay::Wizard {
+        slug,
+        step: WizardStep::Preview { all_targets, .. },
+    } = app.overlay.clone()
+    else {
         return;
     };
-    let plans: Vec<crate::app::update::UpdatePlan> = app
-        .outdated()
-        .iter()
-        .filter_map(|check| {
-            let Decision::UpdateAvailable {
-                target,
-                commit,
-                date,
-            } = &check.status
-            else {
-                return None;
-            };
-            catalog
-                .mirror(&check.slug)
-                .filter(|mirror| mirror.entry.enabled)
-                .map(|mirror| {
-                    crate::app::update::UpdatePlan::plan(
-                        mirror,
-                        target,
-                        commit.clone(),
-                        date.clone(),
-                    )
-                })
-        })
-        .collect();
-    if plans.is_empty() {
-        notify(app, ColorKey::Info, "nothing to update");
+    if !all_targets.is_empty() {
+        push_overlay(
+            app,
+            Overlay::Wizard {
+                slug,
+                step: WizardStep::Target {
+                    options: all_targets,
+                    cursor: 0,
+                },
+            },
+        );
         return;
     }
-    let summary = plans
-        .iter()
-        .map(|plan| format!("{} → {}", plan.slug, plan.to))
-        .collect::<Vec<_>>()
-        .join(", ");
+    run_op(
+        app,
+        sender,
+        format!("fetching tags for {slug}"),
+        false,
+        move |progress| {
+            let options = fetch_tag_options(&GhApi, &slug)?;
+            let _ = progress
+                .progress
+                .send(Message::TagsLoaded { slug, options });
+            Ok("tags loaded".to_string())
+        },
+    );
+}
+
+fn open_commit_catalog_confirm(app: &mut App) {
+    let git = GitCli;
+    match git.is_dirty(&app.root) {
+        Ok(false) => {
+            notify(
+                app,
+                ColorKey::Info,
+                "working tree is clean: nothing to commit",
+            );
+            return;
+        }
+        Err(error) => {
+            notify(app, ColorKey::Error, &error);
+            return;
+        }
+        Ok(true) => {}
+    }
+    let Some(catalog) = app.catalog.as_ref() else {
+        return;
+    };
+    match commit_flow::infer_catalog_commit(&app.root, catalog, &git, None) {
+        Ok(commit) => {
+            app.overlay = Overlay::Confirm {
+                title: "Commit catalog change".to_string(),
+                lines: vec![
+                    "runs `build` + `verify`, ensures `feat/YYYYMMDD`, and commits:".to_string(),
+                    String::new(),
+                    format!("  {}", commit.subject()),
+                ],
+                scroll: 0,
+                action: PendingAction::CommitCatalog,
+            };
+        }
+        Err(error) => notify(app, ColorKey::Error, &error),
+    }
+}
+
+fn open_undo_confirm(app: &mut App) {
+    let git = GitCli;
+    if !is_work_branch(&app.branch) {
+        notify(
+            app,
+            ColorKey::Warning,
+            "undo is only available on a `feat/*` work branch",
+        );
+        return;
+    }
+    if app.dirty {
+        notify(
+            app,
+            ColorKey::Warning,
+            "working tree has uncommitted changes; discard or commit them first",
+        );
+        return;
+    }
+    match git.is_head_pushed(&app.root, &app.branch) {
+        Ok(true) => {
+            notify(
+                app,
+                ColorKey::Warning,
+                "latest commit was already pushed to origin and cannot be undone locally",
+            );
+            return;
+        }
+        Err(error) => {
+            notify(app, ColorKey::Error, &error);
+            return;
+        }
+        Ok(false) => {}
+    }
+    let last = git
+        .commit_subjects_since(&app.root, "main")
+        .ok()
+        .and_then(|mut list| list.pop());
+    let Some(subject) = last else {
+        notify(app, ColorKey::Info, "no commits ahead of `main` to undo");
+        return;
+    };
+    app.overlay = Overlay::Confirm {
+        title: "Undo last catalog commit".to_string(),
+        lines: vec![
+            format!("reverts `HEAD~1` on `{}`:", app.branch),
+            String::new(),
+            format!("  {subject}"),
+        ],
+        scroll: 0,
+        action: PendingAction::UndoLastCommit,
+    };
+}
+
+fn start_finalize_branch(app: &mut App, sender: &mpsc::Sender<Message>) {
     let root = app.root.clone();
     run_op(
         app,
         sender,
-        format!("updating {} mirrors", plans.len()),
-        true,
+        "preparing pull request preview",
+        false,
         move |progress| {
-            let outcomes = crate::app::update::apply(
-                &root,
-                &catalog,
-                &plans,
-                &Default::default(),
-                &Http,
-                &GhApi,
-                &mut |line| progress.progress(line),
-            )?;
-            let ok = outcomes.iter().filter(|outcome| outcome.is_ok()).count();
-            let failed = outcomes.len() - ok;
-            if ok > 0 {
-                let _ = crate::app::add_remove::rebuild_outputs(&root);
-            }
-            Ok(format!("{ok} updated, {failed} failed: {summary}"))
+            let plan = release_flow::plan_pr(&root, &GitCli, &GhApi)?;
+            let branch = plan.branch.clone();
+            let _ = progress.progress.send(Message::PrPreviewReady(plan));
+            Ok(format!("PR preview ready for {branch}"))
+        },
+    );
+}
+
+fn start_generate_release(app: &mut App, sender: &mpsc::Sender<Message>) {
+    if app.dirty {
+        notify(
+            app,
+            ColorKey::Warning,
+            "working tree has uncommitted changes; commit or clean first",
+        );
+        return;
+    }
+    let root = app.root.clone();
+    run_op(
+        app,
+        sender,
+        "listing open PRs targeting main",
+        false,
+        move |progress| {
+            let prs = release_flow::open_release_prs(&root, &GhApi)?;
+            let count = prs.len();
+            let _ = progress.progress.send(Message::OpenPrsLoaded(prs));
+            Ok(format!("{count} open PR(s) found"))
         },
     );
 }
@@ -1398,16 +1780,16 @@ fn theme_names() -> Vec<String> {
     names
 }
 
-fn git_branch(root: &Path) -> String {
-    crate::infra::process::run(Some(root), "git", &["branch", "--show-current"])
-        .map(|output| output.stdout.trim().to_string())
-        .unwrap_or_default()
-}
-
-fn git_dirty(root: &Path) -> bool {
-    crate::infra::process::run(Some(root), "git", &["status", "--porcelain"])
-        .map(|output| !output.stdout.trim().is_empty())
-        .unwrap_or(false)
+fn refresh_git_state(app: &mut App) {
+    let git = GitCli;
+    app.branch = git.current_branch(&app.root).unwrap_or_default();
+    app.dirty = git.is_dirty(&app.root).unwrap_or(false);
+    if is_work_branch(&app.branch) {
+        app.ahead_commits = git.ahead_count(&app.root, "main").unwrap_or(0);
+    } else {
+        app.ahead_commits = 0;
+        app.open_pr_number = None;
+    }
 }
 
 /// Routes a key into the add or edit dialog. Returns whether the key was
@@ -1753,80 +2135,6 @@ fn open_mirror_editor(app: &mut App) -> Result<(), String> {
     Ok(())
 }
 
-/// Applies an edit-mirror confirmation: verified manifest edit, re-sync when
-/// the ref moved, rebuild.
-fn apply_edit(
-    root: &Path,
-    catalog: &Catalog,
-    slug: &Slug,
-    reference: Option<RefName>,
-    license: Option<Option<String>>,
-    pins: Option<Pins>,
-    progress: &OpSender,
-) -> Result<String, String> {
-    let mirror = catalog.mirror(slug).ok_or("mirror vanished")?;
-    let mut changes: Vec<crate::app::edit::Change> = Vec::new();
-    let mut ref_moved = false;
-    if let Some(reference) = &reference
-        && reference.as_str() != mirror.reference
-    {
-        changes.push(crate::app::edit::Change::SetRef {
-            slug: slug.clone(),
-            reference: reference.clone(),
-        });
-        ref_moved = true;
-    }
-    if let Some(license) = &license {
-        changes.push(crate::app::edit::Change::SetLicense {
-            slug: slug.clone(),
-            license: license.clone(),
-        });
-    }
-    if let Some(pins) = &pins {
-        changes.push(crate::app::edit::Change::SetPins {
-            slug: slug.clone(),
-            pins: pins.clone(),
-        });
-    }
-    if changes.is_empty() {
-        return Ok("nothing to change".to_string());
-    }
-    let text = crate::app::load::manifest_text(root).map_err(|error| error.to_string())?;
-    let edit =
-        crate::app::edit::ManifestEdit::plan(&text, &changes).map_err(|error| error.to_string())?;
-    edit.write(&paths::manifest_path(root))
-        .map_err(|error| error.to_string())?;
-    progress.progress("mirrors.yaml updated");
-
-    let summary = match ref_moved && mirror.entry.enabled {
-        true => {
-            let mut updated = mirror.clone();
-            updated.reference = reference.expect("checked").to_string();
-            let synced = crate::app::sync::run(
-                root,
-                &catalog.manifest,
-                &updated,
-                &Http,
-                &GhApi,
-                &Default::default(),
-                &mut |line| progress.progress(line),
-            )
-            .map_err(|error| format!("{}: {error}", slug))?;
-            format!(
-                "{}: moved to `{}` ({} files)",
-                synced.slug,
-                synced.reference,
-                synced.written.len()
-            )
-        }
-        false => format!("{}: mirrors.yaml updated", slug),
-    };
-    match crate::app::add_remove::rebuild_outputs(root) {
-        Ok((written, _)) => Ok(format!("{summary}; rebuilt {written} outputs")),
-        Err(error) => Err(format!("{summary} — the build still refuses:\n{error}")),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1876,6 +2184,28 @@ mod tests {
             );
         crate::infra::fs::write_atomic(&root.join("mirrors.yaml"), &manifest_text).unwrap();
         let _ = crate::app::add_remove::rebuild_outputs(root).unwrap();
+        assert!(
+            crate::infra::process::run(Some(root), "git", &["init", "-b", "main"])
+                .unwrap()
+                .ok
+        );
+        assert!(
+            crate::infra::process::run(Some(root), "git", &["config", "user.name", "Test"])
+                .unwrap()
+                .ok
+        );
+        assert!(
+            crate::infra::process::run(
+                Some(root),
+                "git",
+                &["config", "user.email", "test@example.com"]
+            )
+            .unwrap()
+            .ok
+        );
+        GitCli
+            .stage_and_commit(root, &[], "chore: initial")
+            .unwrap();
 
         let (sender, _receiver) = mpsc::channel();
         let mut app = App::new(
@@ -1884,8 +2214,9 @@ mod tests {
             crate::infra::user_config::Symbols::Unicode,
         );
         app.reload().unwrap();
+        refresh_git_state(&mut app);
 
-        // Space on Mirrors tab disables the selected mirror directly without a confirmation modal.
+        // Space on Mirrors tab disables the selected mirror directly, switching to feat/YYYYMMDD and committing.
         let selected_slug = app.selected_mirror().unwrap().slug.clone();
         handle_key(
             &mut app,
@@ -1893,6 +2224,8 @@ mod tests {
             &sender,
         );
         assert_eq!(app.overlay, Overlay::None);
+        assert!(is_work_branch(&app.branch));
+        assert_eq!(app.ahead_commits, 1);
         assert!(
             !app.catalog
                 .as_ref()
