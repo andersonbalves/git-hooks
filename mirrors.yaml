@@ -261,12 +261,12 @@ mirrors:
   # astral-sh/ruff-pre-commit
   astral-sh/ruff-pre-commit:
     category: python
-    ref: v0.17.6
+    ref: v0.17.8
     license: Apache-2.0 OR MIT
     pins:
-      ruff-check: ruff==0.17.6
-      ruff-format: ruff==0.17.6
-      ruff: ruff==0.17.6
+      ruff-check: ruff==0.17.8
+      ruff-format: ruff==0.17.8
+      ruff: ruff==0.17.8
   # astral-sh/uv-pre-commit
   astral-sh/uv-pre-commit:
     category: python

@@ -1864,7 +1864,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/astral-sh/ruff-pre-commit
 # Upstream:  https://github.com/astral-sh/ruff-pre-commit
-# Ref:       v0.17.6 (9026c9127e15)
+# Ref:       v0.17.8 (580f4ecf8812)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 - id: ruff-check
@@ -1875,7 +1875,7 @@
   types_or: [python, pyi, jupyter]
   args: []
   require_serial: true
-  additional_dependencies: [ruff==0.17.6]
+  additional_dependencies: [ruff==0.17.8]
   minimum_pre_commit_version: "2.9.2"
 
 - id: ruff-format
@@ -1886,7 +1886,7 @@
   types_or: [python, pyi, jupyter, markdown]
   args: []
   require_serial: true
-  additional_dependencies: [ruff==0.17.6]
+  additional_dependencies: [ruff==0.17.8]
   minimum_pre_commit_version: "2.9.2"
 
 # Legacy alias
@@ -1898,7 +1898,7 @@
   types_or: [python, pyi, jupyter]
   args: []
   require_serial: true
-  additional_dependencies: [ruff==0.17.6]
+  additional_dependencies: [ruff==0.17.8]
   minimum_pre_commit_version: "2.9.2"
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/astral-sh/uv-pre-commit

@@ -453,7 +453,7 @@ Upstream https://github.com/PyCQA/bandit · ref `1.9.4` · commit `92ae8b82fb42`
 
 ### astral-sh/ruff-pre-commit (mirror)
 
-Upstream https://github.com/astral-sh/ruff-pre-commit · ref `v0.17.6` · commit `9026c9127e15` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/ruff-pre-commit/`.
+Upstream https://github.com/astral-sh/ruff-pre-commit · ref `v0.17.8` · commit `580f4ecf8812` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/ruff-pre-commit/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
