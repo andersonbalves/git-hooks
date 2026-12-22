@@ -241,9 +241,9 @@ pub(crate) fn parse_pr_json(item: &Value) -> Option<PullRequest> {
             commits
                 .iter()
                 .filter_map(|c| {
-                    c.get("messageHeadline")
-                        .and_then(Value::as_str)
-                        .map(str::to_string)
+                    let headline = c.get("messageHeadline").and_then(Value::as_str)?;
+                    let body = c.get("messageBody").and_then(Value::as_str);
+                    Some(full_subject(headline, body.unwrap_or_default()))
                 })
                 .collect()
         })
@@ -260,6 +260,15 @@ pub(crate) fn parse_pr_json(item: &Value) -> Option<PullRequest> {
         url,
         commit_subjects,
     })
+}
+
+/// GitHub cuts long subjects with `…` and continues them on the first line of the body.
+fn full_subject(headline: &str, body: &str) -> String {
+    let rest = body.lines().next().and_then(|line| line.strip_prefix('…'));
+    match (headline.strip_suffix('…'), rest) {
+        (Some(start), Some(rest)) => format!("{start}{rest}"),
+        _ => headline.to_string(),
+    }
 }
 
 pub(crate) fn parse_pr_list_json(text: &str) -> Result<Vec<PullRequest>, String> {
@@ -658,7 +667,11 @@ mod tests {
                 "url": "https://github.example.com/acme/git-hooks/pull/14",
                 "commits": [
                     {"messageHeadline": "feat(mirror): add a/b@v1.0.0"},
-                    {"messageHeadline": "feat(mirror): remove c/d"}
+                    {"messageHeadline": "feat(mirror): remove c/d", "messageBody": "Unused."},
+                    {
+                        "messageHeadline": "feat(mirror): bump shellcheck-py/shellcheck-py from v0.11.0.1 to v0.1…",
+                        "messageBody": "…2.0.1\n\nCo-Authored-By: x"
+                    }
                 ]
             }"#,
         )
@@ -669,6 +682,8 @@ mod tests {
             vec![
                 "feat(mirror): add a/b@v1.0.0".to_string(),
                 "feat(mirror): remove c/d".to_string(),
+                "feat(mirror): bump shellcheck-py/shellcheck-py from v0.11.0.1 to v0.12.0.1"
+                    .to_string(),
             ]
         );
     }
