@@ -9,6 +9,12 @@ before picking an item up.
 Decided on 2026-11-28: dev machines cannot install toolchains, so JVM and .NET
 get dedicated skills instead of `language: coursier`/`dotnet` hooks.
 
+Done on 2026-12-21: the `maven`, `gradle` and `dotnet` profiles in
+`profiles.yaml` call the project's own build through `task-run`. Spotless runs
+google-java-format and ktlint (`ratchetFrom 'origin/main'` limits it to changed
+files). Still open: the skill that writes the build configuration, and the
+separate .NET hook repository, only if the profile proves not to be enough.
+
 ### Java / Kotlin
 
 - Skill generates Maven/Gradle config + `repo: local` hooks calling

@@ -4,7 +4,8 @@
 # reference: prek has no way to import a config from another repository.
 #
 # How to build a config:
-#   1. Take `base` plus every profile whose `detect` files exist.
+#   1. Take `base` plus every profile whose `detect` files (names or globs)
+#      exist.
 #   2. Pick one level. Levels add up: `default` includes `light`, and `strict`
 #      includes both.
 #   3. A hook with the same `alias` (or the same `id`, without an alias) as an
@@ -162,3 +163,106 @@ profiles:
         - id: diff-coverage
           alias: diff-coverage-rust
           args: [lcov.info, --fail-under=80]
+
+  # Java and Kotlin are split by build tool: the build files do not tell the
+  # language, and the formatters and linters are plugins of the project's build.
+  maven:
+    detect: [pom.xml]
+    ask:
+      - Does the build declare spotless-maven-plugin (google-java-format or ktlint)? If not, add it or drop format-maven.
+      - Are the linters (PMD, detekt, SpotBugs) bound to the verify phase? Only then does tests-maven run them.
+      - Are JaCoCo's report and check goals in the build? The minimum coverage lives there. (strict)
+      - Is it multi-module? If so, point diff-coverage at the aggregated report and list each module in --src-roots. (strict)
+    light:
+      catalog:
+        # Fix with `./mvnw spotless:apply`.
+        - id: task-run
+          alias: format-maven
+          files: \.(java|kt)$
+          stages: [pre-commit]
+          args: [--cwd, ., --, ./mvnw, -B, -ntp, -q, "spotless:check"]
+    default:
+      catalog:
+        - id: task-run
+          alias: tests-maven
+          args: [--cwd, ., --, ./mvnw, -B, -ntp, -q, verify]
+    strict:
+      catalog:
+        - id: diff-coverage
+          alias: diff-coverage-maven
+          args: [target/site/jacoco/jacoco.xml, --fail-under=80, --src-roots, src/main/java, src/main/kotlin]
+
+  gradle:
+    detect: [build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts]
+    ask:
+      - Does the build apply the Spotless plugin (google-java-format or ktlint)? If not, add it or drop format-gradle.
+      - Which linters does the build apply (PMD, SpotBugs, detekt for Kotlin)? `check` runs the ones it finds.
+      - Does it use JaCoCo with the XML report enabled? With Kover, adapt the tasks and the report path. The minimum coverage lives in the build. (strict)
+      - Is it multi-module? If so, point diff-coverage at the aggregated report and list each module in --src-roots. (strict)
+      - Is dependency locking on? Without gradle.lockfile or gradle/verification-metadata.xml, osv-scanner sees no dependencies. (strict)
+    light:
+      catalog:
+        # Fix with `./gradlew spotlessApply`.
+        - id: task-run
+          alias: format-gradle
+          files: \.(java|kts?)$
+          stages: [pre-commit]
+          args: [--cwd, ., --, ./gradlew, --console=plain, -q, spotlessCheck]
+    default:
+      catalog:
+        - id: task-run
+          alias: tests-gradle
+          args: [--cwd, ., --, ./gradlew, --console=plain, -q, check]
+    strict:
+      catalog:
+        - id: task-run
+          alias: tests-gradle
+          args: [--cwd, ., --, ./gradlew, --console=plain, -q, check, jacocoTestReport, jacocoTestCoverageVerification]
+        - id: diff-coverage
+          alias: diff-coverage-gradle
+          args: [build/reports/jacoco/test/jacocoTestReport.xml, --fail-under=80, --src-roots, src/main/java, src/main/kotlin]
+
+  dotnet:
+    detect: ["*.sln", "*.slnx", "*.csproj"]
+    ask:
+      - Is there exactly one solution or project at the root? If not, set --cwd in each hook.
+      - Is CSharpier in the tool manifest, and did every machine run `dotnet tool restore`? If not, set it up or drop format-dotnet.
+      - Does .editorconfig raise the style and analyzer rules that matter to warning? `dotnet format` ignores the ones below that.
+      - Where is the test project? List the coverage.cobertura.xml of each one in diff-coverage. (strict)
+      - Which coverage percentage is the minimum? (strict; 80 is only a starting point)
+      - Can the machines reach NuGet's vulnerability data? If not, leave audit-dotnet out. (strict)
+    light:
+      catalog:
+        # Fix with `dotnet csharpier format .`.
+        - id: task-run
+          alias: format-dotnet
+          files: \.cs$
+          stages: [pre-commit]
+          args: [--cwd, ., --, dotnet, csharpier, check, .]
+    default:
+      catalog:
+        # Not a plain `dotnet format`: its whitespace rules fight CSharpier.
+        - id: task-run
+          alias: lint-dotnet-style
+          files: \.cs$
+          args: [--cwd, ., --, dotnet, format, style, --verify-no-changes]
+        - id: task-run
+          alias: lint-dotnet-analyzers
+          files: \.cs$
+          args: [--cwd, ., --, dotnet, format, analyzers, --verify-no-changes]
+        - id: task-run
+          alias: tests-dotnet
+          args: [--cwd, ., --, dotnet, test, --nologo]
+    strict:
+      catalog:
+        # Needs coverlet.msbuild in the test projects.
+        - id: task-run
+          alias: tests-dotnet
+          args: [--cwd, ., --, dotnet, test, --nologo, "/p:CollectCoverage=true", "/p:CoverletOutputFormat=cobertura", "/p:Threshold=80", "/p:ThresholdType=line", "/p:ThresholdStat=total"]
+        - id: diff-coverage
+          alias: diff-coverage-dotnet
+          args: [tests/Tests/coverage.cobertura.xml, --fail-under=80]
+        # Unlike osv-scanner, needs no packages.lock.json.
+        - id: task-run
+          alias: audit-dotnet
+          args: [--cwd, ., --, dotnet, restore, "-warnaserror:NU1901;NU1902;NU1903;NU1904"]
