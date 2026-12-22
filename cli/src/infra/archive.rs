@@ -32,7 +32,7 @@ pub fn whitelisted(
         let Ok(mut entry) = archive.by_index(index) else {
             continue;
         };
-        let Some(name) = clean_name(entry.name()) else {
+        let Some(name) = entry.name().ok().and_then(|name| clean_name(&name)) else {
             continue;
         };
         if entry.is_dir() || entry.is_symlink() {

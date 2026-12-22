@@ -38,7 +38,7 @@ strum = { version = "0.28", features = ["derive"] }
 # `platform-verifier` trusts the OS certificate store, so mirrors behind a
 # corporate proxy with a private CA work without bundling a custom root.
 ureq = { version = "3", features = ["platform-verifier"] }
-zip = { version = "7", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
 directories = "6"
 open = "5"
 
