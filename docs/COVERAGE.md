@@ -66,8 +66,9 @@ Thresholds are configured in the POM (BUNDLE rule per module):
     <execution><id>report</id><goals><goal>report</goal></goals></execution>
     <execution><id>check</id><goals><goal>check</goal></goals>
       <configuration><rules>
-        <rule><element>BUNDLE</element><counter>LINE</counter>
-          <value>COVEREDRATIO</value><minimum>0.80</minimum></rule>
+        <rule><element>BUNDLE</element><limits><limit>
+          <counter>LINE</counter><value>COVEREDRATIO</value>
+          <minimum>0.80</minimum></limit></limits></rule>
       </rules></configuration></execution>
   </executions>
 </plugin>
@@ -94,7 +95,7 @@ Thresholds are configured in the POM (BUNDLE rule per module):
 ```
 
 - JaCoCo: `reports.xml.required = true` (XML is off by default;
-  `build/reports/jacoco/test/jacoco.xml`) and
+  `build/reports/jacoco/test/jacocoTestReport.xml`) and
   `jacocoTestCoverageVerification` with `counter = 'LINE'`,
   `value = 'COVEREDRATIO'`, `minimum = 0.8`.
 - Kover: `koverVerify` with `rule { minBound(80) }` (runs the tests itself).
@@ -160,8 +161,9 @@ diff:
   enforce thresholds; use `coverlet.msbuild` properties as above
   (`ThresholdStat=total` for a project-wide gate — the default is
   per-module minimum).
-- Output lands in `TestResults/<guid>/coverage.cobertura.xml` — glob for it
-  when passing to `diff-coverage`; merge multi-project reports with
+- `coverlet.msbuild` writes `coverage.cobertura.xml` in each test project's
+  directory (`TestResults/<guid>/` is the VSTest collector's). `diff-coverage`
+  does not expand globs: list every report, or merge them with
   ReportGenerator (`-reporttypes:Cobertura`).
 
 ## diff-coverage semantics

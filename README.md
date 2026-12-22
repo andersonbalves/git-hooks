@@ -47,8 +47,9 @@ Categories: `commons`, `python`, `javascript`, `golang`, `rust`, `config`
 ## Which hooks to pick
 
 [`profiles.yaml`](profiles.yaml) recommends hooks for `base`, `python`,
-`node`, `go` and `rust` at three levels: `light`, `default` and `strict`.
-Combine `base` with the languages of the repository; the file's header says
+`node`, `go`, `rust`, `maven`, `gradle` (Java and Kotlin) and `dotnet` at
+three levels: `light`, `default` and `strict`. Combine `base` with the
+languages of the repository; the file's header says
 how to turn that into a prek config, and `ask` lists what to settle with the
 owner first.
 
