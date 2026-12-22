@@ -191,10 +191,10 @@ mirrors:
   # DavidAnson/markdownlint-cli2
   DavidAnson/markdownlint-cli2:
     category: markdown
-    ref: v0.24.2
+    ref: v0.25.0
     license: MIT
     pins:
-      markdownlint-cli2: markdownlint-cli2@0.24.2
+      markdownlint-cli2: markdownlint-cli2@0.25.0
   # amperser/proselint
   amperser/proselint:
     category: markdown

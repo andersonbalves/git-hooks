@@ -369,13 +369,13 @@ Upstream https://github.com/pre-commit/mirrors-prettier · ref `v4.0.0-alpha.8` 
 
 ### DavidAnson/markdownlint-cli2 (mirror)
 
-Upstream https://github.com/DavidAnson/markdownlint-cli2 · ref `v0.24.2` · commit `d4df4cec471c` · license `MIT` · directory `pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2/`.
+Upstream https://github.com/DavidAnson/markdownlint-cli2 · ref `v0.25.0` · commit `f9ea9a3fc0aa` · license `MIT` · directory `pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
 | `markdownlint-cli2` | Checks the style of Markdown/CommonMark files. | `node` | all | `markdownlint-cli2` |
-| `markdownlint-cli2-docker` | Checks the style of Markdown/CommonMark files. | `docker_image` | all | `davidanson/markdownlint-cli2:v0.24.2` |
-| `markdownlint-cli2-rules-docker` | Checks the style of Markdown/CommonMark files. | `docker_image` | all | `davidanson/markdownlint-cli2-rules:v0.24.2` |
+| `markdownlint-cli2-docker` | Checks the style of Markdown/CommonMark files. | `docker_image` | all | `davidanson/markdownlint-cli2:v0.25.0` |
+| `markdownlint-cli2-rules-docker` | Checks the style of Markdown/CommonMark files. | `docker_image` | all | `davidanson/markdownlint-cli2-rules:v0.25.0` |
 
 ### amperser/proselint (mirror)
 

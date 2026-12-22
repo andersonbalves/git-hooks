@@ -1625,7 +1625,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2
 # Upstream:  https://github.com/DavidAnson/markdownlint-cli2
-# Ref:       v0.24.2 (d4df4cec471c)
+# Ref:       v0.25.0 (f9ea9a3fc0aa)
 # License:   MIT
 # -----------------------------------------------------------------------------
 - id: markdownlint-cli2
@@ -1634,17 +1634,17 @@
   entry: markdownlint-cli2
   language: node
   types: [markdown]
-  additional_dependencies: [markdownlint-cli2@0.24.2]
+  additional_dependencies: [markdownlint-cli2@0.25.0]
 - id: markdownlint-cli2-docker
   name: markdownlint-cli2-docker
   description: "Checks the style of Markdown/CommonMark files."
-  entry: davidanson/markdownlint-cli2:v0.24.2
+  entry: davidanson/markdownlint-cli2:v0.25.0
   language: docker_image
   types: [markdown]
 - id: markdownlint-cli2-rules-docker
   name: markdownlint-cli2-rules-docker
   description: "Checks the style of Markdown/CommonMark files."
-  entry: davidanson/markdownlint-cli2-rules:v0.24.2
+  entry: davidanson/markdownlint-cli2-rules:v0.25.0
   language: docker_image
   types: [markdown]
 # -----------------------------------------------------------------------------
