@@ -34,6 +34,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
   - [PyCQA/bandit](#pycqabandit)
   - [pypa/pip-audit](#pypapip-audit)
   - [python-jsonschema/check-jsonschema](#python-jsonschemacheck-jsonschema)
+  - [rbubley/mirrors-prettier](#rbubleymirrors-prettier)
   - [rhysd/actionlint](#rhysdactionlint)
   - [scop/pre-commit-shfmt](#scoppre-commit-shfmt)
   - [shellcheck-py/shellcheck-py](#shellcheck-pyshellcheck-py)
@@ -70,6 +71,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [PyCQA/bandit](https://github.com/PyCQA/bandit) | `pre_commit_hooks/python/PyCQA/bandit/` | `1.9.4` (`92ae8b82fb42`) | `Apache-2.0` |
 | [pypa/pip-audit](https://github.com/pypa/pip-audit) | `pre_commit_hooks/python/pypa/pip-audit/` | `v2.10.1` (`8894eb8cee03`) | `Apache-2.0` |
 | [python-jsonschema/check-jsonschema](https://github.com/python-jsonschema/check-jsonschema) | `pre_commit_hooks/config/python-jsonschema/check-jsonschema/` | `0.40.0` (`5cd68003238a`) | `Apache-2.0` |
+| [rbubley/mirrors-prettier](https://github.com/rbubley/mirrors-prettier) | `pre_commit_hooks/javascript/rbubley/mirrors-prettier/` | `v3.10.3` (`95bfc3e4fe1a`) | `MIT` |
 | [rhysd/actionlint](https://github.com/rhysd/actionlint) | `pre_commit_hooks/config/rhysd/actionlint/` | `v1.7.12` (`914e7df21a07`) | `MIT` |
 | [scop/pre-commit-shfmt](https://github.com/scop/pre-commit-shfmt) | `pre_commit_hooks/shell/scop/pre-commit-shfmt/` | `v3.15.0-1` (`f610ff2b04f2`) | `MIT` |
 | [shellcheck-py/shellcheck-py](https://github.com/shellcheck-py/shellcheck-py) | `pre_commit_hooks/shell/shellcheck-py/shellcheck-py/` | `v0.12.0.1` (`8dc88d495a00`) | `MIT` |
@@ -2868,6 +2870,34 @@ Upstream: [python-jsonschema/check-jsonschema](https://github.com/python-jsonsch
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+```
+
+### rbubley/mirrors-prettier
+
+Upstream: [rbubley/mirrors-prettier](https://github.com/rbubley/mirrors-prettier) · Local Path: `pre_commit_hooks/javascript/rbubley/mirrors-prettier/` · License: `MIT`
+
+#### LICENSE
+
+```text
+Copyright (c) 2014 Anthony Sottile
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 ```
 
 ### rhysd/actionlint

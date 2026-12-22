@@ -317,3 +317,6 @@ mirrors:
     license: Apache-2.0
     pins:
       sqlfmt: shandy-sqlfmt==0.32.0
+  rbubley/mirrors-prettier:
+    category: javascript
+    ref: v3.10.3
