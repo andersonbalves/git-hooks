@@ -444,6 +444,14 @@ Upstream https://github.com/astral-sh/ruff-pre-commit · ref `v0.17.8` · commit
 | `ruff-format` | Run 'ruff format' for extremely fast Python formatting | `python` | all | `ruff format --force-exclude` |
 | `ruff` | Run 'ruff check' for extremely fast Python linting | `python` | all | `ruff check --force-exclude` |
 
+### astral-sh/ty-pre-commit (mirror)
+
+Upstream https://github.com/astral-sh/ty-pre-commit · ref `v1.5.0` · commit `f9a43c7988c5` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/ty-pre-commit/`.
+
+| id | description | language | stages | entry |
+| :--- | :--- | :--- | :--- | :--- |
+| `ty` | Run 'ty' for extremely fast Python type checking | `python` | all | `uv check --quiet --preview-features=check-command --ty-version=1.5.0` |
+
 ### astral-sh/uv-pre-commit (mirror)
 
 Upstream https://github.com/astral-sh/uv-pre-commit · ref `0.14.0` · commit `9c045ec19dc9` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/uv-pre-commit/`.
