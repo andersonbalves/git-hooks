@@ -317,10 +317,10 @@ mirrors:
   # shellcheck-py/shellcheck-py
   shellcheck-py/shellcheck-py:
     category: shell
-    ref: v0.11.0.1
+    ref: v0.12.0.1
     license: MIT
     pins:
-      shellcheck: shellcheck-py==0.11.0.1
+      shellcheck: shellcheck-py==0.12.0.1
   # sqlfluff/sqlfluff
   sqlfluff/sqlfluff:
     category: sql

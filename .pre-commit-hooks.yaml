@@ -2126,7 +2126,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/shell/shellcheck-py/shellcheck-py
 # Upstream:  https://github.com/shellcheck-py/shellcheck-py
-# Ref:       v0.11.0.1 (745eface02ae)
+# Ref:       v0.12.0.1 (8dc88d495a00)
 # License:   MIT
 # -----------------------------------------------------------------------------
 - id: shellcheck
@@ -2135,8 +2135,9 @@
   entry: shellcheck
   language: python
   types: [shell]
+  exclude_types: [zsh]
   require_serial: true # shellcheck can detect sourcing this way
-  additional_dependencies: [shellcheck-py==0.11.0.1]
+  additional_dependencies: [shellcheck-py==0.12.0.1]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/sql/sqlfluff/sqlfluff
 # Upstream:  https://github.com/sqlfluff/sqlfluff

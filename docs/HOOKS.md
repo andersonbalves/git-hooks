@@ -541,7 +541,7 @@ Upstream https://github.com/scop/pre-commit-shfmt · ref `v3.15.0-1` · commit `
 
 ### shellcheck-py/shellcheck-py (mirror)
 
-Upstream https://github.com/shellcheck-py/shellcheck-py · ref `v0.11.0.1` · commit `745eface02ae` · license `MIT` · directory `pre_commit_hooks/shell/shellcheck-py/shellcheck-py/`.
+Upstream https://github.com/shellcheck-py/shellcheck-py · ref `v0.12.0.1` · commit `8dc88d495a00` · license `MIT` · directory `pre_commit_hooks/shell/shellcheck-py/shellcheck-py/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
