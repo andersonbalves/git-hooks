@@ -463,7 +463,7 @@ Upstream https://github.com/astral-sh/ruff-pre-commit · ref `v0.17.8` · commit
 
 ### astral-sh/uv-pre-commit (mirror)
 
-Upstream https://github.com/astral-sh/uv-pre-commit · ref `0.13.12` · commit `0948b7db0bf7` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/uv-pre-commit/`.
+Upstream https://github.com/astral-sh/uv-pre-commit · ref `0.14.0` · commit `9c045ec19dc9` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/uv-pre-commit/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |

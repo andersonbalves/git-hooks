@@ -270,14 +270,14 @@ mirrors:
   # astral-sh/uv-pre-commit
   astral-sh/uv-pre-commit:
     category: python
-    ref: 0.13.12
+    ref: 0.14.0
     license: Apache-2.0 OR MIT
     pins:
-      pip-compile: uv==0.13.12
-      uv-lock: uv==0.13.12
-      uv-export: uv==0.13.12
-      uv-sync: uv==0.13.12
-      uv-audit: uv==0.13.12
+      pip-compile: uv==0.14.0
+      uv-lock: uv==0.14.0
+      uv-export: uv==0.14.0
+      uv-sync: uv==0.14.0
+      uv-audit: uv==0.14.0
   # jendrikseipp/vulture
   jendrikseipp/vulture:
     category: python
