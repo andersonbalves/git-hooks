@@ -175,12 +175,6 @@ mirrors:
     ref: v10.17.0
     license: MIT
   # pre-commit/mirrors-prettier
-  pre-commit/mirrors-prettier:
-    category: javascript
-    ref: v4.0.0-alpha.8
-    license: MIT
-    pins:
-      prettier: prettier@3.10.1
   # DavidAnson/markdownlint-cli2
   DavidAnson/markdownlint-cli2:
     category: markdown

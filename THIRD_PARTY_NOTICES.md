@@ -29,7 +29,6 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
   - [nbQA-dev/nbQA](#nbqa-devnbqa)
   - [pre-commit/mirrors-eslint](#pre-commitmirrors-eslint)
   - [pre-commit/mirrors-mypy](#pre-commitmirrors-mypy)
-  - [pre-commit/mirrors-prettier](#pre-commitmirrors-prettier)
   - [pre-commit/pre-commit-hooks](#pre-commitpre-commit-hooks)
   - [pre-commit/pygrep-hooks](#pre-commitpygrep-hooks)
   - [PyCQA/bandit](#pycqabandit)
@@ -66,7 +65,6 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [nbQA-dev/nbQA](https://github.com/nbQA-dev/nbQA) | `pre_commit_hooks/notebooks/nbQA-dev/nbQA/` | `1.10.0` (`32aa5f28a7ce`) | `MIT` |
 | [pre-commit/mirrors-eslint](https://github.com/pre-commit/mirrors-eslint) | `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/` | `v10.17.0` (`918ba831e73a`) | `MIT` |
 | [pre-commit/mirrors-mypy](https://github.com/pre-commit/mirrors-mypy) | `pre_commit_hooks/python/pre-commit/mirrors-mypy/` | `v2.5.0` (`437281878831`) | `MIT` |
-| [pre-commit/mirrors-prettier](https://github.com/pre-commit/mirrors-prettier) | `pre_commit_hooks/javascript/pre-commit/mirrors-prettier/` | `v4.0.0-alpha.8` (`f12edd9c7be1`) | `MIT` |
 | [pre-commit/pre-commit-hooks](https://github.com/pre-commit/pre-commit-hooks) | `pre_commit_hooks/commons/pre-commit/pre-commit-hooks/` | `v6.0.0` (`3e8a8703264a`) | `MIT` |
 | [pre-commit/pygrep-hooks](https://github.com/pre-commit/pygrep-hooks) | `pre_commit_hooks/commons/pre-commit/pygrep-hooks/` | `v1.10.0` (`3a6eb0fadf60`) | `MIT` |
 | [PyCQA/bandit](https://github.com/PyCQA/bandit) | `pre_commit_hooks/python/PyCQA/bandit/` | `1.9.4` (`92ae8b82fb42`) | `Apache-2.0` |
@@ -2399,34 +2397,6 @@ THE SOFTWARE.
 ### pre-commit/mirrors-mypy
 
 Upstream: [pre-commit/mirrors-mypy](https://github.com/pre-commit/mirrors-mypy) · Local Path: `pre_commit_hooks/python/pre-commit/mirrors-mypy/` · License: `MIT`
-
-#### LICENSE
-
-```text
-Copyright (c) 2014 Anthony Sottile
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-```
-
-### pre-commit/mirrors-prettier
-
-Upstream: [pre-commit/mirrors-prettier](https://github.com/pre-commit/mirrors-prettier) · Local Path: `pre_commit_hooks/javascript/pre-commit/mirrors-prettier/` · License: `MIT`
 
 #### LICENSE
 

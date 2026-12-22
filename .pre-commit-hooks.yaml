@@ -1585,22 +1585,6 @@
     additional_dependencies: ["eslint@10.17.0"]
     minimum_pre_commit_version: '0'
 # -----------------------------------------------------------------------------
-# Source:    pre_commit_hooks/javascript/pre-commit/mirrors-prettier
-# Upstream:  https://github.com/pre-commit/mirrors-prettier
-# Ref:       v4.0.0-alpha.8 (f12edd9c7be1)
-# License:   MIT
-# -----------------------------------------------------------------------------
--   id: prettier
-    name: prettier
-    description: ''
-    entry: prettier --write --ignore-unknown
-    language: node
-    'types': [text]
-    args: []
-    require_serial: false
-    additional_dependencies: [prettier@3.10.1]
-    minimum_pre_commit_version: '0'
-# -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2
 # Upstream:  https://github.com/DavidAnson/markdownlint-cli2
 # Ref:       v0.25.0 (f9ea9a3fc0aa)

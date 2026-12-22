@@ -348,14 +348,6 @@ Upstream https://github.com/pre-commit/mirrors-eslint · ref `v10.17.0` · commi
 | :--- | :--- | :--- | :--- | :--- |
 | `eslint` |  | `node` | all | `eslint` |
 
-### pre-commit/mirrors-prettier (mirror)
-
-Upstream https://github.com/pre-commit/mirrors-prettier · ref `v4.0.0-alpha.8` · commit `f12edd9c7be1` · license `MIT` · directory `pre_commit_hooks/javascript/pre-commit/mirrors-prettier/`.
-
-| id | description | language | stages | entry |
-| :--- | :--- | :--- | :--- | :--- |
-| `prettier` |  | `node` | all | `prettier --write --ignore-unknown` |
-
 ## markdown
 
 ### DavidAnson/markdownlint-cli2 (mirror)
