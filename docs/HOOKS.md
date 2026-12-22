@@ -45,7 +45,7 @@ Upstream https://github.com/Yelp/detect-secrets · ref `v1.5.0` · commit `01886
 
 ### commitizen-tools/commitizen (mirror)
 
-Upstream https://github.com/commitizen-tools/commitizen · ref `v4.20.1` · commit `fb3d172721d6` · license `MIT` · directory `pre_commit_hooks/commons/commitizen-tools/commitizen/`.
+Upstream https://github.com/commitizen-tools/commitizen · ref `v4.20.6` · commit `d404e5f8df91` · license `MIT` · directory `pre_commit_hooks/commons/commitizen-tools/commitizen/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -164,7 +164,7 @@ Upstream https://github.com/pre-commit/pygrep-hooks · ref `v1.10.0` · commit `
 
 ### streetsidesoftware/cspell-cli (mirror)
 
-Upstream https://github.com/streetsidesoftware/cspell-cli · ref `v10.5.0` · commit `30de585c7ffa` · license `MIT` · directory `pre_commit_hooks/commons/streetsidesoftware/cspell-cli/`.
+Upstream https://github.com/streetsidesoftware/cspell-cli · ref `v10.7.0` · commit `511d45e2dfb5` · license `MIT` · directory `pre_commit_hooks/commons/streetsidesoftware/cspell-cli/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -304,7 +304,7 @@ Directory `pre_commit_hooks/html/originals/`.
 
 ### bridgecrewio/checkov (mirror)
 
-Upstream https://github.com/bridgecrewio/checkov · ref `3.4.14` · commit `e03636b3ef72` · license `Apache-2.0` · directory `pre_commit_hooks/iac/bridgecrewio/checkov/`.
+Upstream https://github.com/bridgecrewio/checkov · ref `3.4.15` · commit `cff67cf32c09` · license `Apache-2.0` · directory `pre_commit_hooks/iac/bridgecrewio/checkov/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -328,7 +328,7 @@ Directory `pre_commit_hooks/iac/originals/`.
 
 ### biomejs/pre-commit (mirror)
 
-Upstream https://github.com/biomejs/pre-commit · ref `v2.6.9` · commit `53e7cebd064f` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/javascript/biomejs/pre-commit/`.
+Upstream https://github.com/biomejs/pre-commit · ref `v2.6.11` · commit `c5af139375d6` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/javascript/biomejs/pre-commit/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -351,7 +351,7 @@ Directory `pre_commit_hooks/javascript/originals/`.
 
 ### pre-commit/mirrors-eslint (mirror)
 
-Upstream https://github.com/pre-commit/mirrors-eslint · ref `v10.16.0` · commit `3b1ad41f0c7d` · license `MIT` · directory `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/`.
+Upstream https://github.com/pre-commit/mirrors-eslint · ref `v10.17.0` · commit `918ba831e73a` · license `MIT` · directory `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -369,13 +369,13 @@ Upstream https://github.com/pre-commit/mirrors-prettier · ref `v4.0.0-alpha.8` 
 
 ### DavidAnson/markdownlint-cli2 (mirror)
 
-Upstream https://github.com/DavidAnson/markdownlint-cli2 · ref `v0.24.2` · commit `d4df4cec471c` · license `MIT` · directory `pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2/`.
+Upstream https://github.com/DavidAnson/markdownlint-cli2 · ref `v0.25.0` · commit `f9ea9a3fc0aa` · license `MIT` · directory `pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
 | `markdownlint-cli2` | Checks the style of Markdown/CommonMark files. | `node` | all | `markdownlint-cli2` |
-| `markdownlint-cli2-docker` | Checks the style of Markdown/CommonMark files. | `docker_image` | all | `davidanson/markdownlint-cli2:v0.24.2` |
-| `markdownlint-cli2-rules-docker` | Checks the style of Markdown/CommonMark files. | `docker_image` | all | `davidanson/markdownlint-cli2-rules:v0.24.2` |
+| `markdownlint-cli2-docker` | Checks the style of Markdown/CommonMark files. | `docker_image` | all | `davidanson/markdownlint-cli2:v0.25.0` |
+| `markdownlint-cli2-rules-docker` | Checks the style of Markdown/CommonMark files. | `docker_image` | all | `davidanson/markdownlint-cli2-rules:v0.25.0` |
 
 ### amperser/proselint (mirror)
 
@@ -453,7 +453,7 @@ Upstream https://github.com/PyCQA/bandit · ref `1.9.4` · commit `92ae8b82fb42`
 
 ### astral-sh/ruff-pre-commit (mirror)
 
-Upstream https://github.com/astral-sh/ruff-pre-commit · ref `v0.17.6` · commit `9026c9127e15` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/ruff-pre-commit/`.
+Upstream https://github.com/astral-sh/ruff-pre-commit · ref `v0.17.8` · commit `580f4ecf8812` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/ruff-pre-commit/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -463,7 +463,7 @@ Upstream https://github.com/astral-sh/ruff-pre-commit · ref `v0.17.6` · commit
 
 ### astral-sh/uv-pre-commit (mirror)
 
-Upstream https://github.com/astral-sh/uv-pre-commit · ref `0.13.12` · commit `0948b7db0bf7` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/uv-pre-commit/`.
+Upstream https://github.com/astral-sh/uv-pre-commit · ref `0.14.0` · commit `9c045ec19dc9` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/uv-pre-commit/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -491,7 +491,7 @@ Directory `pre_commit_hooks/python/originals/`.
 
 ### pre-commit/mirrors-mypy (mirror)
 
-Upstream https://github.com/pre-commit/mirrors-mypy · ref `v2.4.1` · commit `ad26ebfa797f` · license `MIT` · directory `pre_commit_hooks/python/pre-commit/mirrors-mypy/`.
+Upstream https://github.com/pre-commit/mirrors-mypy · ref `v2.5.0` · commit `437281878831` · license `MIT` · directory `pre_commit_hooks/python/pre-commit/mirrors-mypy/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -541,7 +541,7 @@ Upstream https://github.com/scop/pre-commit-shfmt · ref `v3.15.0-1` · commit `
 
 ### shellcheck-py/shellcheck-py (mirror)
 
-Upstream https://github.com/shellcheck-py/shellcheck-py · ref `v0.11.0.1` · commit `745eface02ae` · license `MIT` · directory `pre_commit_hooks/shell/shellcheck-py/shellcheck-py/`.
+Upstream https://github.com/shellcheck-py/shellcheck-py · ref `v0.12.0.1` · commit `8dc88d495a00` · license `MIT` · directory `pre_commit_hooks/shell/shellcheck-py/shellcheck-py/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -551,7 +551,7 @@ Upstream https://github.com/shellcheck-py/shellcheck-py · ref `v0.11.0.1` · co
 
 ### sqlfluff/sqlfluff (mirror)
 
-Upstream https://github.com/sqlfluff/sqlfluff · ref `4.5.0` · commit `0a7c698408dc` · license `MIT` · directory `pre_commit_hooks/sql/sqlfluff/sqlfluff/`.
+Upstream https://github.com/sqlfluff/sqlfluff · ref `4.6.1` · commit `5e6c6e8b3ad2` · license `MIT` · directory `pre_commit_hooks/sql/sqlfluff/sqlfluff/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |

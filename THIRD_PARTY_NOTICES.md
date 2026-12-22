@@ -50,14 +50,14 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | Component | Local Path | Upstream Version / Commit | License |
 | :--- | :--- | :--- | :--- |
 | [amperser/proselint](https://github.com/amperser/proselint) | `pre_commit_hooks/markdown/amperser/proselint/` | `v0.16.0` (`a83a61649998`) | `BSD-3-Clause` |
-| [astral-sh/ruff-pre-commit](https://github.com/astral-sh/ruff-pre-commit) | `pre_commit_hooks/python/astral-sh/ruff-pre-commit/` | `v0.17.6` (`9026c9127e15`) | `Apache-2.0 OR MIT` |
-| [astral-sh/uv-pre-commit](https://github.com/astral-sh/uv-pre-commit) | `pre_commit_hooks/python/astral-sh/uv-pre-commit/` | `0.13.12` (`0948b7db0bf7`) | `Apache-2.0 OR MIT` |
-| [biomejs/pre-commit](https://github.com/biomejs/pre-commit) | `pre_commit_hooks/javascript/biomejs/pre-commit/` | `v2.6.9` (`53e7cebd064f`) | `Apache-2.0 OR MIT` |
-| [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.14` (`e03636b3ef72`) | `Apache-2.0` |
-| [commitizen-tools/commitizen](https://github.com/commitizen-tools/commitizen) | `pre_commit_hooks/commons/commitizen-tools/commitizen/` | `v4.20.1` (`fb3d172721d6`) | `MIT` |
+| [astral-sh/ruff-pre-commit](https://github.com/astral-sh/ruff-pre-commit) | `pre_commit_hooks/python/astral-sh/ruff-pre-commit/` | `v0.17.8` (`580f4ecf8812`) | `Apache-2.0 OR MIT` |
+| [astral-sh/uv-pre-commit](https://github.com/astral-sh/uv-pre-commit) | `pre_commit_hooks/python/astral-sh/uv-pre-commit/` | `0.14.0` (`9c045ec19dc9`) | `Apache-2.0 OR MIT` |
+| [biomejs/pre-commit](https://github.com/biomejs/pre-commit) | `pre_commit_hooks/javascript/biomejs/pre-commit/` | `v2.6.11` (`c5af139375d6`) | `Apache-2.0 OR MIT` |
+| [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.15` (`cff67cf32c09`) | `Apache-2.0` |
+| [commitizen-tools/commitizen](https://github.com/commitizen-tools/commitizen) | `pre_commit_hooks/commons/commitizen-tools/commitizen/` | `v4.20.6` (`d404e5f8df91`) | `MIT` |
 | [compilerla/conventional-pre-commit](https://github.com/compilerla/conventional-pre-commit) | `pre_commit_hooks/commons/compilerla/conventional-pre-commit/` | `v4.5.0` (`33b50eb042be`) | `Apache-2.0` |
 | [crate-ci/typos](https://github.com/crate-ci/typos) | `pre_commit_hooks/commons/crate-ci/typos/` | `v1.53.0` (`530a344fe896`) | `Apache-2.0 OR MIT` |
-| [DavidAnson/markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) | `pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2/` | `v0.24.2` (`d4df4cec471c`) | `MIT` |
+| [DavidAnson/markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) | `pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2/` | `v0.25.0` (`f9ea9a3fc0aa`) | `MIT` |
 | [EmbarkStudios/cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | `pre_commit_hooks/rust/EmbarkStudios/cargo-deny/` | `0.22.3` (`ad2e4bfa0993`) | `Apache-2.0 OR MIT` |
 | [executablebooks/mdformat](https://github.com/executablebooks/mdformat) | `pre_commit_hooks/markdown/executablebooks/mdformat/` | `1.0.0` (`82912cdaea4f`) | `MIT` |
 | [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | `pre_commit_hooks/commons/gitleaks/gitleaks/` | `v8.30.1` (`83d9cd684c87`) | `MIT` |
@@ -67,8 +67,8 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [kynan/nbstripout](https://github.com/kynan/nbstripout) | `pre_commit_hooks/notebooks/kynan/nbstripout/` | `0.9.2` (`512fa4ac6e46`) | `MIT` |
 | [lycheeverse/lychee](https://github.com/lycheeverse/lychee) | `pre_commit_hooks/markdown/lycheeverse/lychee/` | `lychee-v0.24.2` (`2bba271688c1`) | `Apache-2.0 OR MIT` |
 | [nbQA-dev/nbQA](https://github.com/nbQA-dev/nbQA) | `pre_commit_hooks/notebooks/nbQA-dev/nbQA/` | `1.10.0` (`32aa5f28a7ce`) | `MIT` |
-| [pre-commit/mirrors-eslint](https://github.com/pre-commit/mirrors-eslint) | `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/` | `v10.16.0` (`3b1ad41f0c7d`) | `MIT` |
-| [pre-commit/mirrors-mypy](https://github.com/pre-commit/mirrors-mypy) | `pre_commit_hooks/python/pre-commit/mirrors-mypy/` | `v2.4.1` (`ad26ebfa797f`) | `MIT` |
+| [pre-commit/mirrors-eslint](https://github.com/pre-commit/mirrors-eslint) | `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/` | `v10.17.0` (`918ba831e73a`) | `MIT` |
+| [pre-commit/mirrors-mypy](https://github.com/pre-commit/mirrors-mypy) | `pre_commit_hooks/python/pre-commit/mirrors-mypy/` | `v2.5.0` (`437281878831`) | `MIT` |
 | [pre-commit/mirrors-prettier](https://github.com/pre-commit/mirrors-prettier) | `pre_commit_hooks/javascript/pre-commit/mirrors-prettier/` | `v4.0.0-alpha.8` (`f12edd9c7be1`) | `MIT` |
 | [pre-commit/pre-commit-hooks](https://github.com/pre-commit/pre-commit-hooks) | `pre_commit_hooks/commons/pre-commit/pre-commit-hooks/` | `v6.0.0` (`3e8a8703264a`) | `MIT` |
 | [pre-commit/pygrep-hooks](https://github.com/pre-commit/pygrep-hooks) | `pre_commit_hooks/commons/pre-commit/pygrep-hooks/` | `v1.10.0` (`3a6eb0fadf60`) | `MIT` |
@@ -77,9 +77,9 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [python-jsonschema/check-jsonschema](https://github.com/python-jsonschema/check-jsonschema) | `pre_commit_hooks/config/python-jsonschema/check-jsonschema/` | `0.40.0` (`5cd68003238a`) | `Apache-2.0` |
 | [rhysd/actionlint](https://github.com/rhysd/actionlint) | `pre_commit_hooks/config/rhysd/actionlint/` | `v1.7.12` (`914e7df21a07`) | `MIT` |
 | [scop/pre-commit-shfmt](https://github.com/scop/pre-commit-shfmt) | `pre_commit_hooks/shell/scop/pre-commit-shfmt/` | `v3.15.0-1` (`f610ff2b04f2`) | `MIT` |
-| [shellcheck-py/shellcheck-py](https://github.com/shellcheck-py/shellcheck-py) | `pre_commit_hooks/shell/shellcheck-py/shellcheck-py/` | `v0.11.0.1` (`745eface02ae`) | `MIT` |
-| [sqlfluff/sqlfluff](https://github.com/sqlfluff/sqlfluff) | `pre_commit_hooks/sql/sqlfluff/sqlfluff/` | `4.5.0` (`0a7c698408dc`) | `MIT` |
-| [streetsidesoftware/cspell-cli](https://github.com/streetsidesoftware/cspell-cli) | `pre_commit_hooks/commons/streetsidesoftware/cspell-cli/` | `v10.5.0` (`30de585c7ffa`) | `MIT` |
+| [shellcheck-py/shellcheck-py](https://github.com/shellcheck-py/shellcheck-py) | `pre_commit_hooks/shell/shellcheck-py/shellcheck-py/` | `v0.12.0.1` (`8dc88d495a00`) | `MIT` |
+| [sqlfluff/sqlfluff](https://github.com/sqlfluff/sqlfluff) | `pre_commit_hooks/sql/sqlfluff/sqlfluff/` | `4.6.1` (`5e6c6e8b3ad2`) | `MIT` |
+| [streetsidesoftware/cspell-cli](https://github.com/streetsidesoftware/cspell-cli) | `pre_commit_hooks/commons/streetsidesoftware/cspell-cli/` | `v10.7.0` (`511d45e2dfb5`) | `MIT` |
 | [tconbeer/sqlfmt](https://github.com/tconbeer/sqlfmt) | `pre_commit_hooks/sql/tconbeer/sqlfmt/` | `v0.32.0` (`448ce4b6e3ee`) | `Apache-2.0` |
 | [tcort/markdown-link-check](https://github.com/tcort/markdown-link-check) | `pre_commit_hooks/markdown/tcort/markdown-link-check/` | `v3.15.0` (`275c27c5035a`) | `ISC` |
 | [Yelp/detect-secrets](https://github.com/Yelp/detect-secrets) | `pre_commit_hooks/commons/Yelp/detect-secrets/` | `v1.5.0` (`01886c8a910c`) | `Apache-2.0` |
@@ -325,7 +325,8 @@ Upstream: [astral-sh/ruff-pre-commit](https://github.com/astral-sh/ruff-pre-comm
 ```text
 MIT License
 
-Copyright (c) 2024 Astral Software Inc.
+Copyright (c) 2025-2026 Astral Software Inc.
+Copyright (c) 2026 OpenAI
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -561,7 +562,8 @@ Upstream: [astral-sh/uv-pre-commit](https://github.com/astral-sh/uv-pre-commit) 
 ```text
 MIT License
 
-Copyright (c) 2024 Astral Software Inc.
+Copyright (c) 2025-2026 Astral Software Inc.
+Copyright (c) 2026 OpenAI
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

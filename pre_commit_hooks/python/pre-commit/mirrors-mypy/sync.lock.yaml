@@ -1,8 +1,8 @@
 # Managed by `harness-tui sync`. Do not edit by hand: change `ref` in
 # mirrors.yaml, then run `harness-tui sync` again.
-ref: v2.4.1
-commit: ad26ebfa797fcb9b8f83275937c1c1d6e126719c
-synced: "2026-11-28"
+ref: v2.5.0
+commit: 43728187883193f21b390f1d150b9e4c032f167a
+synced: "2026-12-21"
 branch: main
 license: MIT
 files:

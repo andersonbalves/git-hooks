@@ -24,7 +24,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/commitizen-tools/commitizen
 # Upstream:  https://github.com/commitizen-tools/commitizen
-# Ref:       v4.20.1 (fb3d172721d6)
+# Ref:       v4.20.6 (d404e5f8df91)
 # License:   MIT
 # -----------------------------------------------------------------------------
 - id: commitizen
@@ -39,7 +39,7 @@
   language: python
   language_version: python3
   minimum_pre_commit_version: "1.4.3"
-  additional_dependencies: [commitizen==4.20.1]
+  additional_dependencies: [commitizen==4.20.6]
 
 - id: commitizen-branch
   name: commitizen check branch
@@ -56,7 +56,7 @@
   language_version: python3
   minimum_pre_commit_version: "3.2.0"
   stages: [pre-push]
-  additional_dependencies: [commitizen==4.20.1]
+  additional_dependencies: [commitizen==4.20.6]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/compilerla/conventional-pre-commit
 # Upstream:  https://github.com/compilerla/conventional-pre-commit
@@ -568,7 +568,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/streetsidesoftware/cspell-cli
 # Upstream:  https://github.com/streetsidesoftware/cspell-cli
-# Ref:       v10.5.0 (30de585c7ffa)
+# Ref:       v10.7.0 (511d45e2dfb5)
 # License:   MIT
 # -----------------------------------------------------------------------------
 # For use with pre-commit.
@@ -586,7 +586,7 @@
     - --no-summary
     - --gitignore
     - --files # this needs to be the last argument so that the paths are passed correctly.
-  additional_dependencies: [cspell-cli@10.5.0]
+  additional_dependencies: [cspell-cli@10.7.0]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/config/google/yamlfmt
 # Upstream:  https://github.com/google/yamlfmt
@@ -1412,7 +1412,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/iac/bridgecrewio/checkov
 # Upstream:  https://github.com/bridgecrewio/checkov
-# Ref:       3.4.14 (e03636b3ef72)
+# Ref:       3.4.15 (cff67cf32c09)
 # License:   Apache-2.0
 # -----------------------------------------------------------------------------
 
@@ -1429,7 +1429,7 @@
     files: \.tf$
     exclude: \.+.terraform\/.*$
     require_serial: true
-    additional_dependencies: [checkov==3.4.14]
+    additional_dependencies: [checkov==3.4.15]
 
 -   id: checkov_container
     name: Checkov
@@ -1450,7 +1450,7 @@
     args: ["-f"] # required and must come last
     language: python
     require_serial: true
-    additional_dependencies: [checkov==3.4.14]
+    additional_dependencies: [checkov==3.4.15]
 
 -   id: checkov_diff_container
     name: Checkov Diff
@@ -1468,7 +1468,7 @@
     language: python
     always_run: true
     require_serial: true
-    additional_dependencies: [checkov==3.4.14]
+    additional_dependencies: [checkov==3.4.15]
 
 -   id: checkov_secrets_container
     name: Checkov Secrets
@@ -1503,7 +1503,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/javascript/biomejs/pre-commit
 # Upstream:  https://github.com/biomejs/pre-commit
-# Ref:       v2.6.9 (53e7cebd064f)
+# Ref:       v2.6.11 (c5af139375d6)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 -   id: biome-ci
@@ -1513,7 +1513,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.9"]
+    additional_dependencies: ["@biomejs/biome@2.6.11"]
 -   id: biome-check
     name: biome check
     entry: biome check --write --files-ignore-unknown=true --no-errors-on-unmatched
@@ -1521,7 +1521,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.9"]
+    additional_dependencies: ["@biomejs/biome@2.6.11"]
 -   id: biome-format
     name: biome format
     entry: biome format --write --files-ignore-unknown=true --no-errors-on-unmatched
@@ -1529,7 +1529,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.9"]
+    additional_dependencies: ["@biomejs/biome@2.6.11"]
 -   id: biome-lint
     name: biome lint
     entry: biome lint --write --files-ignore-unknown=true --no-errors-on-unmatched
@@ -1537,7 +1537,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.9"]
+    additional_dependencies: ["@biomejs/biome@2.6.11"]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/javascript/originals (original, proprietary)
 # -----------------------------------------------------------------------------
@@ -1593,7 +1593,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/javascript/pre-commit/mirrors-eslint
 # Upstream:  https://github.com/pre-commit/mirrors-eslint
-# Ref:       v10.16.0 (3b1ad41f0c7d)
+# Ref:       v10.17.0 (918ba831e73a)
 # License:   MIT
 # -----------------------------------------------------------------------------
 -   id: eslint
@@ -1604,7 +1604,7 @@
     'types': [javascript]
     args: []
     require_serial: false
-    additional_dependencies: ["eslint@10.16.0"]
+    additional_dependencies: ["eslint@10.17.0"]
     minimum_pre_commit_version: '0'
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/javascript/pre-commit/mirrors-prettier
@@ -1625,7 +1625,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2
 # Upstream:  https://github.com/DavidAnson/markdownlint-cli2
-# Ref:       v0.24.2 (d4df4cec471c)
+# Ref:       v0.25.0 (f9ea9a3fc0aa)
 # License:   MIT
 # -----------------------------------------------------------------------------
 - id: markdownlint-cli2
@@ -1634,17 +1634,17 @@
   entry: markdownlint-cli2
   language: node
   types: [markdown]
-  additional_dependencies: [markdownlint-cli2@0.24.2]
+  additional_dependencies: [markdownlint-cli2@0.25.0]
 - id: markdownlint-cli2-docker
   name: markdownlint-cli2-docker
   description: "Checks the style of Markdown/CommonMark files."
-  entry: davidanson/markdownlint-cli2:v0.24.2
+  entry: davidanson/markdownlint-cli2:v0.25.0
   language: docker_image
   types: [markdown]
 - id: markdownlint-cli2-rules-docker
   name: markdownlint-cli2-rules-docker
   description: "Checks the style of Markdown/CommonMark files."
-  entry: davidanson/markdownlint-cli2-rules:v0.24.2
+  entry: davidanson/markdownlint-cli2-rules:v0.25.0
   language: docker_image
   types: [markdown]
 # -----------------------------------------------------------------------------
@@ -1864,7 +1864,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/astral-sh/ruff-pre-commit
 # Upstream:  https://github.com/astral-sh/ruff-pre-commit
-# Ref:       v0.17.6 (9026c9127e15)
+# Ref:       v0.17.8 (580f4ecf8812)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 - id: ruff-check
@@ -1875,7 +1875,7 @@
   types_or: [python, pyi, jupyter]
   args: []
   require_serial: true
-  additional_dependencies: [ruff==0.17.6]
+  additional_dependencies: [ruff==0.17.8]
   minimum_pre_commit_version: "2.9.2"
 
 - id: ruff-format
@@ -1886,7 +1886,7 @@
   types_or: [python, pyi, jupyter, markdown]
   args: []
   require_serial: true
-  additional_dependencies: [ruff==0.17.6]
+  additional_dependencies: [ruff==0.17.8]
   minimum_pre_commit_version: "2.9.2"
 
 # Legacy alias
@@ -1898,12 +1898,12 @@
   types_or: [python, pyi, jupyter]
   args: []
   require_serial: true
-  additional_dependencies: [ruff==0.17.6]
+  additional_dependencies: [ruff==0.17.8]
   minimum_pre_commit_version: "2.9.2"
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/astral-sh/uv-pre-commit
 # Upstream:  https://github.com/astral-sh/uv-pre-commit
-# Ref:       0.13.12 (0948b7db0bf7)
+# Ref:       0.14.0 (9c045ec19dc9)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 - id: pip-compile
@@ -1914,7 +1914,7 @@
   files: ^requirements\.(in|txt)$
   args: []
   pass_filenames: false
-  additional_dependencies: [uv==0.13.12]
+  additional_dependencies: [uv==0.14.0]
   minimum_pre_commit_version: "2.9.2"
 - id: uv-lock
   name: uv-lock
@@ -1924,7 +1924,7 @@
   files: ^(uv\.lock|pyproject\.toml|uv\.toml)$
   args: []
   pass_filenames: false
-  additional_dependencies: [uv==0.13.12]
+  additional_dependencies: [uv==0.14.0]
   minimum_pre_commit_version: "2.9.2"
 - id: uv-export
   name: uv-export
@@ -1934,7 +1934,7 @@
   files: ^uv\.lock$
   args: ["--frozen", "--output-file=requirements.txt", "--quiet"]
   pass_filenames: false
-  additional_dependencies: [uv==0.13.12]
+  additional_dependencies: [uv==0.14.0]
   minimum_pre_commit_version: "2.9.2"
 - id: uv-sync
   name: uv-sync
@@ -1946,7 +1946,7 @@
   pass_filenames: false
   stages: [post-checkout, post-merge, post-rewrite]
   minimum_pre_commit_version: "2.9.2"
-  additional_dependencies: [uv==0.13.12]
+  additional_dependencies: [uv==0.14.0]
 - id: uv-audit
   name: uv-audit
   description: "Automatically run 'uv audit' on your project dependencies"
@@ -1955,7 +1955,7 @@
   files: ^(uv\.lock|pyproject\.toml|uv\.toml)$
   args: []
   pass_filenames: false
-  additional_dependencies: [uv==0.13.12]
+  additional_dependencies: [uv==0.14.0]
   minimum_pre_commit_version: "2.9.2"
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/jendrikseipp/vulture
@@ -1991,7 +1991,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/pre-commit/mirrors-mypy
 # Upstream:  https://github.com/pre-commit/mirrors-mypy
-# Ref:       v2.4.1 (ad26ebfa797f)
+# Ref:       v2.5.0 (437281878831)
 # License:   MIT
 # -----------------------------------------------------------------------------
 -   id: mypy
@@ -2002,7 +2002,7 @@
     'types_or': [python, pyi]
     args: ["--ignore-missing-imports", "--scripts-are-modules"]
     require_serial: true
-    additional_dependencies: [mypy==2.4.1]
+    additional_dependencies: [mypy==2.5.0]
     minimum_pre_commit_version: '2.9.2'
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/pypa/pip-audit
@@ -2126,7 +2126,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/shell/shellcheck-py/shellcheck-py
 # Upstream:  https://github.com/shellcheck-py/shellcheck-py
-# Ref:       v0.11.0.1 (745eface02ae)
+# Ref:       v0.12.0.1 (8dc88d495a00)
 # License:   MIT
 # -----------------------------------------------------------------------------
 - id: shellcheck
@@ -2135,12 +2135,13 @@
   entry: shellcheck
   language: python
   types: [shell]
+  exclude_types: [zsh]
   require_serial: true # shellcheck can detect sourcing this way
-  additional_dependencies: [shellcheck-py==0.11.0.1]
+  additional_dependencies: [shellcheck-py==0.12.0.1]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/sql/sqlfluff/sqlfluff
 # Upstream:  https://github.com/sqlfluff/sqlfluff
-# Ref:       4.5.0 (0a7c698408dc)
+# Ref:       4.6.1 (5e6c6e8b3ad2)
 # License:   MIT
 # -----------------------------------------------------------------------------
 - id: sqlfluff-lint
@@ -2153,7 +2154,7 @@
   description: "Lints sql files with `SQLFluff`"
   types: [sql]
   require_serial: true
-  additional_dependencies: [sqlfluff==4.5.0]
+  additional_dependencies: [sqlfluff==4.6.1]
 - id: sqlfluff-fix
   name: sqlfluff-fix
   # Set a couple of default flags:
@@ -2167,7 +2168,7 @@
   description: "Fixes sql lint errors with `SQLFluff`"
   types: [sql]
   require_serial: true
-  additional_dependencies: [sqlfluff==4.5.0]
+  additional_dependencies: [sqlfluff==4.6.1]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/sql/tconbeer/sqlfmt
 # Upstream:  https://github.com/tconbeer/sqlfmt

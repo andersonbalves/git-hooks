@@ -7,27 +7,27 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/shellche
 | Field | Value |
 | :--- | :--- |
 | **Upstream Repository** | https://github.com/shellcheck-py/shellcheck-py |
-| **Synced Version / Tag** | `v0.11.0.1` |
-| **Synced Commit SHA** | `745eface02ae` |
-| **Last Synced Date** | 2026-11-28 |
+| **Synced Version / Tag** | `v0.12.0.1` |
+| **Synced Commit SHA** | `8dc88d495a00` |
+| **Last Synced Date** | 2026-12-21 |
 | **License** | `MIT` (mirrored `LICENSE*` files below) |
 
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/shellcheck-py/shellcheck-py/tags
-- **Diff since last sync:** https://github.com/shellcheck-py/shellcheck-py/compare/v0.11.0.1...main
+- **Diff since last sync:** https://github.com/shellcheck-py/shellcheck-py/compare/v0.12.0.1...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/shellcheck-py/shellcheck-py/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications
 
-- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v0.11.0.1` (checksum recorded in `sync.lock.yaml`).
-- `LICENSE` — verbatim copy from upstream `v0.11.0.1`.
+- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v0.12.0.1` (checksum recorded in `sync.lock.yaml`).
+- `LICENSE` — verbatim copy from upstream `v0.12.0.1`.
 - `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
 - `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
 
 ### Pins
 
-- `shellcheck`: `shellcheck-py==0.11.0.1`
+- `shellcheck`: `shellcheck-py==0.12.0.1`
 
 Injected as `additional_dependencies` when consolidating the root manifest, because the upstream repository installs its own tool through its own package, which is not mirrored here.
 

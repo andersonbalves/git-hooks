@@ -7,27 +7,27 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/pre-comm
 | Field | Value |
 | :--- | :--- |
 | **Upstream Repository** | https://github.com/pre-commit/mirrors-mypy |
-| **Synced Version / Tag** | `v2.4.1` |
-| **Synced Commit SHA** | `ad26ebfa797f` |
-| **Last Synced Date** | 2026-11-28 |
+| **Synced Version / Tag** | `v2.5.0` |
+| **Synced Commit SHA** | `437281878831` |
+| **Last Synced Date** | 2026-12-21 |
 | **License** | `MIT` (mirrored `LICENSE*` files below) |
 
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/pre-commit/mirrors-mypy/tags
-- **Diff since last sync:** https://github.com/pre-commit/mirrors-mypy/compare/v2.4.1...main
+- **Diff since last sync:** https://github.com/pre-commit/mirrors-mypy/compare/v2.5.0...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/pre-commit/mirrors-mypy/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications
 
-- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v2.4.1` (checksum recorded in `sync.lock.yaml`).
-- `LICENSE` — verbatim copy from upstream `v2.4.1`.
+- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v2.5.0` (checksum recorded in `sync.lock.yaml`).
+- `LICENSE` — verbatim copy from upstream `v2.5.0`.
 - `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
 - `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
 
 ### Pins
 
-- `mypy`: `mypy==2.4.1`
+- `mypy`: `mypy==2.5.0`
 
 Injected as `additional_dependencies` when consolidating the root manifest, because the upstream repository installs its own tool through its own package, which is not mirrored here.
 

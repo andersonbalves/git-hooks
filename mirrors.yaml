@@ -19,11 +19,11 @@ mirrors:
   # commitizen-tools/commitizen
   commitizen-tools/commitizen:
     category: commons
-    ref: v4.20.1
+    ref: v4.20.6
     license: MIT
     pins:
-      commitizen: commitizen==4.20.1
-      commitizen-branch: commitizen==4.20.1
+      commitizen: commitizen==4.20.6
+      commitizen-branch: commitizen==4.20.6
   # compilerla/conventional-pre-commit
   compilerla/conventional-pre-commit:
     category: commons
@@ -103,10 +103,10 @@ mirrors:
   # streetsidesoftware/cspell-cli
   streetsidesoftware/cspell-cli:
     category: commons
-    ref: v10.5.0
+    ref: v10.7.0
     license: MIT
     pins:
-      cspell: cspell-cli@10.5.0
+      cspell: cspell-cli@10.7.0
   # google/yamlfmt
   google/yamlfmt:
     category: config
@@ -160,26 +160,26 @@ mirrors:
   # bridgecrewio/checkov
   bridgecrewio/checkov:
     category: iac
-    ref: 3.4.14
+    ref: 3.4.15
     license: Apache-2.0
     pins:
-      checkov: [checkov==3.4.14]
-      checkov_diff: [checkov==3.4.14]
-      checkov_secrets: [checkov==3.4.14]
+      checkov: [checkov==3.4.15]
+      checkov_diff: [checkov==3.4.15]
+      checkov_secrets: [checkov==3.4.15]
   # biomejs/pre-commit
   biomejs/pre-commit:
     category: javascript
-    ref: v2.6.9
+    ref: v2.6.11
     license: Apache-2.0 OR MIT
     pins:
-      biome-ci: "@biomejs/biome@2.6.9"
-      biome-check: "@biomejs/biome@2.6.9"
-      biome-format: "@biomejs/biome@2.6.9"
-      biome-lint: "@biomejs/biome@2.6.9"
+      biome-ci: "@biomejs/biome@2.6.11"
+      biome-check: "@biomejs/biome@2.6.11"
+      biome-format: "@biomejs/biome@2.6.11"
+      biome-lint: "@biomejs/biome@2.6.11"
   # pre-commit/mirrors-eslint
   pre-commit/mirrors-eslint:
     category: javascript
-    ref: v10.16.0
+    ref: v10.17.0
     license: MIT
   # pre-commit/mirrors-prettier
   pre-commit/mirrors-prettier:
@@ -191,10 +191,10 @@ mirrors:
   # DavidAnson/markdownlint-cli2
   DavidAnson/markdownlint-cli2:
     category: markdown
-    ref: v0.24.2
+    ref: v0.25.0
     license: MIT
     pins:
-      markdownlint-cli2: markdownlint-cli2@0.24.2
+      markdownlint-cli2: markdownlint-cli2@0.25.0
   # amperser/proselint
   amperser/proselint:
     category: markdown
@@ -261,23 +261,23 @@ mirrors:
   # astral-sh/ruff-pre-commit
   astral-sh/ruff-pre-commit:
     category: python
-    ref: v0.17.6
+    ref: v0.17.8
     license: Apache-2.0 OR MIT
     pins:
-      ruff-check: ruff==0.17.6
-      ruff-format: ruff==0.17.6
-      ruff: ruff==0.17.6
+      ruff-check: ruff==0.17.8
+      ruff-format: ruff==0.17.8
+      ruff: ruff==0.17.8
   # astral-sh/uv-pre-commit
   astral-sh/uv-pre-commit:
     category: python
-    ref: 0.13.12
+    ref: 0.14.0
     license: Apache-2.0 OR MIT
     pins:
-      pip-compile: uv==0.13.12
-      uv-lock: uv==0.13.12
-      uv-export: uv==0.13.12
-      uv-sync: uv==0.13.12
-      uv-audit: uv==0.13.12
+      pip-compile: uv==0.14.0
+      uv-lock: uv==0.14.0
+      uv-export: uv==0.14.0
+      uv-sync: uv==0.14.0
+      uv-audit: uv==0.14.0
   # jendrikseipp/vulture
   jendrikseipp/vulture:
     category: python
@@ -288,10 +288,10 @@ mirrors:
   # pre-commit/mirrors-mypy
   pre-commit/mirrors-mypy:
     category: python
-    ref: v2.4.1
+    ref: v2.5.0
     license: MIT
     pins:
-      mypy: mypy==2.4.1
+      mypy: mypy==2.5.0
   # pypa/pip-audit
   pypa/pip-audit:
     category: python
@@ -317,18 +317,18 @@ mirrors:
   # shellcheck-py/shellcheck-py
   shellcheck-py/shellcheck-py:
     category: shell
-    ref: v0.11.0.1
+    ref: v0.12.0.1
     license: MIT
     pins:
-      shellcheck: shellcheck-py==0.11.0.1
+      shellcheck: shellcheck-py==0.12.0.1
   # sqlfluff/sqlfluff
   sqlfluff/sqlfluff:
     category: sql
-    ref: 4.5.0
+    ref: 4.6.1
     license: MIT
     pins:
-      sqlfluff-lint: sqlfluff==4.5.0
-      sqlfluff-fix: sqlfluff==4.5.0
+      sqlfluff-lint: sqlfluff==4.6.1
+      sqlfluff-fix: sqlfluff==4.6.1
   # tconbeer/sqlfmt
   tconbeer/sqlfmt:
     category: sql
