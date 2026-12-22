@@ -2020,7 +2020,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/rust/EmbarkStudios/cargo-deny
 # Upstream:  https://github.com/EmbarkStudios/cargo-deny
-# Ref:       0.22.2 (a3bae08d718f)
+# Ref:       0.22.3 (ad2e4bfa0993)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 - id: cargo-deny
@@ -2032,7 +2032,7 @@
   files: Cargo\.(toml|lock)
   pass_filenames: false
   args: ["--all-features", "check"]
-  additional_dependencies: [cli:cargo-deny:0.22.2]
+  additional_dependencies: [cli:cargo-deny:0.22.3]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/rust/originals (original, proprietary)
 # -----------------------------------------------------------------------------

@@ -509,7 +509,7 @@ Upstream https://github.com/pypa/pip-audit · ref `v2.10.1` · commit `8894eb8ce
 
 ### EmbarkStudios/cargo-deny (mirror)
 
-Upstream https://github.com/EmbarkStudios/cargo-deny · ref `0.22.2` · commit `a3bae08d718f` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/rust/EmbarkStudios/cargo-deny/`.
+Upstream https://github.com/EmbarkStudios/cargo-deny · ref `0.22.3` · commit `ad2e4bfa0993` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/rust/EmbarkStudios/cargo-deny/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
