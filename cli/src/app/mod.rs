@@ -12,6 +12,7 @@ pub mod diff;
 pub mod doctor;
 pub mod edit;
 pub mod load;
+pub mod profiles;
 pub mod release_flow;
 pub mod render;
 pub mod sync;
