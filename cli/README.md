@@ -236,8 +236,8 @@ harness-tui build [--check]
 ```
 
 Writes `.pre-commit-hooks.yaml` (upstream text spliced verbatim, with the
-provenance banner per source), `docs/HOOKS.md` plus its copy inside the
-skill, `THIRD_PARTY_NOTICES.md`, and one `README.md` per mirror. Before
+provenance banner per source), `docs/HOOKS.md`,
+`THIRD_PARTY_NOTICES.md`, and one `README.md` per mirror. Before
 writing anything it parses the finished manifest back and requires it to
 hold exactly the hooks the rules produced, so a text splice can never ship
 something else. `--check` compares bytes on disk and is the fail-fast

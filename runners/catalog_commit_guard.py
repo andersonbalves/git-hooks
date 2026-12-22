@@ -33,7 +33,6 @@ DEFAULT_DERIVED_PATHS = frozenset(
     {
         ".pre-commit-hooks.yaml",
         "docs/HOOKS.md",
-        ".agents/skills/pre-commit-harness/references/catalog.md",
         "THIRD_PARTY_NOTICES.md",
     }
 )

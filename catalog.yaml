@@ -4,8 +4,7 @@
 # Every value with a placeholder must be adjusted when this repository is
 # replicated to another GitHub Enterprise organization.
 
-# Shown in the header of the generated manifest, in the generated catalog and
-# in the examples consumed by the skill.
+# Shown in the header of the generated manifest and in the generated catalog.
 owner: "<Your Company Name>"
 
 # Git URL that consumer repositories put under `repo:` in their
@@ -17,7 +16,6 @@ source_root: pre_commit_hooks
 output: .pre-commit-hooks.yaml
 docs_output: docs/HOOKS.md
 notices_output: THIRD_PARTY_NOTICES.md
-skill_catalog_output: .agents/skills/pre-commit-harness/references/catalog.md
 
 # Where `harness-catalog sync` downloads upstream repositories from. It must
 # serve GitHub archive URLs with the same path layout as github.com:
