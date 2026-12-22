@@ -174,3 +174,51 @@ pub fn print_comparison(
 pub fn print_findings(ui: &Ui, findings: &[Finding]) {
     ui.findings(findings);
 }
+
+/// Prints a `Finalize branch` (`pr`) preview to stdout.
+pub fn print_pr_plan(ui: &Ui, plan: &crate::app::release_flow::PrPlan) {
+    let action = match &plan.existing_pr {
+        Some(existing) => format!("update PR #{} ({})", existing.number, existing.url),
+        None => "open new PR -> main".to_string(),
+    };
+    ui.out(&ui.paint(
+        ColorKey::DiffMeta,
+        &format!("--- {} ({}) ---", plan.branch, action),
+    ));
+    ui.out(&format!(
+        "title: {}",
+        ui.paint(ColorKey::Warning, &plan.title)
+    ));
+    ui.out("");
+    for line in plan.body.lines() {
+        ui.out(line);
+    }
+}
+
+/// Prints a `Generate Release` (`release`) Mode 4B preview to stdout.
+pub fn print_release_plan(ui: &Ui, plan: &crate::app::release_flow::ReleasePlan) {
+    ui.out(&ui.paint(
+        ColorKey::DiffMeta,
+        &format!(
+            "--- release {} from PR #{} (`{}` by @{}) ---",
+            plan.version, plan.pr.number, plan.pr.head_ref, plan.pr.author
+        ),
+    ));
+    match &plan.merged_sha {
+        Some(sha) => ui.out(&format!(
+            "resuming: PR already merged at {}; only the tag and GitHub Release are missing",
+            &sha[..sha.len().min(12)]
+        )),
+        None => ui.out(&format!(
+            "commit: {}",
+            ui.paint(
+                ColorKey::Warning,
+                &format!("chore(release): {}", plan.version)
+            )
+        )),
+    }
+    ui.out("");
+    for line in plan.changelog_section.lines() {
+        ui.out(line);
+    }
+}

@@ -7,7 +7,7 @@ use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{
     Block, Borders, Clear, List, ListItem, Paragraph, Scrollbar, ScrollbarOrientation,
-    ScrollbarState,
+    ScrollbarState, Wrap,
 };
 
 use crate::domain::check::Decision;
@@ -25,7 +25,7 @@ fn pad(text: &str, width: usize) -> String {
 }
 
 /// The role's color, or the terminal default when the theme leaves it unset.
-fn paint(app: &App, key: ColorKey) -> Color {
+pub(super) fn paint(app: &App, key: ColorKey) -> Color {
     match app.theme.get(key) {
         Some(color) => color,
         None => Color::Reset,
@@ -51,13 +51,14 @@ pub fn draw(frame: &mut Frame, app: &mut App, spinner: usize) {
         Tab::Mirrors => mirrors_tab(frame, app, rows[2]),
         Tab::Hooks => hooks_tab(frame, app, rows[2]),
         Tab::Doctor => doctor_tab(frame, app, rows[2]),
+        Tab::Release => super::release::draw(frame, app, rows[2]),
     }
     status_line(frame, app, rows[3]);
     footer(frame, app, rows[4]);
     draw_overlay(frame, app, area);
 }
 
-fn styled<'a>(app: &App, key: ColorKey, text: impl Into<String>) -> Span<'a> {
+pub(super) fn styled<'a>(app: &App, key: ColorKey, text: impl Into<String>) -> Span<'a> {
     Span::styled(text.into(), Style::default().fg(paint(app, key)))
 }
 
@@ -85,6 +86,17 @@ fn title_bar(frame: &mut Frame, app: &App, area: Rect, spinner: usize) {
         styled(app, ColorKey::Muted, " · "),
         styled(app, ColorKey::Info, &app.branch),
     ];
+    if crate::domain::release::is_work_branch(&app.branch) && app.ahead_commits > 0 {
+        let plural = if app.ahead_commits == 1 { "" } else { "s" };
+        spans.push(styled(
+            app,
+            ColorKey::Success,
+            format!(" (+{} commit{plural})", app.ahead_commits),
+        ));
+    }
+    if let Some(pr_number) = app.open_pr_number {
+        spans.push(styled(app, ColorKey::Key, format!(" · PR #{pr_number}")));
+    }
     if app.dirty {
         spans.push(styled(app, ColorKey::Warning, " *"));
     }
@@ -125,7 +137,7 @@ fn tab_bar(frame: &mut Frame, app: &App, area: Rect) {
 }
 
 /// Scrolls a cursor so it stays inside `height`, returning the offset.
-fn scroll_offset(cursor: usize, offset: &mut usize, height: usize, len: usize) {
+pub(super) fn scroll_offset(cursor: usize, offset: &mut usize, height: usize, len: usize) {
     if len == 0 || height == 0 {
         *offset = 0;
         return;
@@ -143,7 +155,7 @@ fn scroll_offset(cursor: usize, offset: &mut usize, height: usize, len: usize) {
 fn mirrors_tab(frame: &mut Frame, app: &mut App, area: Rect) {
     let columns = Layout::default()
         .direction(Direction::Horizontal)
-        .constraints([Constraint::Percentage(52), Constraint::Percentage(48)])
+        .constraints([Constraint::Percentage(56), Constraint::Percentage(44)])
         .split(area);
     mirror_list(frame, app, columns[0]);
     mirror_details(frame, app, columns[1]);
@@ -183,7 +195,7 @@ fn mirror_list(frame: &mut Frame, app: &mut App, area: Rect) {
                     Span::raw(" "),
                     dimmed(app, "  -"),
                     Span::raw(" "),
-                    dimmed(app, format!("at {}", row.reference)),
+                    dimmed(app, format!("  {}", row.reference)),
                 ]
             } else {
                 let status = row.status.as_ref();
@@ -198,18 +210,21 @@ fn mirror_list(frame: &mut Frame, app: &mut App, area: Rect) {
                     styled(app, key, symbol),
                     Span::raw(" "),
                 ];
-                spans.push(match status {
-                    Some(Decision::UpdateAvailable { target, .. }) => {
-                        styled(app, ColorKey::Warning, format!("→ {target}"))
+                spans.push(styled(app, ColorKey::Muted, row.reference.clone()));
+                match status {
+                    Some(Decision::UpdateAvailable { target, commit, .. }) => {
+                        // A branch keeps its name; what moves is the commit.
+                        let to = match commit {
+                            Some(sha) if *target == row.reference => &sha[..sha.len().min(7)],
+                            _ => target,
+                        };
+                        spans.push(styled(app, ColorKey::Warning, format!(" → {to}")));
                     }
                     Some(Decision::Unreachable { .. }) => {
-                        styled(app, ColorKey::Error, "unreachable")
+                        spans.push(styled(app, ColorKey::Error, " unreachable"));
                     }
-                    Some(Decision::UpToDate) => {
-                        styled(app, ColorKey::Muted, format!("at {}", row.reference))
-                    }
-                    None => styled(app, ColorKey::Pending, "not checked"),
-                });
+                    Some(Decision::UpToDate) | None => {}
+                }
                 spans
             };
             ListItem::new(Line::from(spans)).style(match selected {
@@ -219,10 +234,19 @@ fn mirror_list(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
-    let title = match app.filter.text.is_empty() {
+    let mut title = match app.filter.text.is_empty() {
         true => "mirrors".to_string(),
         false => format!("mirrors /{}█", app.filter.text),
     };
+    let unchecked = rows
+        .iter()
+        .filter(|row| row.enabled && row.status.is_none())
+        .count();
+    if unchecked > 0 {
+        title.push_str(&format!(" · {unchecked} not checked (ctrl-r)"));
+    } else if let Some(oldest) = app.checks.values().map(|checked| checked.at).min() {
+        title.push_str(&format!(" · checked {}", app.age(oldest)));
+    }
     let block = Block::bordered()
         .title(styled(app, ColorKey::Header, title))
         .border_style(Style::default().fg(paint(app, ColorKey::Border)));
@@ -253,11 +277,13 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
             false => "disabled — local files removed (space enables)",
         },
     ));
-    lines.push(field(app, "upstream", &mirror.entry.upstream_url(slug)));
+    let upstream = mirror.entry.upstream_url(slug);
+    let shown = upstream.trim_start_matches("https://");
+    lines.push(field(app, "upstream", shown));
     lines.push(field(app, "category", mirror.entry.category.as_str()));
     lines.push(field(app, "pinned at", &mirror.reference));
     if mirror.entry.enabled {
-        match check.map(|check| &check.status) {
+        match check.map(|checked| &checked.check.status) {
             Some(Decision::UpdateAvailable {
                 target,
                 commit,
@@ -274,6 +300,9 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
             Some(Decision::UpToDate) => lines.push(field(app, "status", "up to date")),
             Some(Decision::Unreachable { reason }) => lines.push(field(app, "unreachable", reason)),
             None => lines.push(field(app, "status", "not checked yet (ctrl-r)")),
+        }
+        if let Some(checked) = check {
+            lines.push(field(app, "checked", &app.age(checked.at)));
         }
     }
     if let Some(lock) = &mirror.lock {
@@ -316,7 +345,7 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
     lines.push(field(app, "hooks", &exported.to_string()));
 
     let bumps = check
-        .and_then(|check| match &check.status {
+        .and_then(|checked| match &checked.check.status {
             Decision::UpdateAvailable { target, .. } => Some(target),
             _ => None,
         })
@@ -329,7 +358,7 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
             let marker = bumps
                 .iter()
                 .find(|bump| &bump.hook == hook)
-                .map(|bump| format!("→ {}", bump.to.to_list().join(", ")))
+                .map(|bump| format!(" → {}", bump.to.to_list().join(", ")))
                 .unwrap_or_default();
             lines.push(Line::from(vec![
                 styled(app, ColorKey::Base, format!("  {hook}: ")),
@@ -360,7 +389,7 @@ fn mirror_details(frame: &mut Frame, app: &App, area: Rect) {
     render_pane(frame, app, area, &slug.to_string(), lines);
 }
 
-fn field<'a>(app: &'a App, label: &str, value: &str) -> Line<'a> {
+pub(super) fn field<'a>(app: &'a App, label: &str, value: &str) -> Line<'a> {
     Line::from(vec![
         styled(app, ColorKey::Muted, format!("{label:>13} ")),
         styled(app, ColorKey::Base, value.to_string()),
@@ -446,9 +475,16 @@ fn hook_list(frame: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
-    let all_leaves = app.filtered_hooks();
-    let total_shown = all_leaves.len();
-    let active_shown = all_leaves.iter().filter(|row| row.enabled).count();
+    // Category totals, because folded groups hide their hooks from the tree.
+    let (active_shown, total_shown) = tree.iter().fold((0, 0), |(active, total), row| match row {
+        HooksRow::Group {
+            depth: 0,
+            count,
+            active_count,
+            ..
+        } => (active + active_count, total + count),
+        _ => (active, total),
+    });
     let counts = match active_shown == total_shown {
         true => format!("{total_shown}"),
         false => format!("{active_shown}/{total_shown} active"),
@@ -533,6 +569,21 @@ fn hook_details(frame: &mut Frame, app: &App, area: Rect) {
 }
 
 fn doctor_tab(frame: &mut Frame, app: &mut App, area: Rect) {
+    let columns = Layout::default()
+        .direction(Direction::Horizontal)
+        .constraints([Constraint::Percentage(56), Constraint::Percentage(44)])
+        .split(area);
+    let detail = app
+        .doctor
+        .as_ref()
+        .and_then(|findings| findings.get(app.doctor_cursor))
+        .map(finding_detail)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|line| styled(app, ColorKey::Base, line).into())
+        .collect();
+    render_pane(frame, app, columns[1], "finding", detail);
+    let area = columns[0];
     let findings = app.doctor.clone().unwrap_or_default();
     let inner_height = area.height.saturating_sub(2) as usize;
     let (cursor, offset) = (app.doctor_cursor, app.doctor_offset);
@@ -554,7 +605,8 @@ fn doctor_tab(frame: &mut Frame, app: &mut App, area: Rect) {
             ListItem::new(Line::from(vec![
                 styled(app, key, label),
                 Span::raw(" "),
-                styled(app, ColorKey::Base, finding.line()),
+                styled(app, ColorKey::Muted, format!("{} ", finding.subject)),
+                styled(app, ColorKey::Base, finding.message.clone()),
             ]))
             .style(match selected {
                 true => Style::default().bg(paint(app, ColorKey::Accent)),
@@ -583,11 +635,29 @@ fn doctor_tab(frame: &mut Frame, app: &mut App, area: Rect) {
     frame.render_widget(List::new(items).block(block), area);
 }
 
-fn render_pane(frame: &mut Frame, app: &App, area: Rect, title: &str, lines: Vec<Line>) {
+/// Everything a finding has to say, for the side pane and the reader.
+pub(super) fn finding_detail(finding: &crate::domain::finding::Finding) -> Vec<String> {
+    let mut lines = vec![
+        format!("severity: {}", finding.severity.label()),
+        format!("code:     {:?}", finding.code),
+        format!("subject:  {}", finding.subject),
+        String::new(),
+        finding.message.clone(),
+    ];
+    if let Some(hint) = &finding.hint {
+        lines.push(String::new());
+        lines.push(format!("hint: {hint}"));
+    }
+    lines
+}
+
+pub(super) fn render_pane(frame: &mut Frame, app: &App, area: Rect, title: &str, lines: Vec<Line>) {
     let block = Block::bordered()
         .title(styled(app, ColorKey::Header, title.to_string()))
         .border_style(Style::default().fg(paint(app, ColorKey::Border)));
-    let paragraph = Paragraph::new(lines).block(block);
+    let paragraph = Paragraph::new(lines)
+        .wrap(Wrap { trim: false })
+        .block(block);
     frame.render_widget(paragraph, area);
 }
 
@@ -595,7 +665,7 @@ fn status_line(frame: &mut Frame, app: &App, area: Rect) {
     let (outdated, total) = (
         app.checks
             .values()
-            .filter(|check| check.is_outdated())
+            .filter(|checked| checked.check.is_outdated())
             .count(),
         app.checks.len(),
     );
@@ -636,44 +706,47 @@ fn footer(frame: &mut Frame, app: &App, area: Rect) {
             Tab::Mirrors => Context::Mirrors,
             Tab::Hooks => Context::Hooks,
             Tab::Doctor => Context::Doctor,
+            Tab::Release => Context::Release,
         },
         _ => Context::Overlay,
     };
-    let mut spans: Vec<Span> = Vec::new();
-    let mut actions = keys::bindings(context);
+    let mut items: Vec<(&str, &str)> = keys::bindings(context)
+        .into_iter()
+        .filter(|action| action.show_in_footer())
+        .map(|action| (action.key(), action.label()))
+        .collect();
+    let mut pinned: Vec<(&str, &str)> = Vec::new();
     if matches!(app.overlay, Overlay::None) {
-        actions.extend(keys::bindings(Context::Global));
+        items.push((Action::Build.key(), Action::Build.label()));
+        if matches!(app.tab, Tab::Mirrors | Tab::Hooks) && !app.filter.text.is_empty() {
+            pinned.push(("esc", "clear filter"));
+        } else if app.cancel.is_some() {
+            pinned.push(("esc", "stop queue"));
+        }
+        pinned.extend(
+            [Action::Help, Action::Palette, Action::Quit]
+                .map(|action| (action.key(), action.label())),
+        );
     }
-    spans.extend(
-        actions
-            .into_iter()
-            .filter(|action| action.show_in_footer())
-            .flat_map(|action| {
-                let label = match action {
-                    Action::CloseOrClear => "back",
-                    other => other.label(),
-                };
-                vec![
-                    Span::styled(
-                        format!(" {}", action.key()),
-                        Style::default().fg(paint(app, ColorKey::Key)),
-                    ),
-                    styled(app, ColorKey::Muted, format!(" {label}")),
-                ]
-            }),
-    );
-    if matches!(app.overlay, Overlay::None) {
-        let esc_label =
-            match matches!(app.tab, Tab::Mirrors | Tab::Hooks) && !app.filter.text.is_empty() {
-                true => "clear filter",
-                false => "quit",
-            };
-        spans.push(Span::styled(
-            " esc",
-            Style::default().fg(paint(app, ColorKey::Key)),
-        ));
-        spans.push(styled(app, ColorKey::Muted, format!(" {esc_label}")));
-    }
+    // The pinned keys always show; the others give way on narrow terminals.
+    let width = |(key, label): &(&str, &str)| key.chars().count() + label.chars().count() + 2;
+    let mut free = (area.width as usize).saturating_sub(pinned.iter().map(width).sum());
+    let fitting = items.into_iter().take_while(|item| {
+        let fits = width(item) <= free;
+        free = free.saturating_sub(width(item));
+        fits
+    });
+    let spans: Vec<Span> = fitting
+        .collect::<Vec<_>>()
+        .into_iter()
+        .chain(pinned)
+        .flat_map(|(key, label)| {
+            [
+                styled(app, ColorKey::Key, format!(" {key}")),
+                styled(app, ColorKey::Muted, format!(" {label}")),
+            ]
+        })
+        .collect();
     frame.render_widget(
         Paragraph::new(Line::from(spans)).alignment(Alignment::Left),
         area,
@@ -688,8 +761,17 @@ fn draw_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
         Overlay::ThemePicker { names, cursor, .. } => {
             theme_overlay(frame, app, area, &names, cursor)
         }
-        Overlay::Wizard { step, .. } => wizard_overlay(frame, app, area, &step),
-        Overlay::Confirm { title, lines, .. } => confirm_overlay(frame, app, area, &title, &lines),
+        Overlay::Wizard { slug, step } => wizard_overlay(frame, app, area, &slug, &step),
+        Overlay::Confirm {
+            title,
+            lines,
+            scroll,
+            ..
+        } => confirm_overlay(frame, app, area, &title, &lines, scroll),
+        Overlay::BumpQueue { items, cursor } => {
+            super::queue::draw(frame, app, area, &items, cursor)
+        }
+        Overlay::PrPicker { prs, cursor } => pr_picker_overlay(frame, app, area, &prs, cursor),
         Overlay::AddDialog {
             slug,
             category,
@@ -719,7 +801,7 @@ fn draw_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
     }
 }
 
-fn centered(area: Rect, percent_x: u16, percent_y: u16) -> Rect {
+pub(super) fn centered(area: Rect, percent_x: u16, percent_y: u16) -> Rect {
     let popup = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([
@@ -739,7 +821,7 @@ fn centered(area: Rect, percent_x: u16, percent_y: u16) -> Rect {
     vertical[1]
 }
 
-fn overlay_block<'a>(app: &'a App, title: &str) -> Block<'a> {
+pub(super) fn overlay_block<'a>(app: &'a App, title: &str) -> Block<'a> {
     Block::bordered()
         .title(styled(app, ColorKey::Title, title.to_string()))
         .border_style(Style::default().fg(paint(app, ColorKey::BorderFocus)))
@@ -767,6 +849,8 @@ fn help_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
         ("mirrors", Context::Mirrors),
         ("hooks", Context::Hooks),
         ("doctor", Context::Doctor),
+        ("release", Context::Release),
+        ("release workflow (ctrl-p palette)", Context::Workflow),
     ] {
         lines.push(Line::from(styled(app, ColorKey::HelpGroup, group)));
         for action in keys::bindings(context) {
@@ -790,14 +874,18 @@ fn help_overlay(frame: &mut Frame, app: &mut App, area: Rect) {
 }
 
 fn help_line<'a>(app: &'a App, action: Action) -> Line<'a> {
+    let key_span = match action.key() {
+        "" => styled(app, ColorKey::Muted, format!("  {:>7}", "palette")),
+        key => styled(app, ColorKey::Key, format!("  {:>7}", key)),
+    };
     Line::from(vec![
-        styled(app, ColorKey::Key, format!("  {:>7}", action.key())),
+        key_span,
         styled(app, ColorKey::Base, format!("  {}", action.label())),
     ])
 }
 
 fn palette_overlay(app: &mut App, frame: &mut Frame, area: Rect, query: &str, cursor: usize) {
-    let popup = centered(area, 55, 45);
+    let popup = centered(area, 58, 50);
     frame.render_widget(Clear, popup);
     let matches: Vec<Action> = keys::all_actions()
         .into_iter()
@@ -810,12 +898,21 @@ fn palette_overlay(app: &mut App, frame: &mut Frame, area: Rect, query: &str, cu
         styled(app, ColorKey::Key, ":"),
         styled(app, ColorKey::Base, format!("{query}█")),
     ])];
-    let inner = popup.height.saturating_sub(4) as usize;
-    for action in matches.iter().skip(cursor).take(inner) {
-        lines.push(Line::from(vec![
-            styled(app, ColorKey::Key, format!("  {:>7}", action.key())),
-            styled(app, ColorKey::Base, action.label()),
-        ]));
+    let inner = popup.height.saturating_sub(3) as usize;
+    let clamped = cursor.min(matches.len().saturating_sub(1));
+    let mut offset = 0;
+    scroll_offset(clamped, &mut offset, inner, matches.len());
+    for (index, action) in matches.iter().enumerate().skip(offset).take(inner) {
+        let selected = index == clamped;
+        let key_span = match action.key() {
+            "" => styled(app, ColorKey::Muted, format!("  {:>7}  ", "palette")),
+            key => styled(app, ColorKey::Key, format!("  {:>7}  ", key)),
+        };
+        let row = Line::from(vec![key_span, styled(app, ColorKey::Base, action.label())]);
+        lines.push(match selected {
+            true => row.style(Style::default().bg(paint(app, ColorKey::Accent))),
+            false => row,
+        });
     }
     let block = overlay_block(app, "command palette — esc closes, enter runs");
     frame.render_widget(Paragraph::new(lines).block(block), popup);
@@ -845,8 +942,14 @@ fn theme_overlay(frame: &mut Frame, app: &mut App, area: Rect, names: &[String],
     frame.render_widget(List::new(items).block(block), popup);
 }
 
-fn wizard_overlay(frame: &mut Frame, app: &mut App, area: Rect, step: &WizardStep) {
-    let popup = centered(area, 65, 60);
+fn wizard_overlay(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    slug: &crate::domain::ids::Slug,
+    step: &WizardStep,
+) {
+    let popup = centered(area, 68, 62);
     frame.render_widget(Clear, popup);
     let mut lines: Vec<Line> = Vec::new();
     match step {
@@ -878,20 +981,29 @@ fn wizard_overlay(frame: &mut Frame, app: &mut App, area: Rect, step: &WizardSte
                 });
                 lines.push(item_line);
             }
-            let block = overlay_block(app, "update — choose the target");
+            let block = overlay_block(app, &format!("bump {slug} — choose target"));
             frame.render_widget(Paragraph::new(lines).block(block), popup);
         }
         WizardStep::Preview {
             target,
+            commit_subject,
             bumps,
             warnings,
             ..
         } => {
+            lines.push(Line::from(vec![
+                styled(app, ColorKey::Muted, "commit  "),
+                styled(app, ColorKey::Warning, commit_subject.clone()),
+            ]));
+            lines.push(Line::from(""));
             lines.push(Line::from(styled(
                 app,
                 ColorKey::HelpGroup,
-                "what changes in mirrors.yaml",
+                "pin bumps in mirrors.yaml",
             )));
+            if bumps.is_empty() {
+                lines.push(styled(app, ColorKey::Muted, "  (no tracked pins changed)").into());
+            }
             for (index, bump) in bumps.iter().enumerate() {
                 let (mark, key) = match bump.accepted {
                     true => ("[x]", ColorKey::Success),
@@ -912,32 +1024,114 @@ fn wizard_overlay(frame: &mut Frame, app: &mut App, area: Rect, step: &WizardSte
             if !warnings.is_empty() {
                 lines.push(Line::from(""));
                 for warning in warnings {
-                    lines.push(styled(app, ColorKey::Warning, warning).into());
+                    lines.push(styled(app, ColorKey::Muted, warning).into());
                 }
             }
             lines.push(Line::from(""));
             lines.push(
                 styled(
                     app,
-                    ColorKey::Muted,
-                    format!("space toggles a pin · enter applies → {target} · esc cancels"),
+                    ColorKey::Key,
+                    "enter apply & commit · space toggle pin · v other tag · esc cancel",
                 )
                 .into(),
             );
-            let block = overlay_block(app, "update — review");
+            let block = overlay_block(app, &format!("bump {slug} → {target}"));
             frame.render_widget(Paragraph::new(lines).block(block), popup);
         }
     }
 }
 
-fn confirm_overlay(frame: &mut Frame, app: &App, area: Rect, title: &str, lines: &[String]) {
-    let popup = centered(area, 60, 35);
+fn pr_picker_overlay(
+    frame: &mut Frame,
+    app: &App,
+    area: Rect,
+    prs: &[crate::infra::github::PullRequest],
+    cursor: usize,
+) {
+    let popup = centered(area, 76, 55);
     frame.render_widget(Clear, popup);
-    let mut text: Vec<Line> = lines.iter().map(|line| Line::from(line.clone())).collect();
-    text.push(Line::from(""));
-    text.push(styled(app, ColorKey::Key, "enter confirms · esc cancels").into());
-    let block = overlay_block(app, &format!("{title} — enter confirms"));
-    frame.render_widget(Paragraph::new(text).block(block), popup);
+    let items: Vec<ListItem> = prs
+        .iter()
+        .enumerate()
+        .map(|(index, pr)| {
+            let selected = index == cursor;
+            let (state_key, state_label) = match pr.mergeable {
+                crate::infra::github::Mergeability::Mergeable => (ColorKey::Success, "mergeable  "),
+                crate::infra::github::Mergeability::Conflicting => (ColorKey::Error, "CONFLICTING"),
+                crate::infra::github::Mergeability::Unknown => (ColorKey::Muted, "checking   "),
+            };
+            ListItem::new(Line::from(vec![
+                styled(app, ColorKey::Key, format!(" #{:<5}", pr.number)),
+                styled(app, ColorKey::Info, format!("{:<18} ", pr.head_ref)),
+                styled(app, ColorKey::Muted, format!("@{:<12} ", pr.author)),
+                styled(app, state_key, format!("[{state_label}] ")),
+                styled(app, ColorKey::Base, pr.title.clone()),
+            ]))
+            .style(match selected {
+                true => Style::default().bg(paint(app, ColorKey::Accent)),
+                false => Style::default(),
+            })
+        })
+        .collect();
+    let block = overlay_block(
+        app,
+        "Generate Release — select open PR targeting `main` (enter previews, esc cancels)",
+    );
+    frame.render_widget(List::new(items).block(block), popup);
+}
+
+fn confirm_overlay(
+    frame: &mut Frame,
+    app: &App,
+    area: Rect,
+    title: &str,
+    lines: &[String],
+    scroll: usize,
+) {
+    let is_preview = lines.len() > 8;
+    let popup = match is_preview {
+        true => centered(area, 76, 80),
+        false => centered(area, 62, 36),
+    };
+    frame.render_widget(Clear, popup);
+
+    if !is_preview {
+        let mut text: Vec<Line> = lines.iter().map(|line| Line::from(line.clone())).collect();
+        text.push(Line::from(""));
+        text.push(styled(app, ColorKey::Key, "enter confirms · esc cancels").into());
+        let block = overlay_block(app, &format!("{title} — enter confirms"));
+        frame.render_widget(Paragraph::new(text).block(block), popup);
+        return;
+    }
+
+    let inner_height = popup.height.saturating_sub(2) as usize;
+    let clamped_scroll = scroll.min(lines.len().saturating_sub(1));
+    let shown: Vec<Line> = lines
+        .iter()
+        .skip(clamped_scroll)
+        .take(inner_height)
+        .map(|line| {
+            if line.starts_with("## ") || line.starts_with("### ") {
+                styled(app, ColorKey::HelpGroup, line.clone()).into()
+            } else if line.starts_with("- ") {
+                styled(app, ColorKey::Base, line.clone()).into()
+            } else {
+                styled(app, ColorKey::Muted, line.clone()).into()
+            }
+        })
+        .collect();
+    let block = overlay_block(
+        app,
+        &format!("{title} — ↑↓/pgup/pgdn scroll · enter confirms · esc cancels"),
+    );
+    frame.render_widget(Paragraph::new(shown).block(block), popup);
+    frame.render_stateful_widget(
+        Scrollbar::new(ScrollbarOrientation::VerticalRight)
+            .style(Style::default().fg(paint(app, ColorKey::ScrollbarThumb))),
+        popup,
+        &mut ScrollbarState::new(lines.len()).position(clamped_scroll),
+    );
 }
 
 fn input_field<'a>(app: &'a App, label: &str, text: &str, focused: bool) -> Line<'a> {
@@ -1153,7 +1347,12 @@ fn reader_overlay(
         })
         .collect();
     let block = overlay_block(app, &format!("{title} — ↑↓/pgup/pgdn scrolls, esc closes"));
-    frame.render_widget(Paragraph::new(shown).block(block), popup);
+    frame.render_widget(
+        Paragraph::new(shown)
+            .wrap(Wrap { trim: false })
+            .block(block),
+        popup,
+    );
     frame.render_stateful_widget(
         Scrollbar::new(ScrollbarOrientation::VerticalRight)
             .style(Style::default().fg(paint(app, ColorKey::ScrollbarThumb))),

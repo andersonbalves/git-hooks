@@ -12,7 +12,7 @@ use crate::infra::process;
 const WORKERS: usize = 6;
 
 /// One mirror's answer from upstream.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MirrorCheck {
     pub slug: Slug,
     pub kind: RefKind,

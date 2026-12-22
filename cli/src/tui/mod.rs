@@ -5,33 +5,38 @@
 //! `update` applying a message and starting effects. Views are pure.
 
 pub mod keys;
+mod queue;
+mod release;
 pub mod state;
 pub mod views;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use chrono::Local;
 use ratatui::Terminal;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
-use crate::domain::catalog::Catalog;
+use crate::app::{commit_flow, release_flow};
 use crate::domain::check::Decision;
 use crate::domain::finding::Severity;
 use crate::domain::ids::Slug;
 use crate::domain::ids::{Category, HookId, RefName};
 use crate::domain::manifest::{PinValue, Pins};
-use crate::infra::github::GhApi;
+use crate::domain::release::{CatalogCommit, is_work_branch};
+use crate::infra::git::{GitCli, GitOps};
+use crate::infra::github::{GhApi, GitHubApi};
 use crate::infra::http::Http;
 use crate::infra::paths;
 use crate::infra::user_config::UserConfig;
 use crate::theme::{ColorKey, Theme};
 use crate::tui::keys::Action;
+use crate::tui::state::Input;
 use crate::tui::state::{
     App, BumpToggle, Busy, CursorMove, Message, OpResult, Overlay, PendingAction, Tab, WizardStep,
     WizardTarget,
 };
-use crate::tui::state::{Input, OpSender};
 
 /// Runs the interface until the user quits.
 pub fn run(
@@ -57,7 +62,11 @@ pub fn dump_frame(
         crate::infra::user_config::Symbols::Unicode,
     );
     app.reload()?;
-    app.branch = git_branch(&root);
+    app.check_cache = paths::check_cache_path(&root);
+    app.now = Local::now().timestamp();
+    app.load_remembered_checks();
+    app.fold_categories();
+    refresh_git_state(&mut app);
     app.viewport = 30;
     match tab {
         Some("hooks") => app.tab = Tab::Hooks,
@@ -67,6 +76,15 @@ pub fn dump_frame(
                 &root,
                 app.catalog.as_ref().expect("catalog loaded"),
             ));
+        }
+        Some("release") => {
+            app.tab = Tab::Release;
+            app.release = Some(release_flow::overview(
+                &root,
+                Local::now().date_naive(),
+                &GitCli,
+                &GhApi,
+            )?);
         }
         _ => {}
     }
@@ -97,16 +115,21 @@ fn event_loop(
 
     let mut app = App::new(root.clone(), theme, symbols);
     app.reload()?;
-    app.branch = git_branch(&root);
-    app.dirty = git_dirty(&root);
+    app.check_cache = paths::check_cache_path(&root);
+    app.now = Local::now().timestamp();
+    app.load_remembered_checks();
+    app.fold_categories();
+    refresh_git_state(&mut app);
+    release::find_open_pr(&app, &sender);
     app.log_line(format!(
-        "{} mirrors loaded; ctrl-r checks upstream, f1 shows the keys",
+        "{} mirrors loaded; ctrl-r checks upstream, ctrl-b bumps selected, f1 shows keys",
         app.catalog
             .as_ref()
             .map_or(0, |catalog| catalog.mirrors.len())
     ));
 
     loop {
+        app.now = Local::now().timestamp();
         app.viewport = terminal
             .size()
             .map(|size| size.height as usize)
@@ -146,7 +169,7 @@ fn event_loop(
                     if let Err(error) = app.reload() {
                         app.log_line(error);
                     }
-                    app.dirty = git_dirty(&root);
+                    refresh_git_state(&mut app);
                     app.log_line("mirrors.yaml edited");
                 }
                 None => notify(&mut app, ColorKey::Warning, "set $EDITOR to use this"),
@@ -169,7 +192,7 @@ fn update(app: &mut App, message: Message, sender: &mpsc::Sender<Message>) {
             }
         }
         Message::Checks(checks) => {
-            for check in checks {
+            for check in &checks {
                 let symbol = match check.is_outdated() {
                     true => "update available",
                     false => match &check.status {
@@ -179,8 +202,8 @@ fn update(app: &mut App, message: Message, sender: &mpsc::Sender<Message>) {
                     },
                 };
                 app.log_line(format!("{}: {symbol}", check.slug));
-                app.checks.insert(check.slug.clone(), check);
             }
+            app.record_checks(checks);
         }
         Message::DoctorFindings(findings) => {
             let count = findings.len();
@@ -190,13 +213,92 @@ fn update(app: &mut App, message: Message, sender: &mpsc::Sender<Message>) {
             app.log_line(format!("doctor: {count} findings"));
         }
         Message::Text { title, lines } => {
-            app.overlay = Overlay::Reader {
-                title,
+            push_overlay(
+                app,
+                Overlay::Reader {
+                    title,
+                    lines,
+                    scroll: 0,
+                },
+            );
+        }
+        Message::BumpReady { slug, check, tags } => {
+            app.record_checks(vec![check.clone()]);
+            open_bump_from_check(app, slug, &check, tags);
+        }
+        Message::TagsLoaded { slug, options } => {
+            if options.is_empty() {
+                notify(app, ColorKey::Info, "no upstream tags found");
+            } else {
+                push_overlay(
+                    app,
+                    Overlay::Wizard {
+                        slug,
+                        step: WizardStep::Target { options, cursor: 0 },
+                    },
+                );
+            }
+        }
+        Message::PrPreviewReady(plan) => {
+            let header = match &plan.existing_pr {
+                Some(pr) => format!("action: update existing PR #{} ({})", pr.number, pr.url),
+                None => "action: push branch & open new PR -> main".to_string(),
+            };
+            let mut lines = vec![
+                format!("branch: {}", plan.branch),
+                format!("title:  {}", plan.title),
+                header,
+                String::new(),
+            ];
+            lines.extend(plan.body.lines().map(str::to_string));
+            app.overlay = Overlay::Confirm {
+                title: format!("Finalize branch `{}`", plan.branch),
                 lines,
                 scroll: 0,
+                action: PendingAction::FinalizeBranch(plan),
             };
         }
-        Message::Done(result) => finish_operation(app, result),
+        Message::OpenPrsLoaded(prs) => {
+            if prs.is_empty() {
+                notify(
+                    app,
+                    ColorKey::Info,
+                    "no open pull requests targeting `main`",
+                );
+            } else {
+                app.overlay = Overlay::PrPicker { prs, cursor: 0 };
+            }
+        }
+        Message::ReleasePreviewReady(plan) => {
+            let mut lines = vec![
+                format!(
+                    "PR:      #{} (`{}` by @{})",
+                    plan.pr.number, plan.pr.head_ref, plan.pr.author
+                ),
+                format!("version: {}", plan.version),
+                match &plan.merged_sha {
+                    Some(_) => "resume:  PR already merged; publishes the missing tag and release"
+                        .to_string(),
+                    None => format!("commit:  chore(release): {}", plan.version),
+                },
+                String::new(),
+            ];
+            lines.extend(plan.changelog_section.lines().map(str::to_string));
+            app.overlay = Overlay::Confirm {
+                title: format!("Generate Release {}", plan.version),
+                lines,
+                scroll: 0,
+                action: PendingAction::GenerateRelease(plan),
+            };
+        }
+        Message::BumpQueueReady => queue::review(app),
+        Message::ReleaseOverview { generation, result } => {
+            release::receive(app, generation, result)
+        }
+        Message::PrUpdated(pr_num) => {
+            app.open_pr_number = pr_num;
+        }
+        Message::Done(result) => finish_operation(app, result, sender),
     }
 }
 
@@ -213,6 +315,21 @@ fn handle_key(
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
 
+    if !ctrl
+        && !alt
+        && matches!(key.code, KeyCode::Char('v') | KeyCode::Char('V'))
+        && matches!(
+            app.overlay,
+            Overlay::Wizard {
+                step: WizardStep::Preview { .. },
+                ..
+            }
+        )
+    {
+        switch_preview_to_tag_picker(app, sender);
+        return;
+    }
+
     if let Some(action) = match key.code {
         KeyCode::F(1) => Some(Action::Help),
         KeyCode::Char(character) if ctrl => ctrl_action(app, character.to_ascii_lowercase()),
@@ -222,7 +339,8 @@ fn handle_key(
             Overlay::Wizard {
                 step: WizardStep::Preview { .. },
                 ..
-            } => Some(Action::ToggleMark),
+            }
+            | Overlay::BumpQueue { .. } => Some(Action::ToggleMark),
             _ => None,
         },
         KeyCode::Char(character)
@@ -271,14 +389,16 @@ fn ctrl_action(app: &App, lower: char) -> Option<Action> {
         'c' | 'q' => Some(Action::Quit),
         'p' => Some(Action::Palette),
         't' => Some(Action::ThemePicker),
+        'd' if matches!(app.overlay, Overlay::BumpQueue { .. }) => Some(Action::ShowDiff),
         _ if !matches!(app.overlay, Overlay::None) => None,
         'g' => Some(Action::Build),
         _ => match (app.tab, lower) {
             (Tab::Mirrors, 'n') => Some(Action::AddMirror),
+            (Tab::Mirrors, 'x') => Some(Action::RemoveMirror),
             (Tab::Mirrors, 'r') => Some(Action::CheckAll),
-            (Tab::Mirrors, 'u') => Some(Action::UpdateAllOutdated),
             (Tab::Mirrors, 'f') => Some(Action::CheckSelected),
-            (Tab::Mirrors, 'a') => Some(Action::UpdateSelected),
+            (Tab::Mirrors, 'b') => Some(Action::BumpSelected),
+            (Tab::Mirrors, 'a') => Some(Action::BumpQueue),
             (Tab::Mirrors, 'd') => Some(Action::ShowDiff),
             (Tab::Mirrors, 's') => Some(Action::SyncSelected),
             (Tab::Mirrors, 'e') => Some(Action::EditManifest),
@@ -286,6 +406,7 @@ fn ctrl_action(app: &App, lower: char) -> Option<Action> {
             (Tab::Mirrors | Tab::Hooks, 'y') => Some(Action::Copy),
             (Tab::Doctor, 'r') => Some(Action::DoctorRun),
             (Tab::Doctor, 'f') => Some(Action::DoctorFix),
+            (Tab::Release, 'r') => Some(Action::ReleaseRefresh),
             _ => None,
         },
     }
@@ -297,6 +418,7 @@ fn alt_action(character: char) -> Option<Action> {
         '1' => Some(Action::TabMirrors),
         '2' => Some(Action::TabHooks),
         '3' => Some(Action::TabDoctor),
+        '4' => Some(Action::TabRelease),
         _ => None,
     }
 }
@@ -305,7 +427,7 @@ fn alt_action(character: char) -> Option<Action> {
 fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
     match action {
         Action::Quit => app.should_quit = true,
-        Action::CloseOrClear => go_back_or_quit(app),
+        Action::CloseOrClear => go_back(app),
         Action::Help => {
             app.overlay_stack.clear();
             app.overlay = Overlay::Help;
@@ -317,41 +439,12 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
                 cursor: 0,
             };
         }
-        Action::TabMirrors => {
-            app.tab = Tab::Mirrors;
-            reset_overlays(app);
-        }
-        Action::TabHooks => {
-            app.tab = Tab::Hooks;
-            reset_overlays(app);
-        }
-        Action::TabDoctor => {
-            app.tab = Tab::Doctor;
-            reset_overlays(app);
-            if app.doctor.is_none() {
-                start_doctor(app, sender);
-            }
-        }
-        Action::NextTab => {
-            app.tab = match app.tab {
-                Tab::Mirrors => Tab::Hooks,
-                Tab::Hooks => Tab::Doctor,
-                Tab::Doctor => Tab::Mirrors,
-            };
-            if app.tab == Tab::Doctor && app.doctor.is_none() {
-                start_doctor(app, sender);
-            }
-        }
-        Action::PrevTab => {
-            app.tab = match app.tab {
-                Tab::Mirrors => Tab::Doctor,
-                Tab::Hooks => Tab::Mirrors,
-                Tab::Doctor => Tab::Hooks,
-            };
-            if app.tab == Tab::Doctor && app.doctor.is_none() {
-                start_doctor(app, sender);
-            }
-        }
+        Action::TabMirrors => open_tab(app, Tab::Mirrors, sender),
+        Action::TabHooks => open_tab(app, Tab::Hooks, sender),
+        Action::TabDoctor => open_tab(app, Tab::Doctor, sender),
+        Action::TabRelease => open_tab(app, Tab::Release, sender),
+        Action::NextTab => step_tab(app, 1, sender),
+        Action::PrevTab => step_tab(app, Tab::ALL.len() - 1, sender),
         Action::CursorDown => move_or_scroll(app, CursorMove::Next),
         Action::CursorUp => move_or_scroll(app, CursorMove::Previous),
         Action::CursorHome => move_or_scroll(app, CursorMove::Home),
@@ -380,8 +473,10 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
                 .unwrap_or_default();
             start_check(app, sender, slugs);
         }
-        Action::UpdateSelected => start_update_wizard(app),
-        Action::UpdateAllOutdated => update_all_outdated(app, sender),
+        Action::BumpSelected => start_bump_fast_path(app, sender),
+        Action::BumpQueue => queue::start(app, sender),
+        Action::NextStep => release::run_next_step(app, sender),
+        Action::ReleaseRefresh => release::refresh(app, sender),
         Action::ShowDiff => start_diff(app, sender),
         Action::SyncSelected => {
             let Some(slug) = app.operation_target() else {
@@ -402,8 +497,9 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
                 title: format!("sync {slug}"),
                 lines: vec![
                     format!("re-downloads the verbatim files at `{}`", mirror.reference),
-                    "and rewrites the mirror's lock.".to_string(),
+                    "and commits if lock checksums changed.".to_string(),
                 ],
+                scroll: 0,
                 action: PendingAction::Sync(slug),
             };
         }
@@ -448,12 +544,16 @@ fn execute(app: &mut App, action: Action, sender: &mpsc::Sender<Message>) {
         Action::DoctorRun => start_doctor(app, sender),
         Action::Collapse => app.collapse_selected(),
         Action::Expand => app.expand_selected(),
+        Action::CommitCatalogChange => open_commit_catalog_confirm(app),
+        Action::UndoLastCommit => open_undo_confirm(app),
+        Action::FinalizeBranch => start_finalize_branch(app, sender),
+        Action::GenerateRelease => start_generate_release(app, sender),
     }
 }
 
 fn move_or_scroll(app: &mut App, by: CursorMove) {
     match &mut app.overlay {
-        Overlay::Reader { lines, scroll, .. } => {
+        Overlay::Reader { lines, scroll, .. } | Overlay::Confirm { lines, scroll, .. } => {
             let max_scroll = lines.len().saturating_sub(1);
             let half = (app.viewport.max(2) / 2) as isize;
             let next = match by {
@@ -465,6 +565,28 @@ fn move_or_scroll(app: &mut App, by: CursorMove) {
                 CursorMove::HalfUp => *scroll as isize - half,
             };
             *scroll = next.max(0) as usize;
+            return;
+        }
+        Overlay::BumpQueue { items, cursor } => {
+            let max = items.len().saturating_sub(1);
+            *cursor = match by {
+                CursorMove::Next => (*cursor + 1).min(max),
+                CursorMove::Previous => cursor.saturating_sub(1),
+                CursorMove::HalfDown => (*cursor + 10).min(max),
+                CursorMove::HalfUp => cursor.saturating_sub(10),
+                CursorMove::Home => 0,
+                CursorMove::End => max,
+            };
+            return;
+        }
+        Overlay::PrPicker { prs, cursor } => {
+            let max = prs.len().saturating_sub(1);
+            *cursor = match by {
+                CursorMove::Next | CursorMove::HalfDown => (*cursor + 1).min(max),
+                CursorMove::Previous | CursorMove::HalfUp => cursor.saturating_sub(1),
+                CursorMove::Home => 0,
+                CursorMove::End => max,
+            };
             return;
         }
         Overlay::ThemePicker { names, cursor, .. } => {
@@ -517,9 +639,37 @@ fn move_or_scroll(app: &mut App, by: CursorMove) {
     app.move_cursor(by, app.viewport);
 }
 
+const NOTICE_WIDTH: usize = 70;
+
+/// Shows the first line in the title bar. An error that does not fit there
+/// opens in the reader, so its cause is never cut off.
 fn notify(app: &mut App, key: ColorKey, message: &str) {
-    app.notice = Some((message.chars().take(70).collect(), key));
-    app.log_line(message);
+    let first = message.lines().next().unwrap_or_default();
+    let cut = message.trim_end() != first || first.chars().count() > NOTICE_WIDTH;
+    let mut notice: String = first.chars().take(NOTICE_WIDTH).collect();
+    if cut {
+        notice.push('…');
+    }
+    app.notice = Some((notice, key));
+    app.log_line(first);
+    if cut && key == ColorKey::Error {
+        push_overlay(
+            app,
+            Overlay::Reader {
+                title: "error".to_string(),
+                lines: message.lines().map(str::to_string).collect(),
+                scroll: 0,
+            },
+        );
+    }
+}
+
+/// A deferred commit still needs the user, so it reports like an error.
+fn settle(outcome: commit_flow::MutationOutcome) -> Result<String, String> {
+    match outcome {
+        commit_flow::MutationOutcome::Deferred { .. } => Err(outcome.display_summary()),
+        _ => Ok(outcome.display_summary()),
+    }
 }
 
 fn reset_overlays(app: &mut App) {
@@ -530,15 +680,16 @@ fn reset_overlays(app: &mut App) {
     app.overlay_stack.clear();
 }
 
-/// Steps back one level: nested modal → previous modal → tab → clear filter → quit.
-fn go_back_or_quit(app: &mut App) {
+/// Steps back one level: nested modal → previous modal → tab → clear filter.
+fn go_back(app: &mut App) {
     match &app.overlay {
         Overlay::None => {
             if matches!(app.tab, Tab::Mirrors | Tab::Hooks) && !app.filter.text.is_empty() {
                 app.filter.clear();
                 app.clamp_cursors();
-            } else {
-                app.should_quit = true;
+            } else if let Some(cancel) = &app.cancel {
+                cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+                notify(app, ColorKey::Info, "stopping after the current mirror");
             }
         }
         Overlay::ThemePicker { original, .. } => {
@@ -569,8 +720,9 @@ fn open_uninstall_confirm(app: &mut App, slug: Slug) {
             title: format!("uninstall {slug}"),
             lines: vec![
                 "deletes the entry permanently from mirrors.yaml,".to_string(),
-                format!("deletes {dir}/ and regenerates the catalog."),
+                format!("deletes {dir}/, regenerates the catalog and commits."),
             ],
+            scroll: 0,
             action: PendingAction::RemoveMirror(slug),
         },
     );
@@ -603,28 +755,32 @@ fn handle_toggle(app: &mut App, sender: &mpsc::Sender<Message>) {
                         format!("enabling {slug}"),
                         true,
                         move |progress| {
-                            crate::app::add_remove::enable(
+                            commit_flow::enable_and_commit(
                                 &root,
                                 &catalog,
                                 &slug,
+                                Local::now().date_naive(),
+                                &Default::default(),
                                 &Http,
                                 &GhApi,
-                                &Default::default(),
+                                &GitCli,
                                 &mut |line| progress.progress(line),
                             )
+                            .and_then(settle)
                         },
                     );
                 }
                 false => {
-                    let result = crate::app::add_remove::disable(&app.root, &catalog, &slug);
-                    if let Err(error) = app.reload() {
-                        app.log_line(error);
-                    }
-                    app.dirty = git_dirty(&app.root);
-                    match result {
-                        Ok(summary) => notify(app, ColorKey::Success, &summary),
-                        Err(error) => notify(app, ColorKey::Error, &error),
-                    }
+                    app.overlay = Overlay::Confirm {
+                        title: format!("disable {slug}"),
+                        lines: vec![
+                            format!("deletes the local files in {}/,", mirror.dir),
+                            "keeps the mirrors.yaml entry, regenerates the catalog and commits."
+                                .to_string(),
+                        ],
+                        scroll: 0,
+                        action: PendingAction::DisableMirror(slug),
+                    };
                 }
             }
         }
@@ -639,26 +795,34 @@ fn handle_toggle(app: &mut App, sender: &mpsc::Sender<Message>) {
             let Some(catalog) = app.catalog.clone() else {
                 return;
             };
-            let result = crate::app::add_remove::set_hooks_enabled(
-                &app.root,
-                &catalog,
-                &toggle.targets,
-                toggle.enabled,
-            );
-            if let Err(error) = app.reload() {
-                app.log_line(error);
-            }
-            app.dirty = git_dirty(&app.root);
-            match result {
-                Ok(summary) => notify(app, ColorKey::Success, &summary),
-                Err(error) => notify(app, ColorKey::Error, &error),
-            }
+            let root = app.root.clone();
+            let label = match toggle.enabled {
+                true => "enabling hooks",
+                false => "disabling hooks",
+            };
+            run_op(app, sender, label, true, move |_progress| {
+                commit_flow::toggle_hooks_and_commit(
+                    &root,
+                    &catalog,
+                    &toggle.targets,
+                    toggle.enabled,
+                    Local::now().date_naive(),
+                    &GitCli,
+                )
+                .and_then(settle)
+            });
         }
-        Tab::Doctor => {}
+        Tab::Doctor | Tab::Release => {}
     }
 }
 
 fn toggle_in_overlay(app: &mut App) {
+    if let Overlay::BumpQueue { items, cursor } = &mut app.overlay {
+        if let Some((_, accepted)) = items.get_mut(*cursor) {
+            *accepted = !*accepted;
+        }
+        return;
+    }
     let in_preview = matches!(
         &app.overlay,
         Overlay::Wizard {
@@ -697,23 +861,16 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
                 }
                 return;
             }
+            Tab::Release => {
+                release::run_next_step(app, sender);
+                return;
+            }
             Tab::Doctor => {
-                let detail = app.doctor.as_ref().and_then(|findings| {
-                    findings.get(app.doctor_cursor).map(|finding| {
-                        let mut lines = vec![
-                            format!("severity: {}", finding.severity.label()),
-                            format!("code:    {:?}", finding.code),
-                            format!("subject: {}", finding.subject),
-                            String::new(),
-                            finding.message.clone(),
-                        ];
-                        if let Some(hint) = &finding.hint {
-                            lines.push(String::new());
-                            lines.push(format!("hint: {hint}"));
-                        }
-                        (finding.subject.to_string(), lines)
-                    })
-                });
+                let detail = app
+                    .doctor
+                    .as_ref()
+                    .and_then(|findings| findings.get(app.doctor_cursor))
+                    .map(|finding| (finding.subject.to_string(), views::finding_detail(finding)));
                 if let Some((title, lines)) = detail {
                     app.overlay = Overlay::Reader {
                         title,
@@ -763,10 +920,12 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
             step: WizardStep::Target { options, cursor },
         } => {
             let chosen = options.get(*cursor).cloned();
+            let all_targets = options.clone();
             if let Some(option) = chosen {
-                if let Some(step) = preview_step(app, slug, &option) {
+                if let Some(step) = preview_step(app, slug, &option, all_targets) {
                     let slug = slug.clone();
-                    push_overlay(app, Overlay::Wizard { slug, step });
+                    app.overlay = Overlay::Wizard { slug, step };
+                    app.overlay_stack.clear();
                 } else {
                     app.overlay = Overlay::None;
                     app.overlay_stack.clear();
@@ -775,13 +934,7 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
         }
         Overlay::Wizard {
             slug,
-            step:
-                WizardStep::Preview {
-                    target,
-                    bumps,
-                    warnings,
-                    ..
-                },
+            step: WizardStep::Preview { target, bumps, .. },
         } => {
             let pins_after = match bumps.is_empty() {
                 true => None,
@@ -801,25 +954,30 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
                         pins
                     }),
             };
-            let toggled_off = bumps.iter().filter(|bump| !bump.accepted).count();
-            let mut lines = vec![
-                "edits mirrors.yaml (ref + pins), re-downloads the mirror".to_string(),
-                "at the new ref and regenerates the catalog.".to_string(),
-            ];
-            if toggled_off > 0 {
-                lines.push(format!("{toggled_off} pin(s) will stay as they are."));
-            }
-            let _ = warnings;
-            let confirm = Overlay::Confirm {
-                title: format!("update {slug} → {target}"),
-                lines,
-                action: PendingAction::ApplyUpdate {
-                    slug: slug.clone(),
-                    target: target.clone(),
-                    pins_after,
-                },
+            let pending = PendingAction::ApplyUpdate {
+                slug: slug.clone(),
+                target: target.clone(),
+                pins_after,
             };
-            push_overlay(app, confirm);
+            app.overlay = Overlay::None;
+            app.overlay_stack.clear();
+            run_pending(app, pending, sender);
+        }
+        Overlay::PrPicker { prs, cursor } => {
+            if let Some(pr_number) = prs.get(*cursor).map(|pr| pr.number) {
+                app.overlay = Overlay::None;
+                app.overlay_stack.clear();
+                start_release_preview(app, sender, pr_number);
+            }
+        }
+        Overlay::BumpQueue { .. } if app.busy.is_some() => {
+            notify(app, ColorKey::Warning, "an operation is already running");
+        }
+        Overlay::BumpQueue { items, .. } => {
+            let plans = queue::accepted(items);
+            app.overlay = Overlay::None;
+            app.overlay_stack.clear();
+            queue::run(app, sender, plans);
         }
         Overlay::Confirm { action, .. } => {
             let pending = action.clone();
@@ -831,18 +989,45 @@ fn open_detail(app: &mut App, sender: &mpsc::Sender<Message>) {
     }
 }
 
-/// Builds the preview step from a chosen target.
-fn preview_step(app: &App, slug: &Slug, option: &WizardTarget) -> Option<WizardStep> {
+/// Builds the fast-path preview step from a chosen target.
+fn preview_step(
+    app: &App,
+    slug: &Slug,
+    option: &WizardTarget,
+    all_targets: Vec<WizardTarget>,
+) -> Option<WizardStep> {
     let mirror = app.catalog.as_ref()?.mirror(slug)?;
     let bumps =
         crate::domain::pins::PinBump::propose(&mirror.entry.pins, &mirror.reference, &option.name);
+    let commit_subject = match mirror.reference != option.name {
+        true => match (
+            RefName::parse(&mirror.reference),
+            RefName::parse(&option.name),
+        ) {
+            (Ok(from), Ok(to)) => CatalogCommit::MirrorBump {
+                slug: slug.clone(),
+                from,
+                to,
+            }
+            .subject(),
+            _ => format!(
+                "feat(mirror): bump {slug} from {} to {}",
+                mirror.reference, option.name
+            ),
+        },
+        false => CatalogCommit::MirrorConfigure {
+            slug: slug.clone(),
+            detail: "sync".to_string(),
+        }
+        .subject(),
+    };
     let warnings = vec![
-        "hooks added upstream are not pinned yet: build will refuse".to_string(),
-        "until a pin is added; the doctor tab shows which.".to_string(),
+        "if upstream added unpinned hooks, files stay on feat/YYYYMMDD for `commit`.".to_string(),
     ];
     Some(WizardStep::Preview {
         target: option.name.clone(),
         target_commit: option.commit.clone(),
+        commit_subject,
         bumps: bumps
             .into_iter()
             .map(|bump| BumpToggle {
@@ -853,6 +1038,7 @@ fn preview_step(app: &App, slug: &Slug, option: &WizardTarget) -> Option<WizardS
             })
             .collect(),
         warnings,
+        all_targets,
     })
 }
 
@@ -868,7 +1054,38 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                 sender,
                 format!("uninstalling {slug}"),
                 true,
-                move |_progress| crate::app::add_remove::uninstall(&root, &catalog, &slug),
+                move |_progress| {
+                    commit_flow::remove_and_commit(
+                        &root,
+                        &catalog,
+                        &slug,
+                        Local::now().date_naive(),
+                        &GitCli,
+                    )
+                    .and_then(settle)
+                },
+            );
+        }
+        PendingAction::DisableMirror(slug) => {
+            let Some(catalog) = app.catalog.clone() else {
+                return;
+            };
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                format!("disabling {slug}"),
+                true,
+                move |_progress| {
+                    commit_flow::disable_and_commit(
+                        &root,
+                        &catalog,
+                        &slug,
+                        Local::now().date_naive(),
+                        &GitCli,
+                    )
+                    .and_then(settle)
+                },
             );
         }
         PendingAction::Sync(slug) => {
@@ -882,22 +1099,18 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                 format!("syncing {slug}"),
                 true,
                 move |progress| {
-                    let mirror = catalog.mirror(&slug).ok_or("mirror vanished")?.clone();
-                    let outcome = crate::app::sync::run(
+                    commit_flow::sync_and_commit(
                         &root,
-                        &catalog.manifest,
-                        &mirror,
+                        &catalog,
+                        &slug,
+                        Local::now().date_naive(),
+                        &Default::default(),
                         &Http,
                         &GhApi,
-                        &Default::default(),
+                        &GitCli,
                         &mut |line| progress.progress(line),
-                    )?;
-                    Ok(format!(
-                        "{}: synced at `{}` ({} files)",
-                        outcome.slug,
-                        outcome.reference,
-                        outcome.written.len()
-                    ))
+                    )
+                    .and_then(settle)
                 },
             );
         }
@@ -913,38 +1126,25 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
             run_op(
                 app,
                 sender,
-                format!("updating {slug}"),
+                format!("bumping {slug}"),
                 true,
                 move |progress| {
                     let mirror = catalog.mirror(&slug).ok_or("mirror vanished")?.clone();
                     let mut plan =
                         crate::app::update::UpdatePlan::plan(&mirror, &target, None, None);
                     plan.pins_after = pins_after;
-                    let outcomes = crate::app::update::apply(
+                    commit_flow::bump_and_commit(
                         &root,
                         &catalog,
-                        &[plan],
+                        &plan,
+                        Local::now().date_naive(),
                         &Default::default(),
                         &Http,
                         &GhApi,
+                        &GitCli,
                         &mut |line| progress.progress(line),
-                    )?;
-                    match outcomes.into_iter().next() {
-                        Some(Ok(synced)) => match crate::app::add_remove::rebuild_outputs(&root) {
-                            Ok((written, hooks)) => Ok(format!(
-                                "{}: updated to `{}` ({} files); rebuilt {written} outputs ({hooks} hooks)",
-                                synced.slug,
-                                synced.reference,
-                                synced.written.len()
-                            )),
-                            Err(error) => Err(format!(
-                                "{}: updated to `{}` — the build refused:\n{error}",
-                                synced.slug, synced.reference
-                            )),
-                        },
-                        Some(Err(error)) => Err(error),
-                        None => Err("no outcome".to_string()),
-                    }
+                    )
+                    .and_then(settle)
                 },
             );
         }
@@ -980,25 +1180,18 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                         reference: resolved,
                         license: None,
                     };
-                    let added = crate::app::add_remove::add(
+                    commit_flow::add_and_commit(
                         &root,
                         &catalog,
                         &new,
+                        Local::now().date_naive(),
+                        &Default::default(),
                         &Http,
                         &GhApi,
-                        &Default::default(),
+                        &GitCli,
                         &mut |line| progress.progress(line),
-                    )?;
-                    match crate::app::add_remove::rebuild_outputs(&root) {
-                        Ok((written, hooks)) => Ok(format!(
-                            "installed {} at `{}` ({}); rebuilt {written} outputs ({hooks} hooks)",
-                            added.slug, added.reference, added.license
-                        )),
-                        Err(_) => Ok(format!(
-                            "installed {} at `{}`; license {} — now set its pins (enter)",
-                            added.slug, added.reference, added.license
-                        )),
-                    }
+                    )
+                    .and_then(settle)
                 },
             );
         }
@@ -1018,11 +1211,109 @@ fn run_pending(app: &mut App, pending: PendingAction, sender: &mpsc::Sender<Mess
                 format!("editing {slug}"),
                 true,
                 move |progress| {
-                    apply_edit(&root, &catalog, &slug, reference, license, pins, progress)
+                    commit_flow::edit_mirror_and_commit(
+                        &root,
+                        &catalog,
+                        &slug,
+                        reference,
+                        license,
+                        pins,
+                        Local::now().date_naive(),
+                        &Http,
+                        &GhApi,
+                        &GitCli,
+                        &mut |line| progress.progress(line),
+                    )
+                    .and_then(settle)
+                },
+            );
+        }
+        PendingAction::CommitCatalog => {
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                "committing catalog change",
+                true,
+                move |_progress| {
+                    commit_flow::commit_pending(&root, Local::now().date_naive(), None, &GitCli)
+                        .and_then(settle)
+                },
+            );
+        }
+        PendingAction::UndoLastCommit => {
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                "reverting last commit",
+                true,
+                move |_progress| commit_flow::undo_last_commit(&root, &GitCli),
+            );
+        }
+        PendingAction::FinalizeBranch(plan) => {
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                format!("finalizing {}", plan.branch),
+                true,
+                move |progress| {
+                    let outcome =
+                        release_flow::execute_pr(&root, &plan, &GitCli, &GhApi, &mut |line| {
+                            progress.progress(line)
+                        })?;
+                    let _ = progress
+                        .progress
+                        .send(Message::PrUpdated(Some(outcome.number)));
+                    let verb = if outcome.updated_existing {
+                        "updated"
+                    } else {
+                        "opened"
+                    };
+                    Ok(format!("{verb} PR #{}: {}", outcome.number, outcome.url))
+                },
+            );
+        }
+        PendingAction::GenerateRelease(plan) => {
+            let root = app.root.clone();
+            run_op(
+                app,
+                sender,
+                format!("releasing {}", plan.version),
+                true,
+                move |progress| {
+                    let outcome = release_flow::execute_release(
+                        &root,
+                        &plan,
+                        &GitCli,
+                        &GhApi,
+                        &mut |line| progress.progress(line),
+                    )?;
+                    let _ = progress.progress.send(Message::PrUpdated(None));
+                    Ok(format!(
+                        "released {} (merged PR #{}) -> {}",
+                        outcome.version, outcome.pr_number, outcome.release_url
+                    ))
                 },
             );
         }
     }
+}
+
+fn open_tab(app: &mut App, tab: Tab, sender: &mpsc::Sender<Message>) {
+    reset_overlays(app);
+    app.tab = tab;
+    match tab {
+        Tab::Doctor if app.doctor.is_none() => start_doctor(app, sender),
+        Tab::Release => release::refresh(app, sender),
+        _ => {}
+    }
+}
+
+fn step_tab(app: &mut App, by: usize, sender: &mpsc::Sender<Message>) {
+    let current = Tab::ALL.iter().position(|tab| *tab == app.tab).unwrap_or(0);
+    open_tab(app, Tab::ALL[(current + by) % Tab::ALL.len()], sender);
 }
 
 /// Runs one operation on a background thread, marking the interface busy.
@@ -1062,18 +1353,22 @@ fn run_op<F>(
     });
 }
 
-fn finish_operation(app: &mut App, result: OpResult) {
+fn finish_operation(app: &mut App, result: OpResult, sender: &mpsc::Sender<Message>) {
     app.busy = None;
+    app.cancel = None;
     let key = match result.ok {
         true => ColorKey::Success,
         false => ColorKey::Error,
     };
     notify(app, key, &result.summary);
-    if result.reload && result.ok {
+    if result.reload {
         if let Err(error) = app.reload() {
             app.log_line(error);
         }
-        app.dirty = git_dirty(&app.root);
+        refresh_git_state(app);
+        if app.tab == Tab::Release {
+            release::refresh(app, sender);
+        }
     }
 }
 
@@ -1103,10 +1398,19 @@ fn start_check(app: &mut App, sender: &mpsc::Sender<Message>, slugs: Vec<Slug>) 
     });
 }
 
-fn start_update_wizard(app: &mut App) {
+/// Fast-path `ctrl-b`: opens the bump preview immediately when checked, or auto-checks first.
+fn start_bump_fast_path(app: &mut App, sender: &mpsc::Sender<Message>) {
     let Some(slug) = app.operation_target() else {
         return;
     };
+    if app.dirty {
+        notify(
+            app,
+            ColorKey::Warning,
+            "working tree has uncommitted changes; commit or clean first",
+        );
+        return;
+    }
     if app
         .catalog
         .as_ref()
@@ -1120,14 +1424,64 @@ fn start_update_wizard(app: &mut App) {
         );
         return;
     }
-    let Some(check) = app.checks.get(&slug).cloned() else {
-        notify(
-            app,
-            ColorKey::Pending,
-            "not checked yet: press ctrl-r first",
-        );
+    if let Some(checked) = app.checks.get(&slug).cloned() {
+        open_bump_from_check(app, slug, &checked.check, Vec::new());
+        return;
+    }
+
+    let Some(catalog) = app.catalog.clone() else {
         return;
     };
+    run_op(
+        app,
+        sender,
+        format!("checking {slug}"),
+        false,
+        move |progress| {
+            let github = GhApi;
+            let selectors = vec![slug.to_string()];
+            let (mut checks, findings) = crate::app::check::run(&catalog, &github, &selectors)
+                .map_err(|findings| {
+                    findings
+                        .iter()
+                        .map(|finding| finding.line())
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                })?;
+            for finding in &findings {
+                progress.progress(finding.line());
+            }
+            let check = checks
+                .pop()
+                .ok_or_else(|| format!("no check result for {slug}"))?;
+            let tags = fetch_tag_options(&github, &slug).unwrap_or_default();
+            let _ = progress
+                .progress
+                .send(Message::BumpReady { slug, check, tags });
+            Ok("upstream checked".to_string())
+        },
+    );
+}
+
+fn fetch_tag_options(github: &dyn GitHubApi, slug: &Slug) -> Result<Vec<WizardTarget>, String> {
+    Ok(github
+        .tags(slug.owner(), slug.repo())?
+        .into_iter()
+        .take(30)
+        .map(|t| WizardTarget {
+            name: t.name,
+            commit: (!t.sha.is_empty()).then_some(t.sha),
+            date: t.date,
+        })
+        .collect())
+}
+
+fn open_bump_from_check(
+    app: &mut App,
+    slug: Slug,
+    check: &crate::app::check::MirrorCheck,
+    tags: Vec<WizardTarget>,
+) {
     match &check.status {
         Decision::UpdateAvailable {
             target,
@@ -1139,83 +1493,236 @@ fn start_update_wizard(app: &mut App) {
                 commit: commit.clone(),
                 date: date.clone(),
             };
-            app.overlay = match preview_step(app, &slug, &option) {
+            app.wizard_cursor = 0;
+            app.overlay = match preview_step(app, &slug, &option, tags) {
                 Some(step) => Overlay::Wizard { slug, step },
                 None => Overlay::None,
             };
         }
-        Decision::UpToDate => notify(app, ColorKey::Info, "up to date"),
+        Decision::UpToDate => notify(app, ColorKey::Info, "already up to date"),
         Decision::Unreachable { reason } => notify(app, ColorKey::Error, reason),
     }
 }
 
-fn update_all_outdated(app: &mut App, sender: &mpsc::Sender<Message>) {
-    let Some(catalog) = app.catalog.clone() else {
+fn switch_preview_to_tag_picker(app: &mut App, sender: &mpsc::Sender<Message>) {
+    let Overlay::Wizard {
+        slug,
+        step: WizardStep::Preview { all_targets, .. },
+    } = app.overlay.clone()
+    else {
         return;
     };
-    let plans: Vec<crate::app::update::UpdatePlan> = app
-        .outdated()
-        .iter()
-        .filter_map(|check| {
-            let Decision::UpdateAvailable {
-                target,
-                commit,
-                date,
-            } = &check.status
-            else {
-                return None;
-            };
-            catalog
-                .mirror(&check.slug)
-                .filter(|mirror| mirror.entry.enabled)
-                .map(|mirror| {
-                    crate::app::update::UpdatePlan::plan(
-                        mirror,
-                        target,
-                        commit.clone(),
-                        date.clone(),
-                    )
-                })
-        })
-        .collect();
-    if plans.is_empty() {
-        notify(app, ColorKey::Info, "nothing to update");
+    if !all_targets.is_empty() {
+        push_overlay(
+            app,
+            Overlay::Wizard {
+                slug,
+                step: WizardStep::Target {
+                    options: all_targets,
+                    cursor: 0,
+                },
+            },
+        );
         return;
     }
-    let summary = plans
-        .iter()
-        .map(|plan| format!("{} → {}", plan.slug, plan.to))
-        .collect::<Vec<_>>()
-        .join(", ");
+    run_op(
+        app,
+        sender,
+        format!("fetching tags for {slug}"),
+        false,
+        move |progress| {
+            let options = fetch_tag_options(&GhApi, &slug)?;
+            let _ = progress
+                .progress
+                .send(Message::TagsLoaded { slug, options });
+            Ok("tags loaded".to_string())
+        },
+    );
+}
+
+fn open_commit_catalog_confirm(app: &mut App) {
+    let git = GitCli;
+    match git.is_dirty(&app.root) {
+        Ok(false) => {
+            notify(
+                app,
+                ColorKey::Info,
+                "working tree is clean: nothing to commit",
+            );
+            return;
+        }
+        Err(error) => {
+            notify(app, ColorKey::Error, &error);
+            return;
+        }
+        Ok(true) => {}
+    }
+    let Some(catalog) = app.catalog.as_ref() else {
+        return;
+    };
+    match commit_flow::infer_catalog_commit(&app.root, catalog, &git, None) {
+        Ok(commit) => {
+            app.overlay = Overlay::Confirm {
+                title: "Commit catalog change".to_string(),
+                lines: vec![
+                    "runs `build` + `verify`, ensures `feat/YYYYMMDD`, and commits:".to_string(),
+                    String::new(),
+                    format!("  {}", commit.subject()),
+                ],
+                scroll: 0,
+                action: PendingAction::CommitCatalog,
+            };
+        }
+        Err(error) => notify(app, ColorKey::Error, &error),
+    }
+}
+
+fn open_undo_confirm(app: &mut App) {
+    let git = GitCli;
+    if !is_work_branch(&app.branch) {
+        notify(
+            app,
+            ColorKey::Warning,
+            "undo is only available on a `feat/*` work branch",
+        );
+        return;
+    }
+    if app.dirty {
+        notify(
+            app,
+            ColorKey::Warning,
+            "working tree has uncommitted changes; discard or commit them first",
+        );
+        return;
+    }
+    match git.is_head_pushed(&app.root, &app.branch) {
+        Ok(true) => {
+            notify(
+                app,
+                ColorKey::Warning,
+                "latest commit was already pushed to origin and cannot be undone locally",
+            );
+            return;
+        }
+        Err(error) => {
+            notify(app, ColorKey::Error, &error);
+            return;
+        }
+        Ok(false) => {}
+    }
+    let last = git
+        .commit_subjects_since(&app.root, "main")
+        .ok()
+        .and_then(|mut list| list.pop());
+    let Some(subject) = last else {
+        notify(app, ColorKey::Info, "no commits ahead of `main` to undo");
+        return;
+    };
+    app.overlay = Overlay::Confirm {
+        title: "Undo last catalog commit".to_string(),
+        lines: vec![
+            format!("reverts `HEAD~1` on `{}`:", app.branch),
+            String::new(),
+            format!("  {subject}"),
+        ],
+        scroll: 0,
+        action: PendingAction::UndoLastCommit,
+    };
+}
+
+fn start_finalize_branch(app: &mut App, sender: &mpsc::Sender<Message>) {
     let root = app.root.clone();
     run_op(
         app,
         sender,
-        format!("updating {} mirrors", plans.len()),
-        true,
+        "preparing pull request preview",
+        false,
         move |progress| {
-            let outcomes = crate::app::update::apply(
+            let plan = release_flow::plan_pr(&root, &GitCli, &GhApi)?;
+            let branch = plan.branch.clone();
+            let _ = progress.progress.send(Message::PrPreviewReady(plan));
+            Ok(format!("PR preview ready for {branch}"))
+        },
+    );
+}
+
+fn start_release_preview(app: &mut App, sender: &mpsc::Sender<Message>, pr_number: u64) {
+    let root = app.root.clone();
+    run_op(
+        app,
+        sender,
+        format!("preparing release for PR #{pr_number}"),
+        false,
+        move |progress| {
+            let plan = release_flow::plan_release(
                 &root,
-                &catalog,
-                &plans,
-                &Default::default(),
-                &Http,
+                pr_number,
+                Local::now().date_naive(),
+                &GitCli,
                 &GhApi,
-                &mut |line| progress.progress(line),
             )?;
-            let ok = outcomes.iter().filter(|outcome| outcome.is_ok()).count();
-            let failed = outcomes.len() - ok;
-            if ok > 0 {
-                let _ = crate::app::add_remove::rebuild_outputs(&root);
+            let version = plan.version;
+            let _ = progress
+                .progress
+                .send(Message::ReleasePreviewReady(Box::new(plan)));
+            Ok(format!("release {version} ready to review"))
+        },
+    );
+}
+
+fn start_generate_release(app: &mut App, sender: &mpsc::Sender<Message>) {
+    if app.dirty {
+        notify(
+            app,
+            ColorKey::Warning,
+            "working tree has uncommitted changes; commit or clean first",
+        );
+        return;
+    }
+    let root = app.root.clone();
+    run_op(
+        app,
+        sender,
+        "listing open PRs targeting main",
+        false,
+        move |progress| {
+            if let Some(plan) = release_flow::plan_unfinished_release(&root, &GitCli, &GhApi)? {
+                let version = plan.version;
+                let _ = progress
+                    .progress
+                    .send(Message::ReleasePreviewReady(Box::new(plan)));
+                return Ok(format!("release {version} is unfinished"));
             }
-            Ok(format!("{ok} updated, {failed} failed: {summary}"))
+            let prs = release_flow::open_release_prs(&root, &GhApi)?;
+            let count = prs.len();
+            let _ = progress.progress.send(Message::OpenPrsLoaded(prs));
+            Ok(format!("{count} open PR(s) found"))
         },
     );
 }
 
 fn start_diff(app: &mut App, sender: &mpsc::Sender<Message>) {
-    let Some(slug) = app.operation_target() else {
+    let target = match &app.overlay {
+        Overlay::BumpQueue { items, cursor } => {
+            items.get(*cursor).map(|(plan, _)| plan.slug.clone())
+        }
+        _ => app.operation_target(),
+    };
+    let Some(slug) = target else {
         return;
+    };
+    // A tag cannot tell what is newer; the last check can.
+    let to = match app.checks.get(&slug).map(|checked| &checked.check.status) {
+        Some(Decision::UpdateAvailable { target, .. }) => Some(target.clone()),
+        Some(Decision::UpToDate) => {
+            notify(
+                app,
+                ColorKey::Info,
+                "already up to date: nothing to compare",
+            );
+            return;
+        }
+        Some(Decision::Unreachable { .. }) | None => None,
     };
     let Some(catalog) = app.catalog.clone() else {
         return;
@@ -1226,7 +1733,7 @@ fn start_diff(app: &mut App, sender: &mpsc::Sender<Message>) {
         "fetching the compare",
         false,
         move |progress| {
-            let comparison = crate::app::diff::run(&catalog, &GhApi, &slug, None)?;
+            let comparison = crate::app::diff::run(&catalog, &GhApi, &slug, to.as_deref())?;
             let mut lines = vec![format!("compare: {}", comparison.html_url)];
             for commit in comparison.commits.iter().take(60) {
                 lines.push(format!(
@@ -1282,28 +1789,16 @@ fn start_doctor(app: &mut App, sender: &mpsc::Sender<Message>) {
         return;
     };
     let root = app.root.clone();
-    run_op(app, sender, "running the checks", false, move |_| {
+    run_op(app, sender, "running the checks", false, move |progress| {
         let findings = crate::app::doctor::run(&root, &catalog);
         let errors = findings
             .iter()
             .filter(|finding| finding.severity == Severity::Error)
             .count();
-        let _ = progress_send(&findings, &catalog);
-        Ok(format!(
-            "{errors} errors, {} warnings",
-            findings.len() - errors
-        ))
+        let warnings = findings.len() - errors;
+        let _ = progress.progress.send(Message::DoctorFindings(findings));
+        Ok(format!("{errors} errors, {warnings} warnings"))
     });
-}
-
-/// Hands the doctor findings to the loop as a typed message.
-fn progress_send(
-    findings: &[crate::domain::finding::Finding],
-    _catalog: &crate::domain::catalog::Catalog,
-) -> Result<(), String> {
-    // Routed through the closure's sender in `run_op`; see start_doctor.
-    let _ = findings;
-    Ok(())
 }
 
 fn start_doctor_fix(app: &mut App, sender: &mpsc::Sender<Message>) {
@@ -1338,7 +1833,7 @@ fn copy_selection(app: &mut App) {
         Tab::Hooks => app
             .selected_hook()
             .map(|row| format!("      - id: {}", row.id)),
-        Tab::Doctor => None,
+        Tab::Doctor | Tab::Release => None,
     };
     match copied {
         Some(text) => {
@@ -1398,16 +1893,16 @@ fn theme_names() -> Vec<String> {
     names
 }
 
-fn git_branch(root: &Path) -> String {
-    crate::infra::process::run(Some(root), "git", &["branch", "--show-current"])
-        .map(|output| output.stdout.trim().to_string())
-        .unwrap_or_default()
-}
-
-fn git_dirty(root: &Path) -> bool {
-    crate::infra::process::run(Some(root), "git", &["status", "--porcelain"])
-        .map(|output| !output.stdout.trim().is_empty())
-        .unwrap_or(false)
+fn refresh_git_state(app: &mut App) {
+    let git = GitCli;
+    app.branch = git.current_branch(&app.root).unwrap_or_default();
+    app.dirty = git.is_dirty(&app.root).unwrap_or(false);
+    if is_work_branch(&app.branch) {
+        app.ahead_commits = git.ahead_count(&app.root, "main").unwrap_or(0);
+    } else {
+        app.ahead_commits = 0;
+        app.open_pr_number = None;
+    }
 }
 
 /// Routes a key into the add or edit dialog. Returns whether the key was
@@ -1438,7 +1933,7 @@ fn dialog_key(
             };
             match key.code {
                 KeyCode::Esc => {
-                    go_back_or_quit(app);
+                    go_back(app);
                     return true;
                 }
                 KeyCode::Enter => {
@@ -1476,7 +1971,7 @@ fn dialog_key(
                 .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
             match key.code {
                 KeyCode::Esc => {
-                    go_back_or_quit(app);
+                    go_back(app);
                     return true;
                 }
                 KeyCode::Tab | KeyCode::Down => focus = (focus + 1) % fields,
@@ -1546,7 +2041,7 @@ fn dialog_key(
 
             match key.code {
                 KeyCode::Esc => {
-                    go_back_or_quit(app);
+                    go_back(app);
                     return true;
                 }
                 KeyCode::Char('x') if ctrl => {
@@ -1753,87 +2248,13 @@ fn open_mirror_editor(app: &mut App) -> Result<(), String> {
     Ok(())
 }
 
-/// Applies an edit-mirror confirmation: verified manifest edit, re-sync when
-/// the ref moved, rebuild.
-fn apply_edit(
-    root: &Path,
-    catalog: &Catalog,
-    slug: &Slug,
-    reference: Option<RefName>,
-    license: Option<Option<String>>,
-    pins: Option<Pins>,
-    progress: &OpSender,
-) -> Result<String, String> {
-    let mirror = catalog.mirror(slug).ok_or("mirror vanished")?;
-    let mut changes: Vec<crate::app::edit::Change> = Vec::new();
-    let mut ref_moved = false;
-    if let Some(reference) = &reference
-        && reference.as_str() != mirror.reference
-    {
-        changes.push(crate::app::edit::Change::SetRef {
-            slug: slug.clone(),
-            reference: reference.clone(),
-        });
-        ref_moved = true;
-    }
-    if let Some(license) = &license {
-        changes.push(crate::app::edit::Change::SetLicense {
-            slug: slug.clone(),
-            license: license.clone(),
-        });
-    }
-    if let Some(pins) = &pins {
-        changes.push(crate::app::edit::Change::SetPins {
-            slug: slug.clone(),
-            pins: pins.clone(),
-        });
-    }
-    if changes.is_empty() {
-        return Ok("nothing to change".to_string());
-    }
-    let text = crate::app::load::manifest_text(root).map_err(|error| error.to_string())?;
-    let edit =
-        crate::app::edit::ManifestEdit::plan(&text, &changes).map_err(|error| error.to_string())?;
-    edit.write(&paths::manifest_path(root))
-        .map_err(|error| error.to_string())?;
-    progress.progress("mirrors.yaml updated");
-
-    let summary = match ref_moved && mirror.entry.enabled {
-        true => {
-            let mut updated = mirror.clone();
-            updated.reference = reference.expect("checked").to_string();
-            let synced = crate::app::sync::run(
-                root,
-                &catalog.manifest,
-                &updated,
-                &Http,
-                &GhApi,
-                &Default::default(),
-                &mut |line| progress.progress(line),
-            )
-            .map_err(|error| format!("{}: {error}", slug))?;
-            format!(
-                "{}: moved to `{}` ({} files)",
-                synced.slug,
-                synced.reference,
-                synced.written.len()
-            )
-        }
-        false => format!("{}: mirrors.yaml updated", slug),
-    };
-    match crate::app::add_remove::rebuild_outputs(root) {
-        Ok((written, _)) => Ok(format!("{summary}; rebuilt {written} outputs")),
-        Err(error) => Err(format!("{summary} — the build still refuses:\n{error}")),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use ratatui::crossterm::event::KeyEvent;
 
     #[test]
-    fn enter_opens_edit_modal_with_confirmed_uninstall_and_space_toggles_directly() {
+    fn enter_opens_edit_modal_and_destructive_actions_ask_first() {
         let dir = tempfile::tempdir().expect("dir");
         let root = dir.path();
         let _ = crate::app::testing::catalog_fixture(root);
@@ -1876,23 +2297,69 @@ mod tests {
             );
         crate::infra::fs::write_atomic(&root.join("mirrors.yaml"), &manifest_text).unwrap();
         let _ = crate::app::add_remove::rebuild_outputs(root).unwrap();
+        assert!(
+            crate::infra::process::run(Some(root), "git", &["init", "-b", "main"])
+                .unwrap()
+                .ok
+        );
+        assert!(
+            crate::infra::process::run(Some(root), "git", &["config", "user.name", "Test"])
+                .unwrap()
+                .ok
+        );
+        assert!(
+            crate::infra::process::run(
+                Some(root),
+                "git",
+                &["config", "user.email", "test@example.com"]
+            )
+            .unwrap()
+            .ok
+        );
+        GitCli
+            .stage_and_commit(root, &[], "chore: initial")
+            .unwrap();
 
-        let (sender, _receiver) = mpsc::channel();
+        let (sender, receiver) = mpsc::channel();
         let mut app = App::new(
             root.to_path_buf(),
             Theme::plain(),
             crate::infra::user_config::Symbols::Unicode,
         );
         app.reload().unwrap();
+        refresh_git_state(&mut app);
 
-        // Space on Mirrors tab disables the selected mirror directly without a confirmation modal.
+        // Space on an active mirror asks first; confirming disables it in the background,
+        // switching to feat/YYYYMMDD and committing.
         let selected_slug = app.selected_mirror().unwrap().slug.clone();
         handle_key(
             &mut app,
             KeyEvent::new(KeyCode::Char(' '), KeyModifiers::NONE),
             &sender,
         );
+        assert!(matches!(
+            &app.overlay,
+            Overlay::Confirm {
+                action: PendingAction::DisableMirror(slug),
+                ..
+            } if slug == &selected_slug
+        ));
+        assert_eq!(app.branch, "main", "nothing runs before the confirmation");
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
+            &sender,
+        );
+        assert!(app.busy.is_some(), "runs off the interface thread");
+        while app.busy.is_some() {
+            let message = receiver
+                .recv_timeout(Duration::from_secs(30))
+                .expect("the operation finishes");
+            update(&mut app, message, &sender);
+        }
         assert_eq!(app.overlay, Overlay::None);
+        assert!(is_work_branch(&app.branch));
+        assert_eq!(app.ahead_commits, 1);
         assert!(
             !app.catalog
                 .as_ref()
@@ -2047,12 +2514,52 @@ mod tests {
             "closing AddDialog returns to root without quitting"
         );
 
-        // Pressing Esc again at the root screen (no overlay, empty filter) exits the CLI.
+        // Esc at the root screen does nothing; only Ctrl+Q quits.
         handle_key(
             &mut app,
             KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE),
             &sender,
         );
+        assert!(!app.should_quit);
+        handle_key(
+            &mut app,
+            KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL),
+            &sender,
+        );
         assert!(app.should_quit);
+    }
+
+    #[test]
+    fn long_errors_open_in_full_and_the_footer_keeps_help_visible() {
+        let dir = tempfile::tempdir().expect("dir");
+        let _ = crate::app::testing::catalog_fixture(dir.path());
+        let mut app = App::new(
+            dir.path().to_path_buf(),
+            Theme::plain(),
+            crate::infra::user_config::Symbols::Unicode,
+        );
+        app.reload().unwrap();
+
+        for (width, filter) in [(60, ""), (80, "org"), (120, "")] {
+            app.filter.text = filter.to_string();
+            let mut terminal =
+                Terminal::new(ratatui::backend::TestBackend::new(width, 20)).unwrap();
+            let _ = terminal.draw(|frame| views::draw(frame, &mut app, 0));
+            let buffer = terminal.backend().buffer();
+            let footer: String = (0..width).map(|x| buffer[(x, 19)].symbol()).collect();
+            for key in ["f1 help", "ctrl-p palette", "ctrl-q quit"] {
+                assert!(footer.contains(key), "{key} at {width}: {footer}");
+            }
+        }
+
+        notify(&mut app, ColorKey::Error, "short");
+        assert_eq!(app.overlay, Overlay::None);
+        notify(&mut app, ColorKey::Success, "done\ncommitted");
+        assert_eq!(app.overlay, Overlay::None);
+        notify(&mut app, ColorKey::Error, "verify failed\nthe actual cause");
+        assert!(matches!(
+            &app.overlay,
+            Overlay::Reader { lines, .. } if lines[1] == "the actual cause"
+        ));
     }
 }

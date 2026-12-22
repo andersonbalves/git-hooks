@@ -1,8 +1,10 @@
-//! GitHub metadata, read through the `gh` CLI.
+//! GitHub metadata and repository workflow operations, executed through `gh`.
 //!
-//! `gh` carries the user's authentication and host configuration, so no token
-//! handling lives here. The [`GitHubApi`] trait exists so use cases and tests
-//! can run against a fake; `gh api` is just the default implementation.
+//! `gh` carries the user's authentication and host configuration (`GH_HOST`), so
+//! no token handling lives here. The [`GitHubApi`] trait exists so use cases and
+//! tests can run against a fake; `gh` is just the default implementation.
+
+use std::path::Path;
 
 use serde_json::Value;
 
@@ -53,7 +55,39 @@ pub struct Comparison {
     pub truncated: bool,
 }
 
-/// The GitHub metadata the tool needs.
+/// GitHub's merge conflict assessment for an open Pull Request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mergeability {
+    Mergeable,
+    Conflicting,
+    Unknown,
+}
+
+impl Mergeability {
+    pub fn from_gh(value: Option<&str>) -> Self {
+        match value.unwrap_or("UNKNOWN") {
+            "MERGEABLE" => Self::Mergeable,
+            "CONFLICTING" => Self::Conflicting,
+            _ => Self::Unknown,
+        }
+    }
+}
+
+/// An open Pull Request on this catalog repository.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PullRequest {
+    pub number: u64,
+    pub title: String,
+    pub head_ref: String,
+    pub base_ref: String,
+    pub head_sha: String,
+    pub author: String,
+    pub mergeable: Mergeability,
+    pub url: String,
+    pub commit_subjects: Vec<String>,
+}
+
+/// The GitHub metadata and PR/Release operations the tool needs.
 pub trait GitHubApi: Send + Sync {
     fn repo(&self, owner: &str, repo: &str) -> Result<RepoInfo, String>;
     /// Every tag, newest convention first as upstream returns them.
@@ -70,11 +104,62 @@ pub trait GitHubApi: Send + Sync {
     ) -> Result<Comparison, String>;
     /// The URL of the newest release, when one exists.
     fn latest_release(&self, owner: &str, repo: &str) -> Result<Option<String>, String>;
+
+    // --- Repository PR & Release workflow operations ---
+
+    /// Login of the currently authenticated `gh` user.
+    fn viewer_login(&self, root: &Path) -> Result<String, String>;
+    /// Open Pull Requests targeting `base` (e.g., `main`).
+    fn open_prs(&self, root: &Path, base: &str) -> Result<Vec<PullRequest>, String>;
+    /// Detailed metadata (including commit subjects and fresh mergeability) for one PR.
+    fn pr_details(&self, root: &Path, number: u64) -> Result<PullRequest, String>;
+    /// Finds an open PR for `head_branch` targeting `base`, if one exists.
+    fn find_open_pr(
+        &self,
+        root: &Path,
+        head_branch: &str,
+        base: &str,
+    ) -> Result<Option<PullRequest>, String>;
+    /// Opens a new Pull Request from `head` into `base`.
+    fn create_pr(
+        &self,
+        root: &Path,
+        base: &str,
+        head: &str,
+        title: &str,
+        body: &str,
+    ) -> Result<PullRequest, String>;
+    /// Updates an existing Pull Request's title and body.
+    fn edit_pr(&self, root: &Path, number: u64, title: &str, body: &str) -> Result<String, String>;
+    /// Submits an approving review on a Pull Request (`gh pr review --approve`).
+    fn approve_pr(&self, root: &Path, number: u64) -> Result<(), String>;
+    /// Merges a Pull Request using a merge commit, deleting the remote head branch and
+    /// verifying `expected_head_sha` via `--match-head-commit`.
+    fn merge_pr(
+        &self,
+        root: &Path,
+        number: u64,
+        expected_head_sha: &str,
+        subject: &str,
+    ) -> Result<(), String>;
+    /// Creates a Git tag + GitHub Release pointing at `target_sha` with `notes`, returning URL.
+    fn create_release(
+        &self,
+        root: &Path,
+        tag: &str,
+        target_sha: &str,
+        title: &str,
+        notes: &str,
+    ) -> Result<String, String>;
 }
 
-/// The real implementation: `gh api`.
+/// The real implementation: `gh`.
 #[derive(Debug, Clone, Default)]
 pub struct GhApi;
+
+const PR_LIST_FIELDS: &str = "number,title,headRefName,baseRefName,headRefOid,author,mergeable,url";
+const PR_VIEW_FIELDS: &str =
+    "number,title,headRefName,baseRefName,headRefOid,author,mergeable,url,commits";
 
 impl GhApi {
     fn api(&self, path: &str, paginate: bool) -> Result<Value, String> {
@@ -86,7 +171,15 @@ impl GhApi {
         if !output.ok {
             return Err(output.problem());
         }
-        self::parse_concatenated(&output.stdout).map_err(|error| format!("gh api {path}: {error}"))
+        parse_concatenated(&output.stdout).map_err(|error| format!("gh api {path}: {error}"))
+    }
+
+    fn gh_in(&self, root: &Path, args: &[&str]) -> Result<String, String> {
+        let output = process::run(Some(root), "gh", args).map_err(|error| error.to_string())?;
+        if !output.ok {
+            return Err(output.details());
+        }
+        Ok(output.stdout)
     }
 }
 
@@ -110,6 +203,74 @@ fn parse_concatenated(text: &str) -> Result<Value, String> {
             Ok(Value::Array(items))
         }
     }
+}
+
+pub(crate) fn parse_pr_json(item: &Value) -> Option<PullRequest> {
+    let number = item.get("number")?.as_u64()?;
+    let title = item.get("title")?.as_str()?.to_string();
+    let head_ref = item
+        .get("headRefName")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let base_ref = item
+        .get("baseRefName")
+        .and_then(Value::as_str)
+        .unwrap_or("main")
+        .to_string();
+    let head_sha = item
+        .get("headRefOid")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let author = item
+        .pointer("/author/login")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let mergeable = Mergeability::from_gh(item.get("mergeable").and_then(Value::as_str));
+    let url = item
+        .get("url")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let commit_subjects = item
+        .get("commits")
+        .and_then(Value::as_array)
+        .map(|commits| {
+            commits
+                .iter()
+                .filter_map(|c| {
+                    c.get("messageHeadline")
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    Some(PullRequest {
+        number,
+        title,
+        head_ref,
+        base_ref,
+        head_sha,
+        author,
+        mergeable,
+        url,
+        commit_subjects,
+    })
+}
+
+pub(crate) fn parse_pr_list_json(text: &str) -> Result<Vec<PullRequest>, String> {
+    if text.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let value: Value = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    let Value::Array(items) = value else {
+        return Err("expected JSON array of pull requests".to_string());
+    };
+    Ok(items.iter().filter_map(parse_pr_json).collect())
 }
 
 fn sha_of(value: &Value) -> Option<String> {
@@ -142,8 +303,6 @@ impl GitHubApi for GhApi {
             let Some(name) = item.get("name").and_then(Value::as_str) else {
                 continue;
             };
-            // The listing's `sha` is the tag object for annotated tags; peel it
-            // lazily: the pinned commit comes from `commit_of` when needed.
             tags.push(Tag {
                 name: name.to_string(),
                 sha: sha_of(item).unwrap_or_default(),
@@ -261,10 +420,161 @@ impl GitHubApi for GhApi {
                 .get("html_url")
                 .and_then(Value::as_str)
                 .map(str::to_string)),
-            // 404: a repository without releases.
             Err(error) if error.contains("404") => Ok(None),
             Err(error) => Err(error),
         }
+    }
+
+    fn viewer_login(&self, root: &Path) -> Result<String, String> {
+        let out = self.gh_in(root, &["api", "user"])?;
+        let value: Value = serde_json::from_str(&out).map_err(|error| error.to_string())?;
+        value
+            .get("login")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| "gh api user returned no `login` field".to_string())
+    }
+
+    fn open_prs(&self, root: &Path, base: &str) -> Result<Vec<PullRequest>, String> {
+        let out = self.gh_in(
+            root,
+            &[
+                "pr",
+                "list",
+                "--state",
+                "open",
+                "--base",
+                base,
+                "--json",
+                PR_LIST_FIELDS,
+            ],
+        )?;
+        parse_pr_list_json(&out)
+    }
+
+    fn pr_details(&self, root: &Path, number: u64) -> Result<PullRequest, String> {
+        let num = number.to_string();
+        let out = self.gh_in(root, &["pr", "view", &num, "--json", PR_VIEW_FIELDS])?;
+        let value: Value = serde_json::from_str(&out).map_err(|error| error.to_string())?;
+        parse_pr_json(&value).ok_or_else(|| format!("malformed PR payload for #{number}"))
+    }
+
+    fn find_open_pr(
+        &self,
+        root: &Path,
+        head_branch: &str,
+        base: &str,
+    ) -> Result<Option<PullRequest>, String> {
+        let out = self.gh_in(
+            root,
+            &[
+                "pr",
+                "list",
+                "--state",
+                "open",
+                "--head",
+                head_branch,
+                "--base",
+                base,
+                "--json",
+                PR_LIST_FIELDS,
+            ],
+        )?;
+        Ok(parse_pr_list_json(&out)?.into_iter().next())
+    }
+
+    fn create_pr(
+        &self,
+        root: &Path,
+        base: &str,
+        head: &str,
+        title: &str,
+        body: &str,
+    ) -> Result<PullRequest, String> {
+        let out = self.gh_in(
+            root,
+            &[
+                "pr", "create", "--base", base, "--head", head, "--title", title, "--body", body,
+            ],
+        )?;
+        if let Some(found) = self.find_open_pr(root, head, base)? {
+            return Ok(found);
+        }
+        let url = out.lines().last().unwrap_or_default().trim().to_string();
+        let number = url
+            .rsplit('/')
+            .next()
+            .and_then(|seg| seg.parse::<u64>().ok())
+            .unwrap_or(0);
+        Ok(PullRequest {
+            number,
+            title: title.to_string(),
+            head_ref: head.to_string(),
+            base_ref: base.to_string(),
+            head_sha: String::new(),
+            author: String::new(),
+            mergeable: Mergeability::Mergeable,
+            url,
+            commit_subjects: Vec::new(),
+        })
+    }
+
+    fn edit_pr(&self, root: &Path, number: u64, title: &str, body: &str) -> Result<String, String> {
+        let num = number.to_string();
+        let out = self.gh_in(
+            root,
+            &["pr", "edit", &num, "--title", title, "--body", body],
+        )?;
+        Ok(out.trim().to_string())
+    }
+
+    fn approve_pr(&self, root: &Path, number: u64) -> Result<(), String> {
+        let num = number.to_string();
+        self.gh_in(root, &["pr", "review", &num, "--approve"])?;
+        Ok(())
+    }
+
+    fn merge_pr(
+        &self,
+        root: &Path,
+        number: u64,
+        expected_head_sha: &str,
+        subject: &str,
+    ) -> Result<(), String> {
+        let num = number.to_string();
+        self.gh_in(
+            root,
+            &[
+                "pr",
+                "merge",
+                &num,
+                "--merge",
+                "--delete-branch",
+                "--match-head-commit",
+                expected_head_sha,
+                "--subject",
+                subject,
+            ],
+        )?;
+        Ok(())
+    }
+
+    fn create_release(
+        &self,
+        root: &Path,
+        tag: &str,
+        target_sha: &str,
+        title: &str,
+        notes: &str,
+    ) -> Result<String, String> {
+        let out = self.gh_in(
+            root,
+            &[
+                "release", "create", tag, "--target", target_sha, "--title", title, "--notes",
+                notes,
+            ],
+        )?;
+        Ok(out.trim().to_string())
     }
 }
 
@@ -303,5 +613,63 @@ mod tests {
         assert_eq!(encode("v1.0.0"), "v1.0.0");
         assert_eq!(encode("release/v2"), "release%2Fv2");
         assert_eq!(encode("a b"), "a%20b");
+    }
+
+    #[test]
+    fn pull_request_list_and_view_payloads_parse_cleanly() {
+        let list_json = r#"[
+            {
+                "number": 14,
+                "title": "chore(catalog): updates from feat/20261202",
+                "headRefName": "feat/20261202",
+                "baseRefName": "main",
+                "headRefOid": "abc123",
+                "author": {"login": "alice"},
+                "mergeable": "MERGEABLE",
+                "url": "https://github.example.com/acme/git-hooks/pull/14"
+            },
+            {
+                "number": 15,
+                "title": "chore(catalog): updates from feat/20261201",
+                "headRefName": "feat/20261201",
+                "baseRefName": "main",
+                "headRefOid": "def456",
+                "author": {"login": "bob"},
+                "mergeable": "CONFLICTING",
+                "url": "https://github.example.com/acme/git-hooks/pull/15"
+            }
+        ]"#;
+        let prs = parse_pr_list_json(list_json).expect("valid pr list");
+        assert_eq!(prs.len(), 2);
+        assert_eq!(prs[0].number, 14);
+        assert_eq!(prs[0].author, "alice");
+        assert_eq!(prs[0].mergeable, Mergeability::Mergeable);
+        assert_eq!(prs[1].mergeable, Mergeability::Conflicting);
+
+        let view_json: Value = serde_json::from_str(
+            r#"{
+                "number": 14,
+                "title": "chore(catalog): updates from feat/20261202",
+                "headRefName": "feat/20261202",
+                "baseRefName": "main",
+                "headRefOid": "abc123",
+                "author": {"login": "alice"},
+                "mergeable": "MERGEABLE",
+                "url": "https://github.example.com/acme/git-hooks/pull/14",
+                "commits": [
+                    {"messageHeadline": "feat(mirror): add a/b@v1.0.0"},
+                    {"messageHeadline": "feat(mirror): remove c/d"}
+                ]
+            }"#,
+        )
+        .unwrap();
+        let detail = parse_pr_json(&view_json).expect("valid pr detail");
+        assert_eq!(
+            detail.commit_subjects,
+            vec![
+                "feat(mirror): add a/b@v1.0.0".to_string(),
+                "feat(mirror): remove c/d".to_string(),
+            ]
+        );
     }
 }

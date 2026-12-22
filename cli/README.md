@@ -16,8 +16,9 @@ only through its API, repositories are downloaded from an internal mirror
 | what | why | when |
 | :--- | :--- | :--- |
 | Rust ≥ 1.89 (`rustup`) | build and run | always |
-| `gh` (GitHub CLI), authenticated | `check`, `update`, `sync` commit/branch resolution, `diff`, `doctor` | only when talking to the GitHub API |
-| an `EDITOR`/`VISUAL` | the `e` key of the interface | only for that key |
+| `gh` (GitHub CLI), authenticated | `check`, `bump`, `sync` commit/branch resolution, `diff`, `pr`, `release`, `doctor` | when talking to GitHub |
+| `git` | `bump`, `add`, `remove`, `enable`, `disable`, `commit`, `undo`, `pr`, `release` | for branch, commit and release orchestration |
+| an `EDITOR`/`VISUAL` | the `ctrl-e` key of the interface | only for that key |
 
 Rust installs from [rustup.rs](https://rustup.rs). `gh` authenticates once
 with `gh auth login`; the tool calls `gh api` underneath, so it inherits
@@ -53,10 +54,22 @@ harness-tui                 # the interface (see below)
 harness-tui list            # every mirror, one row each
 harness-tui verify          # rules + checksums + generated files (offline)
 harness-tui check           # ask GitHub which mirrors have updates
-harness-tui update ruff-pre-commit          # move one mirror, preview first
-harness-tui update --yes                    # update every outdated mirror
-harness-tui build                           # regenerate the catalog files
+harness-tui bump ruff-pre-commit    # branch feat/YYYYMMDD, bump 1 mirror, rebuild & commit
+harness-tui commit                  # build, verify & commit an originals or pins edit
+harness-tui pr                      # push feat/* and open/update PR targeting main
+harness-tui release                 # merge PR, update CHANGELOG.md, tag CalVer + release
+harness-tui build                   # regenerate the catalog files
 ```
+
+## Trunk-based release workflow (no CI/CD server)
+
+Everything runs locally through `harness-tui`, `git`, `gh`, and `pre-commit`:
+
+1. **Atomic per-unit commits on `feat/YYYYMMDD`**: every catalog mutation (`bump`, `add`, `remove`, `enable`, `disable`, `edit`, hook toggle, or `commit` for `originals/`) ensures you are on a `feat/*` branch (creating `feat/YYYYMMDD` from `main` automatically when starting on `main`, or reusing the active `feat/*` branch) and creates one standardized commit per mirror or `originals` category (`feat(mirror): ...`, `fix(mirror): ...`, `feat(originals): ...`, `fix(originals): ...`). An independent Python pre-commit guard (`runners/catalog_commit_guard.py`) enforces this invariant separately from Rust.
+2. **Finalize branch (`pr` / palette `Finalize branch`)**: pushes the active `feat/*` branch and opens (or idempotently updates via `gh pr edit`) a standardized Pull Request targeting `main` without modifying `CHANGELOG.md` yet—avoiding conflicts across open PRs.
+3. **Generate Release (`release` / palette `Generate Release`)**: lists open PRs targeting `main`, checks conflict-free mergeability, computes the next CalVer tag `vYYYY.MM.DD.N` (`N` starting at `1`) from `main`, commits `CHANGELOG.md` (`chore(release): vYYYY.MM.DD.N`) onto the PR branch, approves the PR when authored by another user, merges via merge commit (`--merge --delete-branch --match-head-commit`), tags `main`, and publishes GitHub Release Notes.
+
+> **Branch protection note**: Mode 4B pushes `chore(release): vYYYY.MM.DD.N` to the PR branch right before `gh pr merge`, so no direct push to `main` is required. If your GitHub organization enables *"Dismiss stale pull request approvals when new commits are pushed"* alongside mandatory peer review, run `harness-tui release` as the approving reviewer (the tool approves *after* pushing the changelog commit when `author != viewer`).
 
 ## How the pieces fit
 
@@ -129,29 +142,63 @@ parallel, and decides per mirror:
   frozen out of the conversation.
 
 Exit codes: `0` everything up to date, **`3` updates available**, `1`
-unreachable. This is what makes it scriptable:
+unreachable.
+
+### `bump` — move one mirror forward and commit
 
 ```bash
-harness-tui check || test $? -eq 3 && harness-tui update --yes
+harness-tui bump <SEL> [--to REF] [--dry-run] [--skip-pins] [--yes]
 ```
 
-### `update` — move a mirror forward
-
-```bash
-harness-tui update [SEL...] [--to REF] [--dry-run] [--skip-pins] [--yes]
-```
-
-1. computes the target (or takes `--to`);
+1. computes the target for `<SEL>` (or takes `--to`);
 2. proposes every pin that mentions the old version (`ruff==0.17.6` →
    `ruff==0.18.0`, `cli:typos-cli:1.52.2` → `cli:typos-cli:1.53.0`); pins
    that do not track the ref are left alone;
-3. prints the plan and a diff of `mirrors.yaml` — `--dry-run` stops here;
-4. applies: one verified edit of `mirrors.yaml` (either every line lands or
-   nothing is written), `sync` at the new ref, `build`, `verify`.
+3. prints the plan, the standardized commit subject, and a diff of
+   `mirrors.yaml` — `--dry-run` stops here;
+4. ensures `feat/YYYYMMDD`, created from the current `origin/main` (refusing if
+   the working tree is already dirty, and asking for a new review when `main`
+   was behind),
+   edits `mirrors.yaml`, `sync`s at the new ref, `build`s, `verify`s, and
+   commits `feat(mirror): bump <slug> from <old> to <new>`.
 
-Exit `0` clean; `1` when a step failed (for example upstream added a hook
-that has no pin yet — add it under `pins:` and run `build`, which is the
-intended human step).
+Every commit tracks a single mirror. To move several at once, use the bump
+queue of the interface (`ctrl-a`): it still creates one commit per mirror. A bump whose
+download or sync fails is undone. If upstream added a new hook without a pin yet, `bump`
+leaves the synced files on `feat/YYYYMMDD` so you can set `pins:` and finish
+with `harness-tui commit`.
+
+### `commit` and `undo`
+
+```bash
+harness-tui commit [-m SUMMARY] [--dry-run] [--yes]
+harness-tui undo [--yes]
+```
+
+`commit` runs `build` and `verify`, ensures `feat/YYYYMMDD`, inspects the diff
+against `HEAD` to verify exactly one mirror or `originals` category changed,
+generates the canonical commit message (`-m` sets a custom summary for
+`fix(originals): <category> - <summary>`), and commits. `undo` resets `HEAD~1`
+on `feat/*` only when the latest commit has not yet been pushed to `origin`.
+
+### `pr` and `release`
+
+```bash
+harness-tui pr [--dry-run] [--yes]
+harness-tui release [--pr NUMBER] [--dry-run] [--yes]
+```
+
+`pr` previews the standardized PR title and categorized commit summary, pushes
+the `feat/*` branch, and creates (or updates) the open PR targeting `main`.
+`release` selects an open PR targeting `main`, verifies it has no merge
+conflicts, computes `vYYYY.MM.DD.N`, commits `CHANGELOG.md` onto the PR branch,
+merges with `--merge --delete-branch --match-head-commit`, creates the tag and
+GitHub Release on `main`, and returns the local checkout to `main`.
+
+`release` refuses to run when the local PR branch has commits that are not on
+`origin`. If a step fails, run it again: the version and changelog commit
+already on the branch are reused, and a PR that was merged but never tagged is
+offered first, publishing only the missing tag and GitHub Release.
 
 ### `sync` — re-download at the pinned ref
 
@@ -243,33 +290,49 @@ count. `theme list` prints every color role with a swatch and its purpose;
 
 ## The interface
 
-Run without a subcommand. Three tabs, `1`/`2`/`3` or `Tab`:
+Run without a subcommand. The title bar displays the active branch and, while on
+a `feat/*` work branch, the live commit count ahead of `main` (`feat/20261202
+(+3 commits)`) plus any open PR badge. Four tabs,
+`alt-1`/`alt-2`/`alt-3`/`alt-4` or `Tab`:
 
-- **Mirrors** — alphabetical, with a filter (`/`), status symbols and a
-  details pane (upstream, pinned ref and target, commit, sync date,
-  license, pins with the proposed bump, dropped hooks). `u` opens the
-  update wizard (choose the target, review the diff, toggle the pin bumps,
-  confirm); `U` updates every outdated mirror in one verified edit; `d`
-  shows the upstream compare in a scrollable reader; `r`/`R` check one or
-  all; `s` re-syncs; `a` adds a mirror (slug, category, ref); `p` edits the
-  mirror in place — ref, license and pins, then sync + rebuild; `x` removes
-  after confirmation; `o` opens the upstream in a browser; `y` copies the
-  slug; `e` opens `mirrors.yaml` in `$EDITOR`; `g` builds.
-- **Hooks** — a tree: category → source → hooks, with `h`/`l` (or `enter`
-  on a group) folding and unfolding and search over id, name, description
-  and language. The detail pane shows what pre-commit will run; `y` copies
-  the consumer snippet (`      - id: ...`).
-- **Doctor** — the findings from `doctor`, `r`/`R` re-runs them, `enter`
-  opens the full detail of a finding, `f` applies the available fix and
-  `g` rebuilds.
+- **Mirrors** — outdated first (`v1.2 → v1.3`), then alphabetical, with
+  type-to-filter, status symbols and a details pane (upstream, pinned ref and target, commit, sync date, license, pins with
+  the proposed bump, dropped hooks). `ctrl-b` opens the fast-path bump preview
+  for the selected mirror (auto-checking upstream when unchecked, showing pin
+  changes and the exact commit message, with `v` to pick another tag, and
+  committing on `feat/YYYYMMDD` upon confirmation); `ctrl-a` opens the **bump
+  queue**: every outdated mirror in one review, `space` leaves one out, `ctrl-d`
+  shows its diff, jumps that may break users are marked, and `enter`
+  bumps them in sequence with one commit each, stopping at the first failure
+  (what was committed stays) or, with `esc`, after the current mirror;
+  `ctrl-d` shows the upstream compare in a scrollable reader; `ctrl-f`/`ctrl-r` check one or all; `ctrl-s`
+  re-syncs; `ctrl-n` installs a mirror; `enter` edits ref, license and pins in
+  place (then syncs, rebuilds and commits); `space` enables, or disables after confirmation; `ctrl-x`
+  uninstalls after confirmation; `ctrl-o` opens the upstream URL; `ctrl-y`
+  copies the slug; `ctrl-e` opens `mirrors.yaml` in `$EDITOR`; `ctrl-g` builds.
+- **Hooks** — a tree that starts folded by category: category → source → hooks, with `←`/`→` (or `enter` on a
+  group) folding and unfolding and type-to-filter over id, name, description and
+  language. `space` toggles a hook or a single source group and commits on
+  `feat/YYYYMMDD`; `ctrl-y` copies the consumer snippet (`      - id: ...`).
+- **Doctor** — the findings from `doctor`, `ctrl-r` re-runs them, `enter` opens
+  the full detail of a finding, `ctrl-f` applies the available fix and `ctrl-g`
+  rebuilds.
+- **Release** — the state of the batch: commits and which are not pushed yet, open
+  PRs, next CalVer version and changelog preview. The first line names the next
+  step (commit, open or update the PR, release, or publish an unfinished
+  release) and `enter` runs it, always with a preview; `ctrl-r` refreshes.
 
-Global keys: `?` help (grouped, with the symbol legend), `:` command
-palette (searchable, runs any action), `t` theme picker with live preview
-(`Enter` persists to `config.toml`), `g` builds from any tab, `j`/`k` or
-arrows move, `home`/`G` jump, `Ctrl-d`/`Ctrl-u` half page, `q` quits, `Esc`
-closes whatever is open. Nothing is written without a preview and a
-confirmation; every long operation shows a spinner, streams its progress
-into the log line and can fail without losing the interface.
+Upstream checks are remembered per repository in the user cache directory, with
+their age, and dropped when the mirror's ref or locked commit changes.
+
+Global keys: `f1` help (grouped, with the symbol legend), `ctrl-p` command
+palette (searchable, runs any action — including palette-only release workflow
+commands: **Commit catalog change**, **Undo last catalog commit**, **Finalize
+branch**, and **Generate Release**), `ctrl-t` theme picker with live preview
+(`Enter` persists to `config.toml`), `ctrl-g` builds from any tab, arrows move,
+`home`/`end` jump, `pgdn`/`pgup` half page, `ctrl-q` quits, `esc` steps back or
+clears the filter. Errors that do not fit the title bar open in full. Every long operation shows a spinner, streams its progress into the log
+line, and previews changes in a confirmation modal before mutating Git/GitHub.
 
 The interface holds one lock on operations: while something runs, other
 actions wait.

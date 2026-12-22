@@ -10,7 +10,7 @@ Other repositories import it as a single hook repository:
 ```yaml
 repos:
   - repo: https://github.example.com/<your-org>/git-hooks
-    rev: vX.Y.Z              # a tag of this repository
+    rev: vYYYY.MM.DD.N       # a CalVer release tag of this repository
     hooks:
       - id: trailing-whitespace
       - id: ruff-check
@@ -50,7 +50,10 @@ The catalog of mirrors lives in [`mirrors.yaml`](mirrors.yaml); the tool
 cargo run --manifest-path cli/Cargo.toml -- list        # mirrors and their sync state
 cargo run --manifest-path cli/Cargo.toml -- verify      # rules + checksums + generated files (offline)
 cargo run --manifest-path cli/Cargo.toml -- build       # consolidate sources -> manifest + docs
-cargo run --manifest-path cli/Cargo.toml -- update <org>/<repo>   # bump ref + pins, sync, rebuild
+cargo run --manifest-path cli/Cargo.toml -- bump <org>/<repo>   # branch feat/YYYYMMDD, bump, rebuild, commit
+cargo run --manifest-path cli/Cargo.toml -- commit      # build, verify and commit an originals/pins edit
+cargo run --manifest-path cli/Cargo.toml -- pr          # push feat/* and open/update PR to main
+cargo run --manifest-path cli/Cargo.toml -- release     # merge PR, update CHANGELOG.md, tag CalVer + release
 cargo run --manifest-path cli/Cargo.toml                # the TUI
 ```
 
@@ -73,7 +76,10 @@ Policies enforced by `harness-tui verify` (the pre-commit gate):
   LGPL) or no-license upstreams become hooks in `originals/` instead;
 - duplicate hook ids fail the build (pre-commit would silently keep the last);
 - every hook that installs an environment must install exactly pinned
-  dependencies; `language: docker`/`script` hooks cannot be mirrored.
+  dependencies; `language: docker`/`script` hooks cannot be mirrored;
+- the independent Python commit guard (`catalog-commit-guard` /
+  `catalog-commit-msg`) enforces at most one mirror or `originals` category per
+  commit and standardized commit messages without invoking `harness-tui`.
 
 ## Maintaining
 
@@ -87,10 +93,13 @@ The pre-commit gate `catalog-build-check` runs `harness-tui verify` through
 `cargo run --manifest-path cli/Cargo.toml`, so `cargo` must be on PATH; the
 first run compiles `cli/` (~1 min), after that it is instant.
 
-Update a mirror: run `harness-tui update <org>/<repo>` (it moves `ref` and
-the tracked pins in `mirrors.yaml`, syncs the verbatim files and rebuilds),
-or edit `mirrors.yaml` and run `harness-tui sync <org>/<repo>` +
-`harness-tui build`. When replicating to another GitHub Enterprise org, edit
+Update a mirror: run `harness-tui bump <org>/<repo>` (or press `ctrl-b` in the
+TUI) — it ensures a `feat/YYYYMMDD` branch, bumps `ref` and tracked `pins` in
+`mirrors.yaml`, syncs verbatim files, rebuilds outputs, verifies the catalog,
+and creates a standardized commit. For `originals/` edits or manual `pins`
+adjustments, finish with `harness-tui commit`. Finalize a work branch into a PR
+with `harness-tui pr`, and cut a CalVer `vYYYY.MM.DD.N` release with
+`harness-tui release`. When replicating to another GitHub Enterprise org, edit
 `catalog.yaml` (`owner`, `repository_url`) and set `github_mirror_url` in
 `mirrors.yaml`.
 

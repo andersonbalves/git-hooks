@@ -159,9 +159,29 @@ impl RefKind {
     }
 }
 
+/// Whether moving between two versions may break users under semver: a new
+/// major, or a new minor while still on `0.x`.
+pub fn may_break(from: &str, to: &str) -> bool {
+    match (split_version(from), split_version(to)) {
+        (Some((_, from)), Some((_, to))) => {
+            from.major != to.major || (from.major == 0 && from.minor != to.minor)
+        }
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_semver_breaking_moves_are_flagged() {
+        assert!(may_break("v1.9.0", "v2.0.0"));
+        assert!(may_break("v0.24.2", "v0.25.0"));
+        assert!(!may_break("v2.6.9", "v2.7.0"));
+        assert!(!may_break("0.22.2", "0.22.3"));
+        assert!(!may_break("main", "main"));
+    }
 
     fn tags<'a>(values: &[&'a str]) -> Vec<&'a str> {
         values.to_vec()

@@ -16,6 +16,7 @@ pub enum Action {
     TabMirrors,
     TabHooks,
     TabDoctor,
+    TabRelease,
     NextTab,
     PrevTab,
     CursorDown,
@@ -28,8 +29,8 @@ pub enum Action {
     OpenDetail,
     CheckSelected,
     CheckAll,
-    UpdateSelected,
-    UpdateAllOutdated,
+    BumpSelected,
+    BumpQueue,
     ShowDiff,
     SyncSelected,
     AddMirror,
@@ -47,10 +48,18 @@ pub enum Action {
     Expand,
     /// Doctor tab: run the checks again.
     DoctorRun,
+    /// Release tab: run the suggested step, or read the state again.
+    NextStep,
+    ReleaseRefresh,
+    /// Palette-only workflow actions.
+    CommitCatalogChange,
+    UndoLastCommit,
+    FinalizeBranch,
+    GenerateRelease,
 }
 
 impl Action {
-    /// The key that triggers the action, as shown to the user.
+    /// The key that triggers the action, as shown to the user (`""` for palette-only actions).
     pub fn key(self) -> &'static str {
         match self {
             Self::Quit => "ctrl-q",
@@ -60,6 +69,7 @@ impl Action {
             Self::TabMirrors => "alt-1",
             Self::TabHooks => "alt-2",
             Self::TabDoctor => "alt-3",
+            Self::TabRelease => "alt-4",
             Self::NextTab => "tab",
             Self::PrevTab => "shift-tab",
             Self::CursorDown => "↓",
@@ -72,8 +82,8 @@ impl Action {
             Self::OpenDetail => "enter",
             Self::CheckSelected => "ctrl-f",
             Self::CheckAll => "ctrl-r",
-            Self::UpdateSelected => "ctrl-a",
-            Self::UpdateAllOutdated => "ctrl-u",
+            Self::BumpSelected => "ctrl-b",
+            Self::BumpQueue => "ctrl-a",
             Self::ShowDiff => "ctrl-d",
             Self::SyncSelected => "ctrl-s",
             Self::AddMirror => "ctrl-n",
@@ -87,19 +97,25 @@ impl Action {
             Self::DoctorFix => "ctrl-f",
             Self::Collapse => "←",
             Self::Expand => "→",
-            Self::DoctorRun => "ctrl-r",
+            Self::DoctorRun | Self::ReleaseRefresh => "ctrl-r",
+            Self::NextStep => "enter",
+            Self::CommitCatalogChange
+            | Self::UndoLastCommit
+            | Self::FinalizeBranch
+            | Self::GenerateRelease => "",
         }
     }
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Quit => "quit",
-            Self::CloseOrClear => "back / quit",
+            Self::CloseOrClear => "back",
             Self::Help => "help",
             Self::Palette => "palette",
             Self::TabMirrors => "mirrors tab",
             Self::TabHooks => "hooks tab",
             Self::TabDoctor => "doctor tab",
+            Self::TabRelease => "release tab",
             Self::NextTab => "next tab",
             Self::PrevTab => "previous tab",
             Self::CursorDown => "cursor down",
@@ -112,8 +128,8 @@ impl Action {
             Self::OpenDetail => "details",
             Self::CheckSelected => "check selected",
             Self::CheckAll => "check all",
-            Self::UpdateSelected => "update selected",
-            Self::UpdateAllOutdated => "update all",
+            Self::BumpSelected => "bump",
+            Self::BumpQueue => "bump queue",
             Self::ShowDiff => "diff",
             Self::SyncSelected => "sync",
             Self::AddMirror => "install",
@@ -128,10 +144,16 @@ impl Action {
             Self::Collapse => "fold group",
             Self::Expand => "unfold group",
             Self::DoctorRun => "run checks",
+            Self::NextStep => "next release step",
+            Self::ReleaseRefresh => "refresh",
+            Self::CommitCatalogChange => "Commit catalog change",
+            Self::UndoLastCommit => "Undo last catalog commit",
+            Self::FinalizeBranch => "Finalize branch",
+            Self::GenerateRelease => "Generate Release",
         }
     }
 
-    /// Which keys trigger it.
+    /// Which alias keys also trigger it.
     pub fn aliases(self) -> &'static [&'static str] {
         match self {
             Self::Quit => &["ctrl-c"],
@@ -145,9 +167,13 @@ impl Action {
         }
     }
 
-    /// Obvious navigation and secondary batch/config keys stay in `f1` help and
-    /// `ctrl-p` palette so the single-line footer always fits cleanly.
+    /// Obvious navigation, secondary keys, and palette-only actions stay out of
+    /// the single-line footer so it always fits cleanly.
     pub fn show_in_footer(self) -> bool {
+        if self.key().is_empty() {
+            return false;
+        }
+        // Help, palette and quit are pinned by the footer itself.
         !matches!(
             self,
             Self::CursorDown
@@ -161,13 +187,15 @@ impl Action {
                 | Self::TabMirrors
                 | Self::TabHooks
                 | Self::TabDoctor
+                | Self::TabRelease
                 | Self::NextTab
                 | Self::PrevTab
                 | Self::CheckSelected
-                | Self::UpdateSelected
                 | Self::EditManifest
                 | Self::OpenUpstream
                 | Self::ThemePicker
+                | Self::Help
+                | Self::Palette
                 | Self::Quit
         )
     }
@@ -181,6 +209,9 @@ pub enum Context {
     Mirrors,
     Hooks,
     Doctor,
+    Release,
+    /// Palette-only release workflow commands.
+    Workflow,
     /// Inside overlays: keys that interact with them.
     Overlay,
 }
@@ -194,6 +225,7 @@ pub fn bindings(context: Context) -> Vec<Action> {
             Action::TabMirrors,
             Action::TabHooks,
             Action::TabDoctor,
+            Action::TabRelease,
             Action::Build,
             Action::Help,
             Action::Palette,
@@ -215,12 +247,12 @@ pub fn bindings(context: Context) -> Vec<Action> {
             Action::PageDown,
             Action::PageUp,
             Action::ToggleMark,
+            Action::BumpSelected,
+            Action::BumpQueue,
             Action::EditMirror,
             Action::AddMirror,
             Action::CheckAll,
-            Action::UpdateAllOutdated,
             Action::CheckSelected,
-            Action::UpdateSelected,
             Action::ShowDiff,
             Action::SyncSelected,
             Action::EditManifest,
@@ -246,10 +278,47 @@ pub fn bindings(context: Context) -> Vec<Action> {
             Action::OpenDetail,
             Action::DoctorFix,
         ],
+        Context::Release => vec![
+            Action::CursorDown,
+            Action::CursorUp,
+            Action::NextStep,
+            Action::ReleaseRefresh,
+        ],
+        Context::Workflow => vec![
+            Action::CommitCatalogChange,
+            Action::UndoLastCommit,
+            Action::FinalizeBranch,
+            Action::GenerateRelease,
+        ],
     }
 }
 
 /// Every action, for the palette.
 pub fn all_actions() -> Vec<Action> {
     Action::iter().collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bump_replaces_update_all_and_workflow_actions_are_palette_only() {
+        let keys: Vec<&str> = all_actions().into_iter().map(Action::key).collect();
+        assert!(!keys.contains(&"ctrl-u"), "update all is gone");
+        assert_eq!(Action::BumpSelected.key(), "ctrl-b");
+        for action in bindings(Context::Workflow) {
+            assert!(action.key().is_empty());
+            assert!(!action.show_in_footer());
+        }
+        let labels: Vec<&str> = all_actions().into_iter().map(Action::label).collect();
+        for expected in [
+            "Finalize branch",
+            "Generate Release",
+            "Commit catalog change",
+            "Undo last catalog commit",
+        ] {
+            assert!(labels.contains(&expected), "{expected} in the palette");
+        }
+    }
 }

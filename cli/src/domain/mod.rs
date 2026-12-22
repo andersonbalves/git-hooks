@@ -15,4 +15,5 @@ pub mod lock;
 pub mod manifest;
 pub mod pins;
 pub mod policy;
+pub mod release;
 pub mod version;

@@ -45,6 +45,25 @@ repos:
         pass_filenames: false
         always_run: true
 
+      # Independent catalog commit guard: enforces 1 mirror/originals unit per
+      # commit and standardized messages without calling harness-tui.
+      - id: catalog-commit-guard
+        name: catalog commit boundary check
+        entry: python -m runners.catalog_commit_guard
+        args: [--stage, pre-commit]
+        language: python
+        pass_filenames: false
+        stages: [pre-commit]
+        always_run: true
+
+      - id: catalog-commit-msg
+        name: catalog commit message check
+        entry: python -m runners.catalog_commit_guard
+        args: [--stage, commit-msg]
+        language: python
+        stages: [commit-msg]
+        always_run: true
+
       # The tool's own test suite.
       - id: pytest
         name: pytest

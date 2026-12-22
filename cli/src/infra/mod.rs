@@ -7,6 +7,7 @@
 pub mod archive;
 pub mod clipboard;
 pub mod fs;
+pub mod git;
 pub mod github;
 pub mod http;
 pub mod paths;

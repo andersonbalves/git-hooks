@@ -7,7 +7,7 @@ use super::ids::is_commit_like;
 use super::version::newer_tags;
 
 /// What upstream offers, after comparing with the pinned state.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "decision", rename_all = "snake_case")]
 pub enum Decision {
     /// The pinned ref is the newest of its kind.
@@ -23,7 +23,7 @@ pub enum Decision {
 }
 
 /// What kind a ref is, decided against the tag list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RefKind {
     Tag,

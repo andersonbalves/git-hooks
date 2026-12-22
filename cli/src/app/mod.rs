@@ -6,10 +6,13 @@
 pub mod add_remove;
 pub mod build;
 pub mod check;
+pub mod check_cache;
+pub mod commit_flow;
 pub mod diff;
 pub mod doctor;
 pub mod edit;
 pub mod load;
+pub mod release_flow;
 pub mod render;
 pub mod sync;
 pub mod text_diff;
