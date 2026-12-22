@@ -1679,20 +1679,6 @@
   require_serial: true
   minimum_pre_commit_version: "2.9.2"
 # -----------------------------------------------------------------------------
-# Source:    pre_commit_hooks/markdown/tcort/markdown-link-check
-# Upstream:  https://github.com/tcort/markdown-link-check
-# Ref:       v3.15.0 (275c27c5035a)
-# License:   ISC
-# -----------------------------------------------------------------------------
-- id: markdown-link-check
-  name: Markdown Link Check
-  description: Extracts links from markdown texts and checks they're all alive (i.e. return status 200 OK).
-  entry: markdown-link-check
-  language: node
-  types: [markdown]
-  stages: [pre-commit, pre-push, manual]
-  additional_dependencies: [markdown-link-check@3.15.0]
-# -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/notebooks/kynan/nbstripout
 # Upstream:  https://github.com/kynan/nbstripout
 # Ref:       0.9.2 (512fa4ac6e46)

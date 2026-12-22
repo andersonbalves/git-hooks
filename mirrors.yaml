@@ -211,12 +211,6 @@ mirrors:
       - id: lychee
         reason: language `script` runs a bash file shipped in the upstream repository
   # tcort/markdown-link-check
-  tcort/markdown-link-check:
-    category: markdown
-    ref: v3.15.0
-    license: ISC
-    pins:
-      markdown-link-check: markdown-link-check@3.15.0
   # kynan/nbstripout
   kynan/nbstripout:
     category: notebooks

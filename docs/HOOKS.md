@@ -393,14 +393,6 @@ Upstream https://github.com/lycheeverse/lychee · ref `lychee-v0.24.2` · commit
 | `lychee-system` | Run 'lychee' using system installation (requires: cargo install lychee) | `system` | all | `lychee --no-progress` |
 | `lychee-docker` | Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs) | `docker_image` | all | `lycheeverse/lychee:0.23.0 --no-progress` |
 
-### tcort/markdown-link-check (mirror)
-
-Upstream https://github.com/tcort/markdown-link-check · ref `v3.15.0` · commit `275c27c5035a` · license `ISC` · directory `pre_commit_hooks/markdown/tcort/markdown-link-check/`.
-
-| id | description | language | stages | entry |
-| :--- | :--- | :--- | :--- | :--- |
-| `markdown-link-check` | Extracts links from markdown texts and checks they're all alive (i.e. return status 200 OK). | `node` | pre-commit, pre-push, manual | `markdown-link-check` |
-
 ## notebooks
 
 ### kynan/nbstripout (mirror)

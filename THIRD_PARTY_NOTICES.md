@@ -41,7 +41,6 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
   - [sqlfluff/sqlfluff](#sqlfluffsqlfluff)
   - [streetsidesoftware/cspell-cli](#streetsidesoftwarecspell-cli)
   - [tconbeer/sqlfmt](#tconbeersqlfmt)
-  - [tcort/markdown-link-check](#tcortmarkdown-link-check)
   - [Yelp/detect-secrets](#yelpdetect-secrets)
 
 ## Summary of Third-Party Components
@@ -79,7 +78,6 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [sqlfluff/sqlfluff](https://github.com/sqlfluff/sqlfluff) | `pre_commit_hooks/sql/sqlfluff/sqlfluff/` | `4.6.1` (`5e6c6e8b3ad2`) | `MIT` |
 | [streetsidesoftware/cspell-cli](https://github.com/streetsidesoftware/cspell-cli) | `pre_commit_hooks/commons/streetsidesoftware/cspell-cli/` | `v10.7.0` (`511d45e2dfb5`) | `MIT` |
 | [tconbeer/sqlfmt](https://github.com/tconbeer/sqlfmt) | `pre_commit_hooks/sql/tconbeer/sqlfmt/` | `v0.32.0` (`448ce4b6e3ee`) | `Apache-2.0` |
-| [tcort/markdown-link-check](https://github.com/tcort/markdown-link-check) | `pre_commit_hooks/markdown/tcort/markdown-link-check/` | `v3.15.0` (`275c27c5035a`) | `ISC` |
 | [Yelp/detect-secrets](https://github.com/Yelp/detect-secrets) | `pre_commit_hooks/commons/Yelp/detect-secrets/` | `v1.5.0` (`01886c8a910c`) | `Apache-2.0` |
 
 ---
@@ -3248,28 +3246,6 @@ Upstream: [tconbeer/sqlfmt](https://github.com/tconbeer/sqlfmt) · Local Path: `
       of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
-```
-
-### tcort/markdown-link-check
-
-Upstream: [tcort/markdown-link-check](https://github.com/tcort/markdown-link-check) · Local Path: `pre_commit_hooks/markdown/tcort/markdown-link-check/` · License: `ISC`
-
-#### LICENSE.md
-
-```text
-Copyright (c) 2016-2024 Thomas Cort <linuxgeek@gmail.com>
-
-Permission to use, copy, modify, and distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
 ### Yelp/detect-secrets
