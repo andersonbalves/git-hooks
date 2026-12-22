@@ -164,7 +164,7 @@ Upstream https://github.com/pre-commit/pygrep-hooks · ref `v1.10.0` · commit `
 
 ### streetsidesoftware/cspell-cli (mirror)
 
-Upstream https://github.com/streetsidesoftware/cspell-cli · ref `v10.5.0` · commit `30de585c7ffa` · license `MIT` · directory `pre_commit_hooks/commons/streetsidesoftware/cspell-cli/`.
+Upstream https://github.com/streetsidesoftware/cspell-cli · ref `v10.7.0` · commit `511d45e2dfb5` · license `MIT` · directory `pre_commit_hooks/commons/streetsidesoftware/cspell-cli/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |

@@ -568,7 +568,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/streetsidesoftware/cspell-cli
 # Upstream:  https://github.com/streetsidesoftware/cspell-cli
-# Ref:       v10.5.0 (30de585c7ffa)
+# Ref:       v10.7.0 (511d45e2dfb5)
 # License:   MIT
 # -----------------------------------------------------------------------------
 # For use with pre-commit.
@@ -586,7 +586,7 @@
     - --no-summary
     - --gitignore
     - --files # this needs to be the last argument so that the paths are passed correctly.
-  additional_dependencies: [cspell-cli@10.5.0]
+  additional_dependencies: [cspell-cli@10.7.0]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/config/google/yamlfmt
 # Upstream:  https://github.com/google/yamlfmt

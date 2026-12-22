@@ -103,10 +103,10 @@ mirrors:
   # streetsidesoftware/cspell-cli
   streetsidesoftware/cspell-cli:
     category: commons
-    ref: v10.5.0
+    ref: v10.7.0
     license: MIT
     pins:
-      cspell: cspell-cli@10.5.0
+      cspell: cspell-cli@10.7.0
   # google/yamlfmt
   google/yamlfmt:
     category: config

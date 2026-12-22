@@ -79,7 +79,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [scop/pre-commit-shfmt](https://github.com/scop/pre-commit-shfmt) | `pre_commit_hooks/shell/scop/pre-commit-shfmt/` | `v3.15.0-1` (`f610ff2b04f2`) | `MIT` |
 | [shellcheck-py/shellcheck-py](https://github.com/shellcheck-py/shellcheck-py) | `pre_commit_hooks/shell/shellcheck-py/shellcheck-py/` | `v0.12.0.1` (`8dc88d495a00`) | `MIT` |
 | [sqlfluff/sqlfluff](https://github.com/sqlfluff/sqlfluff) | `pre_commit_hooks/sql/sqlfluff/sqlfluff/` | `4.6.1` (`5e6c6e8b3ad2`) | `MIT` |
-| [streetsidesoftware/cspell-cli](https://github.com/streetsidesoftware/cspell-cli) | `pre_commit_hooks/commons/streetsidesoftware/cspell-cli/` | `v10.5.0` (`30de585c7ffa`) | `MIT` |
+| [streetsidesoftware/cspell-cli](https://github.com/streetsidesoftware/cspell-cli) | `pre_commit_hooks/commons/streetsidesoftware/cspell-cli/` | `v10.7.0` (`511d45e2dfb5`) | `MIT` |
 | [tconbeer/sqlfmt](https://github.com/tconbeer/sqlfmt) | `pre_commit_hooks/sql/tconbeer/sqlfmt/` | `v0.32.0` (`448ce4b6e3ee`) | `Apache-2.0` |
 | [tcort/markdown-link-check](https://github.com/tcort/markdown-link-check) | `pre_commit_hooks/markdown/tcort/markdown-link-check/` | `v3.15.0` (`275c27c5035a`) | `ISC` |
 | [Yelp/detect-secrets](https://github.com/Yelp/detect-secrets) | `pre_commit_hooks/commons/Yelp/detect-secrets/` | `v1.5.0` (`01886c8a910c`) | `Apache-2.0` |
