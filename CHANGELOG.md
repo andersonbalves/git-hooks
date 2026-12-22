@@ -2,6 +2,25 @@
 
 All notable changes to this pre-commit hook catalog are documented in this file.
 
+## [v2026.12.21.3] - 2026-12-21
+
+### Mirrors — Added & Enabled
+
+- **rbubley/mirrors-prettier** added at `v3.10.3`
+- **astral-sh/ty-pre-commit** added at `v1.5.0`
+- **betterleaks/betterleaks** added at `v2.0.3`
+- **google/osv-scanner** added at `v2.8.0`
+
+### Mirrors — Removed & Disabled
+
+- **jorisroovers/gitlint** (removed)
+- **tcort/markdown-link-check** (removed)
+- **pre-commit/mirrors-prettier** (removed)
+
+### Tooling & Maintenance
+
+- chore: drop orphan comments from mirrors.yaml
+
 ## [v2026.12.21.2] - 2026-12-21
 
 ### Mirrors — Updated
