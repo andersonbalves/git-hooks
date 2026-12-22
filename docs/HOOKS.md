@@ -43,6 +43,16 @@ Upstream https://github.com/Yelp/detect-secrets · ref `v1.5.0` · commit `01886
 | :--- | :--- | :--- | :--- | :--- |
 | `detect-secrets` | Detects high entropy strings that are likely to be passwords. | `python` | all | `detect-secrets-hook` |
 
+### betterleaks/betterleaks (mirror)
+
+Upstream https://github.com/betterleaks/betterleaks · ref `v2.0.3` · commit `bc75d2b1c15a` · license `MIT` · directory `pre_commit_hooks/commons/betterleaks/betterleaks/`.
+
+| id | description | language | stages | entry |
+| :--- | :--- | :--- | :--- | :--- |
+| `betterleaks` | Detect hardcoded secrets using Betterleaks | `golang` | all | `bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \| betterleaks stdin --git-diff --redact "$@"' --` |
+| `betterleaks-docker` | Detect hardcoded secrets using Betterleaks | `docker_image` | all | `--entrypoint=bash ghcr.io/betterleaks/betterleaks:v2.0.2 -o pipefail -c 'git -c safe.directory=/src diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \| betterleaks stdin --git-diff --redact "$@"' --` |
+| `betterleaks-system` | Detect hardcoded secrets using Betterleaks | `system` | all | `bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \| betterleaks stdin --git-diff --redact "$@"' --` |
+
 ### commitizen-tools/commitizen (mirror)
 
 Upstream https://github.com/commitizen-tools/commitizen · ref `v4.20.6` · commit `d404e5f8df91` · license `MIT` · directory `pre_commit_hooks/commons/commitizen-tools/commitizen/`.
@@ -79,14 +89,14 @@ Upstream https://github.com/gitleaks/gitleaks · ref `v8.30.1` · commit `83d9cd
 | `gitleaks-docker` | Detect hardcoded secrets using Gitleaks | `docker_image` | all | `zricethezav/gitleaks git --pre-commit --redact --staged --verbose` |
 | `gitleaks-system` | Detect hardcoded secrets using Gitleaks | `system` | all | `gitleaks git --pre-commit --redact --staged --verbose` |
 
-### jorisroovers/gitlint (mirror)
+### google/osv-scanner (mirror)
 
-Upstream https://github.com/jorisroovers/gitlint · ref `v0.19.1` · commit `acc9d9de6369` · license `MIT` · directory `pre_commit_hooks/commons/jorisroovers/gitlint/`.
+Upstream https://github.com/google/osv-scanner · ref `v2.8.0` · commit `5c1b03db0f3b` · license `Apache-2.0` · directory `pre_commit_hooks/commons/google/osv-scanner/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
-| `gitlint` | Checks your git commit messages for style. | `python` | commit-msg | `gitlint --staged --msg-filename` |
-| `gitlint-ci` |  | `python` | manual | `gitlint` |
+| `osv-scanner` | Scan the current working directory for vulnerable dependencies | `golang` | pre-push, manual | `osv-scanner scan source --format=vertical --recursive --verbosity=error .` |
+| `osv-scanner-docker` | Scan the current working directory for vulnerable dependencies | `docker_image` | pre-push, manual | `--workdir=/src ghcr.io/google/osv-scanner:v2.8.0 scan source --format=vertical --recursive --verbosity=info .` |
 
 ### Original (proprietary)
 
@@ -357,9 +367,9 @@ Upstream https://github.com/pre-commit/mirrors-eslint · ref `v10.17.0` · commi
 | :--- | :--- | :--- | :--- | :--- |
 | `eslint` |  | `node` | all | `eslint` |
 
-### pre-commit/mirrors-prettier (mirror)
+### rbubley/mirrors-prettier (mirror)
 
-Upstream https://github.com/pre-commit/mirrors-prettier · ref `v4.0.0-alpha.8` · commit `f12edd9c7be1` · license `MIT` · directory `pre_commit_hooks/javascript/pre-commit/mirrors-prettier/`.
+Upstream https://github.com/rbubley/mirrors-prettier · ref `v3.10.3` · commit `95bfc3e4fe1a` · license `MIT` · directory `pre_commit_hooks/javascript/rbubley/mirrors-prettier/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -401,14 +411,6 @@ Upstream https://github.com/lycheeverse/lychee · ref `lychee-v0.24.2` · commit
 | :--- | :--- | :--- | :--- | :--- |
 | `lychee-system` | Run 'lychee' using system installation (requires: cargo install lychee) | `system` | all | `lychee --no-progress` |
 | `lychee-docker` | Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs) | `docker_image` | all | `lycheeverse/lychee:0.23.0 --no-progress` |
-
-### tcort/markdown-link-check (mirror)
-
-Upstream https://github.com/tcort/markdown-link-check · ref `v3.15.0` · commit `275c27c5035a` · license `ISC` · directory `pre_commit_hooks/markdown/tcort/markdown-link-check/`.
-
-| id | description | language | stages | entry |
-| :--- | :--- | :--- | :--- | :--- |
-| `markdown-link-check` | Extracts links from markdown texts and checks they're all alive (i.e. return status 200 OK). | `node` | pre-commit, pre-push, manual | `markdown-link-check` |
 
 ## notebooks
 
@@ -460,6 +462,14 @@ Upstream https://github.com/astral-sh/ruff-pre-commit · ref `v0.17.8` · commit
 | `ruff-check` | Run 'ruff check' for extremely fast Python linting | `python` | all | `ruff check --force-exclude` |
 | `ruff-format` | Run 'ruff format' for extremely fast Python formatting | `python` | all | `ruff format --force-exclude` |
 | `ruff` | Run 'ruff check' for extremely fast Python linting | `python` | all | `ruff check --force-exclude` |
+
+### astral-sh/ty-pre-commit (mirror)
+
+Upstream https://github.com/astral-sh/ty-pre-commit · ref `v1.5.0` · commit `f9a43c7988c5` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/python/astral-sh/ty-pre-commit/`.
+
+| id | description | language | stages | entry |
+| :--- | :--- | :--- | :--- | :--- |
+| `ty` | Run 'ty' for extremely fast Python type checking | `python` | all | `uv check --quiet --preview-features=check-command --ty-version=1.5.0` |
 
 ### astral-sh/uv-pre-commit (mirror)
 

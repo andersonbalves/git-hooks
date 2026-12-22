@@ -49,14 +49,6 @@ mirrors:
     license: MIT
     pins:
       gitleaks: github.com/zricethezav/gitleaks/v8@v8.30.1
-  # jorisroovers/gitlint
-  jorisroovers/gitlint:
-    category: commons
-    ref: v0.19.1
-    license: MIT
-    pins:
-      gitlint: gitlint==0.19.1
-      gitlint-ci: gitlint==0.19.1
   # pre-commit/pre-commit-hooks
   pre-commit/pre-commit-hooks:
     category: commons
@@ -181,13 +173,6 @@ mirrors:
     category: javascript
     ref: v10.17.0
     license: MIT
-  # pre-commit/mirrors-prettier
-  pre-commit/mirrors-prettier:
-    category: javascript
-    ref: v4.0.0-alpha.8
-    license: MIT
-    pins:
-      prettier: prettier@3.10.1
   # DavidAnson/markdownlint-cli2
   DavidAnson/markdownlint-cli2:
     category: markdown
@@ -217,13 +202,6 @@ mirrors:
     drop:
       - id: lychee
         reason: language `script` runs a bash file shipped in the upstream repository
-  # tcort/markdown-link-check
-  tcort/markdown-link-check:
-    category: markdown
-    ref: v3.15.0
-    license: ISC
-    pins:
-      markdown-link-check: markdown-link-check@3.15.0
   # kynan/nbstripout
   kynan/nbstripout:
     category: notebooks
@@ -336,3 +314,26 @@ mirrors:
     license: Apache-2.0
     pins:
       sqlfmt: shandy-sqlfmt==0.32.0
+  rbubley/mirrors-prettier:
+    category: javascript
+    ref: v3.10.3
+  astral-sh/ty-pre-commit:
+    category: python
+    ref: v1.5.0
+    pins:
+      ty: uv==0.13.17
+  betterleaks/betterleaks:
+    category: commons
+    ref: v2.0.3
+    pins:
+      betterleaks: github.com/betterleaks/betterleaks/v2@v2.0.3
+  google/osv-scanner:
+    category: commons
+    ref: v2.8.0
+    pins:
+      osv-scanner: github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
+    overrides:
+      osv-scanner:
+        stages: [pre-push, manual]
+      osv-scanner-docker:
+        stages: [pre-push, manual]
