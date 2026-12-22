@@ -94,9 +94,9 @@ github_api: null                              # optional REST API for commit SHA
 The one gap in a mirrored environment: `language: node`, `golang` and `rust`
 hooks **bootstrap their toolchain** from nodejs.org / go.dev / sh.rustup.rs
 when the runtime is not on `PATH`. nodeenv has no documented mirror variable,
-and pre-commit passes no mirror flag. Therefore the skill's setup checklist
-verifies `node`, `go` and `cargo` up front and the repository enables hooks
-whose runtimes actually exist on every machine that runs the hooks.
+and pre-commit passes no mirror flag. Therefore check
+`node`, `go` and `cargo` up front and enable only hooks whose runtimes
+actually exist on every machine that runs them.
 
 ## Versions and overrides
 

@@ -1,9 +1,8 @@
 # git-hooks
 
-Internal catalog of [pre-commit](https://pre-commit.com) hooks plus a skill
-that sets repositories up with them. Built for an environment where public
-repositories cannot be cloned, packages come from internal mirrors, and
-machines run Windows, Linux and macOS.
+Internal catalog of [pre-commit](https://pre-commit.com) hooks. Built
+for an environment where public repositories cannot be cloned, packages come
+from internal mirrors, and machines run Windows, Linux and macOS.
 
 Other repositories import it as a single hook repository:
 
@@ -32,7 +31,6 @@ cli/                                      harness-tui: the Rust tooling (manifes
 runners/                                  the Python package behind the hooks
 tests/                                    pytest suite of runners and tooling
 docs/                                     HOOKS, REGISTRIES, COVERAGE, BACKLOG
-.agents/skills/pre-commit-harness/        the skill (self-contained directory)
 ```
 
 Categories: `commons`, `python`, `javascript`, `golang`, `rust`, `config`
@@ -102,15 +100,6 @@ with `harness-tui pr`, and cut a CalVer `vYYYY.MM.DD.N` release with
 `harness-tui release`. When replicating to another GitHub Enterprise org, edit
 `catalog.yaml` (`owner`, `repository_url`) and set `github_mirror_url` in
 `mirrors.yaml`.
-
-## The skill
-
-`.agents/skills/pre-commit-harness/` instructs coding agents to configure
-consumer repositories with this catalog: detect the stacks and available
-runtimes, propose hooks, generate the consumer `.pre-commit-config.yaml`,
-wire the native coverage thresholds (80/80 by default, always owned by the
-repository) and verify the setup. The directory is self-contained so it can
-move to the corporate skills repository unchanged.
 
 ## License
 

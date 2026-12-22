@@ -52,8 +52,8 @@ Blocking `--no-verify` / `SKIP` / `core.hooksPath` at the agent layer
 call, not this repository's. Verified in research: Claude Code
 (`.claude/settings.json` deny rules + hooks), Codex (`.codex/hooks.json`,
 trust-on-hash), Cursor (`.cursor/hooks.json`, fail-open by default). Until
-then the skill instructs agents and relies on `commitizen-branch` /
-`commitlint-range` revalidating every pushed commit at pre-push.
+then `commitizen-branch` / `commitlint-range` revalidate every pushed commit
+at pre-push.
 
 ## Wave 2 — upstream mirrors skipped in wave 1
 
@@ -87,8 +87,8 @@ against the corporate proxies: cached/air-gapped database modes
   license links.
 - Auto-generate the per-mirror README license links from the API when
   reachable (currently only the branch compare link comes from the API).
-- Skill asset: `.pre-commit-config.yaml` renderer that emits the consumer
-  config directly from the catalog (currently assembled by the skill).
+- `.pre-commit-config.yaml` renderer that emits the consumer config directly
+  from the catalog.
 - TUI: batch update from the update wizard (currently `U` applies the
   default targets; per-mirror target choice is in the wizard already).
 
