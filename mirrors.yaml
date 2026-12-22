@@ -49,7 +49,6 @@ mirrors:
     license: MIT
     pins:
       gitleaks: github.com/zricethezav/gitleaks/v8@v8.30.1
-  # jorisroovers/gitlint
   # pre-commit/pre-commit-hooks
   pre-commit/pre-commit-hooks:
     category: commons
@@ -174,7 +173,6 @@ mirrors:
     category: javascript
     ref: v10.17.0
     license: MIT
-  # pre-commit/mirrors-prettier
   # DavidAnson/markdownlint-cli2
   DavidAnson/markdownlint-cli2:
     category: markdown
@@ -204,7 +202,6 @@ mirrors:
     drop:
       - id: lychee
         reason: language `script` runs a bash file shipped in the upstream repository
-  # tcort/markdown-link-check
   # kynan/nbstripout
   kynan/nbstripout:
     category: notebooks
