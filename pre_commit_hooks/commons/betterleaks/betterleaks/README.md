@@ -1,0 +1,39 @@
+# betterleaks/betterleaks (internal mirror)
+
+Upstream pre-commit hook definitions mirrored from [`https://github.com/betterleaks/betterleaks`](https://github.com/betterleaks/betterleaks).
+
+## Upstream Sync Metadata
+
+| Field | Value |
+| :--- | :--- |
+| **Upstream Repository** | https://github.com/betterleaks/betterleaks |
+| **Synced Version / Tag** | `v2.0.3` |
+| **Synced Commit SHA** | `bc75d2b1c15a` |
+| **Last Synced Date** | 2026-12-21 |
+| **License** | `MIT` (mirrored `LICENSE*` files below) |
+
+## Quick Update Links
+
+- **Releases / Tags:** https://github.com/betterleaks/betterleaks/tags
+- **Diff since last sync:** https://github.com/betterleaks/betterleaks/compare/v2.0.3...main
+- **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/betterleaks/betterleaks/commits?path=.pre-commit-hooks.yaml
+
+## Synced Files & Local Modifications
+
+- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v2.0.3` (checksum recorded in `sync.lock.yaml`).
+- `LICENSE` — verbatim copy from upstream `v2.0.3`.
+- `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
+- `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
+
+### Pins
+
+- `betterleaks`: `github.com/betterleaks/betterleaks/v2@v2.0.3`
+
+Injected as `additional_dependencies` when consolidating the root manifest, because the upstream repository installs its own tool through its own package, which is not mirrored here.
+
+## How to Update
+
+1. Open the **Diff since last sync** link above and inspect changes to `.pre-commit-hooks.yaml` (and license files).
+2. Run `harness-tui update betterleaks/betterleaks` to move to a newer version (it moves `ref` and the pins in `mirrors.yaml`, syncs and rebuilds).
+3. Review the **Pins** above against the upstream change (tool versions may need a bump).
+4. Run `harness-tui build`.

@@ -325,3 +325,8 @@ mirrors:
     ref: v1.5.0
     pins:
       ty: uv==0.13.17
+  betterleaks/betterleaks:
+    category: commons
+    ref: v2.0.3
+    pins:
+      betterleaks: github.com/betterleaks/betterleaks/v2@v2.0.3

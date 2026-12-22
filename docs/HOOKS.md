@@ -43,6 +43,16 @@ Upstream https://github.com/Yelp/detect-secrets · ref `v1.5.0` · commit `01886
 | :--- | :--- | :--- | :--- | :--- |
 | `detect-secrets` | Detects high entropy strings that are likely to be passwords. | `python` | all | `detect-secrets-hook` |
 
+### betterleaks/betterleaks (mirror)
+
+Upstream https://github.com/betterleaks/betterleaks · ref `v2.0.3` · commit `bc75d2b1c15a` · license `MIT` · directory `pre_commit_hooks/commons/betterleaks/betterleaks/`.
+
+| id | description | language | stages | entry |
+| :--- | :--- | :--- | :--- | :--- |
+| `betterleaks` | Detect hardcoded secrets using Betterleaks | `golang` | all | `bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \| betterleaks stdin --git-diff --redact "$@"' --` |
+| `betterleaks-docker` | Detect hardcoded secrets using Betterleaks | `docker_image` | all | `--entrypoint=bash ghcr.io/betterleaks/betterleaks:v2.0.2 -o pipefail -c 'git -c safe.directory=/src diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \| betterleaks stdin --git-diff --redact "$@"' --` |
+| `betterleaks-system` | Detect hardcoded secrets using Betterleaks | `system` | all | `bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ \| betterleaks stdin --git-diff --redact "$@"' --` |
+
 ### commitizen-tools/commitizen (mirror)
 
 Upstream https://github.com/commitizen-tools/commitizen · ref `v4.20.6` · commit `d404e5f8df91` · license `MIT` · directory `pre_commit_hooks/commons/commitizen-tools/commitizen/`.

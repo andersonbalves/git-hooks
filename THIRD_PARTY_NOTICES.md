@@ -14,6 +14,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
   - [astral-sh/ruff-pre-commit](#astral-shruff-pre-commit)
   - [astral-sh/ty-pre-commit](#astral-shty-pre-commit)
   - [astral-sh/uv-pre-commit](#astral-shuv-pre-commit)
+  - [betterleaks/betterleaks](#betterleaksbetterleaks)
   - [biomejs/pre-commit](#biomejspre-commit)
   - [bridgecrewio/checkov](#bridgecrewiocheckov)
   - [commitizen-tools/commitizen](#commitizen-toolscommitizen)
@@ -52,6 +53,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [astral-sh/ruff-pre-commit](https://github.com/astral-sh/ruff-pre-commit) | `pre_commit_hooks/python/astral-sh/ruff-pre-commit/` | `v0.17.8` (`580f4ecf8812`) | `Apache-2.0 OR MIT` |
 | [astral-sh/ty-pre-commit](https://github.com/astral-sh/ty-pre-commit) | `pre_commit_hooks/python/astral-sh/ty-pre-commit/` | `v1.5.0` (`f9a43c7988c5`) | `Apache-2.0 OR MIT` |
 | [astral-sh/uv-pre-commit](https://github.com/astral-sh/uv-pre-commit) | `pre_commit_hooks/python/astral-sh/uv-pre-commit/` | `0.14.0` (`9c045ec19dc9`) | `Apache-2.0 OR MIT` |
+| [betterleaks/betterleaks](https://github.com/betterleaks/betterleaks) | `pre_commit_hooks/commons/betterleaks/betterleaks/` | `v2.0.3` (`bc75d2b1c15a`) | `MIT` |
 | [biomejs/pre-commit](https://github.com/biomejs/pre-commit) | `pre_commit_hooks/javascript/biomejs/pre-commit/` | `v2.6.11` (`c5af139375d6`) | `Apache-2.0 OR MIT` |
 | [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.15` (`cff67cf32c09`) | `Apache-2.0` |
 | [commitizen-tools/commitizen](https://github.com/commitizen-tools/commitizen) | `pre_commit_hooks/commons/commitizen-tools/commitizen/` | `v4.20.6` (`d404e5f8df91`) | `MIT` |
@@ -800,6 +802,36 @@ MIT License
 
 Copyright (c) 2025-2026 Astral Software Inc.
 Copyright (c) 2026 OpenAI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### betterleaks/betterleaks
+
+Upstream: [betterleaks/betterleaks](https://github.com/betterleaks/betterleaks) · Local Path: `pre_commit_hooks/commons/betterleaks/betterleaks/` · License: `MIT`
+
+#### LICENSE
+
+```text
+MIT License
+
+Copyright (c) 2026 Zachary Rice
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

@@ -22,6 +22,33 @@
     files: .*
     additional_dependencies: [detect-secrets==1.5.0]
 # -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/betterleaks/betterleaks
+# Upstream:  https://github.com/betterleaks/betterleaks
+# Ref:       v2.0.3 (bc75d2b1c15a)
+# License:   MIT
+# -----------------------------------------------------------------------------
+- id: betterleaks
+  name: Detect hardcoded secrets
+  description: Detect hardcoded secrets using Betterleaks
+  entry: bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --redact "$@"' --
+  language: golang
+  pass_filenames: false
+  additional_dependencies: [github.com/betterleaks/betterleaks/v2@v2.0.3]
+
+- id: betterleaks-docker
+  name: Detect hardcoded secrets
+  description: Detect hardcoded secrets using Betterleaks
+  entry: --entrypoint=bash ghcr.io/betterleaks/betterleaks:v2.0.2 -o pipefail -c 'git -c safe.directory=/src diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --redact "$@"' --
+  language: docker_image
+  pass_filenames: false
+
+- id: betterleaks-system
+  name: Detect hardcoded secrets
+  description: Detect hardcoded secrets using Betterleaks
+  entry: bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --redact "$@"' --
+  language: system
+  pass_filenames: false
+# -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/commitizen-tools/commitizen
 # Upstream:  https://github.com/commitizen-tools/commitizen
 # Ref:       v4.20.6 (d404e5f8df91)
