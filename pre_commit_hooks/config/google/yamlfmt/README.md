@@ -27,7 +27,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/google/y
 
 ### Pins
 
-- `yamlfmt`: `github.com/google/yamlfmt@v0.21.0`
+- `yamlfmt`: `github.com/google/yamlfmt/cmd/yamlfmt@v0.21.0`
 
 Injected as `additional_dependencies` when consolidating the root manifest, because the upstream repository installs its own tool through its own package, which is not mirrored here.
 
