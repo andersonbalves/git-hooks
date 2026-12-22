@@ -68,7 +68,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [lycheeverse/lychee](https://github.com/lycheeverse/lychee) | `pre_commit_hooks/markdown/lycheeverse/lychee/` | `lychee-v0.24.2` (`2bba271688c1`) | `Apache-2.0 OR MIT` |
 | [nbQA-dev/nbQA](https://github.com/nbQA-dev/nbQA) | `pre_commit_hooks/notebooks/nbQA-dev/nbQA/` | `1.10.0` (`32aa5f28a7ce`) | `MIT` |
 | [pre-commit/mirrors-eslint](https://github.com/pre-commit/mirrors-eslint) | `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/` | `v10.17.0` (`918ba831e73a`) | `MIT` |
-| [pre-commit/mirrors-mypy](https://github.com/pre-commit/mirrors-mypy) | `pre_commit_hooks/python/pre-commit/mirrors-mypy/` | `v2.4.1` (`ad26ebfa797f`) | `MIT` |
+| [pre-commit/mirrors-mypy](https://github.com/pre-commit/mirrors-mypy) | `pre_commit_hooks/python/pre-commit/mirrors-mypy/` | `v2.5.0` (`437281878831`) | `MIT` |
 | [pre-commit/mirrors-prettier](https://github.com/pre-commit/mirrors-prettier) | `pre_commit_hooks/javascript/pre-commit/mirrors-prettier/` | `v4.0.0-alpha.8` (`f12edd9c7be1`) | `MIT` |
 | [pre-commit/pre-commit-hooks](https://github.com/pre-commit/pre-commit-hooks) | `pre_commit_hooks/commons/pre-commit/pre-commit-hooks/` | `v6.0.0` (`3e8a8703264a`) | `MIT` |
 | [pre-commit/pygrep-hooks](https://github.com/pre-commit/pygrep-hooks) | `pre_commit_hooks/commons/pre-commit/pygrep-hooks/` | `v1.10.0` (`3a6eb0fadf60`) | `MIT` |

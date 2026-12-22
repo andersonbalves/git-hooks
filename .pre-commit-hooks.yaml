@@ -1991,7 +1991,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/pre-commit/mirrors-mypy
 # Upstream:  https://github.com/pre-commit/mirrors-mypy
-# Ref:       v2.4.1 (ad26ebfa797f)
+# Ref:       v2.5.0 (437281878831)
 # License:   MIT
 # -----------------------------------------------------------------------------
 -   id: mypy
@@ -2002,7 +2002,7 @@
     'types_or': [python, pyi]
     args: ["--ignore-missing-imports", "--scripts-are-modules"]
     require_serial: true
-    additional_dependencies: [mypy==2.4.1]
+    additional_dependencies: [mypy==2.5.0]
     minimum_pre_commit_version: '2.9.2'
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/python/pypa/pip-audit

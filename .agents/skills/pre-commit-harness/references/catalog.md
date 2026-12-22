@@ -491,7 +491,7 @@ Directory `pre_commit_hooks/python/originals/`.
 
 ### pre-commit/mirrors-mypy (mirror)
 
-Upstream https://github.com/pre-commit/mirrors-mypy · ref `v2.4.1` · commit `ad26ebfa797f` · license `MIT` · directory `pre_commit_hooks/python/pre-commit/mirrors-mypy/`.
+Upstream https://github.com/pre-commit/mirrors-mypy · ref `v2.5.0` · commit `437281878831` · license `MIT` · directory `pre_commit_hooks/python/pre-commit/mirrors-mypy/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |

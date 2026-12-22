@@ -288,10 +288,10 @@ mirrors:
   # pre-commit/mirrors-mypy
   pre-commit/mirrors-mypy:
     category: python
-    ref: v2.4.1
+    ref: v2.5.0
     license: MIT
     pins:
-      mypy: mypy==2.4.1
+      mypy: mypy==2.5.0
   # pypa/pip-audit
   pypa/pip-audit:
     category: python
