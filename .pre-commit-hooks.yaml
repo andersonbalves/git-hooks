@@ -148,6 +148,44 @@
   entry: gitleaks git --pre-commit --redact --staged --verbose
   language: system
 # -----------------------------------------------------------------------------
+# Source:    pre_commit_hooks/commons/google/osv-scanner
+# Upstream:  https://github.com/google/osv-scanner
+# Ref:       v2.8.0 (5c1b03db0f3b)
+# License:   Apache-2.0
+# -----------------------------------------------------------------------------
+- id: osv-scanner
+  name: osv-scanner
+  description: Scan the current working directory for vulnerable dependencies
+  entry: osv-scanner
+  always_run: true
+  pass_filenames: false
+  language: golang
+  args:
+    - "scan"
+    - "source"
+    - "--format=vertical"
+    - "--recursive"
+    - "--verbosity=error"
+    - "."
+  additional_dependencies: [github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0]
+  stages: [pre-push, manual]
+
+- id: osv-scanner-docker
+  name: osv-scanner-docker
+  description: Scan the current working directory for vulnerable dependencies
+  entry: "--workdir=/src ghcr.io/google/osv-scanner:v2.8.0"
+  always_run: true
+  pass_filenames: false
+  language: docker_image
+  args:
+    - "scan"
+    - "source"
+    - "--format=vertical"
+    - "--recursive"
+    - "--verbosity=info"
+    - "."
+  stages: [pre-push, manual]
+# -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/originals (original, proprietary)
 # -----------------------------------------------------------------------------
 # Hooks authored in this repository (language agnostic).

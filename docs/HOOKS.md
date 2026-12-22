@@ -89,6 +89,15 @@ Upstream https://github.com/gitleaks/gitleaks · ref `v8.30.1` · commit `83d9cd
 | `gitleaks-docker` | Detect hardcoded secrets using Gitleaks | `docker_image` | all | `zricethezav/gitleaks git --pre-commit --redact --staged --verbose` |
 | `gitleaks-system` | Detect hardcoded secrets using Gitleaks | `system` | all | `gitleaks git --pre-commit --redact --staged --verbose` |
 
+### google/osv-scanner (mirror)
+
+Upstream https://github.com/google/osv-scanner · ref `v2.8.0` · commit `5c1b03db0f3b` · license `Apache-2.0` · directory `pre_commit_hooks/commons/google/osv-scanner/`.
+
+| id | description | language | stages | entry |
+| :--- | :--- | :--- | :--- | :--- |
+| `osv-scanner` | Scan the current working directory for vulnerable dependencies | `golang` | pre-push, manual | `osv-scanner scan source --format=vertical --recursive --verbosity=error .` |
+| `osv-scanner-docker` | Scan the current working directory for vulnerable dependencies | `docker_image` | pre-push, manual | `--workdir=/src ghcr.io/google/osv-scanner:v2.8.0 scan source --format=vertical --recursive --verbosity=info .` |
+
 ### Original (proprietary)
 
 Directory `pre_commit_hooks/commons/originals/`.
