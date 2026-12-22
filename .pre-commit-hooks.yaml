@@ -656,7 +656,7 @@
   entry: yamlfmt
   language: golang
   types: [yaml]
-  additional_dependencies: [github.com/google/yamlfmt@v0.21.0]
+  additional_dependencies: [github.com/google/yamlfmt/cmd/yamlfmt@v0.21.0]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/config/originals (original, proprietary)
 # -----------------------------------------------------------------------------

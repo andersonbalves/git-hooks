@@ -105,7 +105,7 @@ mirrors:
     ref: v0.21.0
     license: Apache-2.0
     pins:
-      yamlfmt: github.com/google/yamlfmt@v0.21.0
+      yamlfmt: github.com/google/yamlfmt/cmd/yamlfmt@v0.21.0
   # python-jsonschema/check-jsonschema
   python-jsonschema/check-jsonschema:
     category: config
