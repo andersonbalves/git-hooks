@@ -45,7 +45,7 @@ Upstream https://github.com/Yelp/detect-secrets · ref `v1.5.0` · commit `01886
 
 ### commitizen-tools/commitizen (mirror)
 
-Upstream https://github.com/commitizen-tools/commitizen · ref `v4.20.1` · commit `fb3d172721d6` · license `MIT` · directory `pre_commit_hooks/commons/commitizen-tools/commitizen/`.
+Upstream https://github.com/commitizen-tools/commitizen · ref `v4.20.6` · commit `d404e5f8df91` · license `MIT` · directory `pre_commit_hooks/commons/commitizen-tools/commitizen/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |

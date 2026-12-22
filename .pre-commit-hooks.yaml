@@ -24,7 +24,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/commitizen-tools/commitizen
 # Upstream:  https://github.com/commitizen-tools/commitizen
-# Ref:       v4.20.1 (fb3d172721d6)
+# Ref:       v4.20.6 (d404e5f8df91)
 # License:   MIT
 # -----------------------------------------------------------------------------
 - id: commitizen
@@ -39,7 +39,7 @@
   language: python
   language_version: python3
   minimum_pre_commit_version: "1.4.3"
-  additional_dependencies: [commitizen==4.20.1]
+  additional_dependencies: [commitizen==4.20.6]
 
 - id: commitizen-branch
   name: commitizen check branch
@@ -56,7 +56,7 @@
   language_version: python3
   minimum_pre_commit_version: "3.2.0"
   stages: [pre-push]
-  additional_dependencies: [commitizen==4.20.1]
+  additional_dependencies: [commitizen==4.20.6]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/compilerla/conventional-pre-commit
 # Upstream:  https://github.com/compilerla/conventional-pre-commit
