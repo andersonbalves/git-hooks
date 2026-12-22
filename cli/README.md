@@ -63,7 +63,7 @@ harness-tui build                   # regenerate the catalog files
 
 ## Trunk-based release workflow (no CI/CD server)
 
-Everything runs locally through `harness-tui`, `git`, `gh`, and `pre-commit`:
+Everything runs locally through `harness-tui`, `git`, `gh`, and `prek`:
 
 1. **Atomic per-unit commits on `feat/YYYYMMDD`**: every catalog mutation (`bump`, `add`, `remove`, `enable`, `disable`, `edit`, hook toggle, or `commit` for `originals/`) ensures you are on a `feat/*` branch (creating `feat/YYYYMMDD` from `main` automatically when starting on `main`, or reusing the active `feat/*` branch) and creates one standardized commit per mirror or `originals` category (`feat(mirror): ...`, `fix(mirror): ...`, `feat(originals): ...`, `fix(originals): ...`). An independent Python pre-commit guard (`runners/catalog_commit_guard.py`) enforces this invariant separately from Rust.
 2. **Finalize branch (`pr` / palette `Finalize branch`)**: pushes the active `feat/*` branch and opens (or idempotently updates via `gh pr edit`) a standardized Pull Request targeting `main` without modifying `CHANGELOG.md` yet—avoiding conflicts across open PRs.

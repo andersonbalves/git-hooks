@@ -6,23 +6,23 @@ reachable, and which runtimes every hook needs on the machines that enable it.
 
 ## Runtime requirement per hook
 
-pre-commit builds one environment per hook (`language` × `language_version`)
-on every machine that runs the hook — dev or CI — and caches it in
-`~/.cache/pre-commit`. Two consequences:
+prek builds the hook environments on every machine that runs the hooks — dev
+or CI — and caches them in `~/.cache/prek` (`PREK_HOME` moves it). Two
+consequences:
 
 1. **Every enabled hook needs its runtime**, even in a repository where that
    language barely appears. Enabling the JS hooks on a Go service still
    requires Node on the machine.
 2. A hook only downloads anything on **first use** (or when its pinned
    dependencies change). Disk usage grows with the number of enabled hooks;
-   `pre-commit gc` cleans unused environments.
+   `prek cache gc` cleans unused environments.
 
-| `language` | Needs | Installs the tool from | Without the runtime, pre-commit… |
+| `language` | Needs | Installs the tool from | Without the runtime, prek… |
 | :--- | :--- | :--- | :--- |
-| `python` | Python (the one running pre-commit) | PyPI through the hook's own `pip` | — |
-| `node` | Node + npm | npm | downloads Node from **nodejs.org** (nodeenv) |
-| `golang` | Go | Go module proxy | downloads Go from **go.dev** |
-| `rust` | Rust (cargo) | crates.io | bootstraps from **sh.rustup.rs** |
+| `python` | `uv` + Python | PyPI through `uv` | downloads `uv` and Python |
+| `node` | Node + npm | npm | downloads Node |
+| `golang` | Go | Go module proxy | downloads Go |
+| `rust` | Rust (cargo) | crates.io | downloads Rust through `rustup` |
 | `system` / `unsupported` | the binary on `PATH` | nothing | fails |
 | `script` / `unsupported_script` | the script inside the hook repository | nothing | — |
 | `pygrep`, `fail` | nothing (pure Python) | nothing | — |
@@ -42,8 +42,11 @@ registry URL.
 ### PyPI (all `language: python` hooks)
 
 ```bash
-export PIP_INDEX_URL=https://artifactory.example.com/pypi/simple
+export UV_DEFAULT_INDEX=https://artifactory.example.com/pypi/simple
 ```
+
+prek installs Python hooks with `uv`, which ignores `PIP_INDEX_URL`. That
+variable is only for repositories that still run the hooks with pre-commit.
 
 ### npm (all `language: node` hooks)
 
@@ -62,9 +65,6 @@ export GOSUMDB=off          # or GONOSUMCHECK, per your proxy's policy
 export GOTOOLCHAIN=local    # never download a different toolchain
 ```
 
-pre-commit does not touch `GOPROXY`/`GOSUMDB`/`GOTOOLCHAIN` when the system Go
-is on `PATH`.
-
 ### crates.io (`language: rust` hooks)
 
 `~/.cargo/config.toml` (user-level, outside this repository):
@@ -76,8 +76,6 @@ replace-with = "internal"
 [source.internal]
 registry = "sparse+https://artifactory.example.com/crates/index/"
 ```
-
-pre-commit does not override cargo's sources when the system cargo exists.
 
 ### GitHub archives (`harness-catalog sync`)
 
@@ -91,12 +89,21 @@ github_api: null                              # optional REST API for commit SHA
 
 ## Runtimes that download from the internet when absent
 
-The one gap in a mirrored environment: `language: node`, `golang` and `rust`
-hooks **bootstrap their toolchain** from nodejs.org / go.dev / sh.rustup.rs
-when the runtime is not on `PATH`. nodeenv has no documented mirror variable,
-and pre-commit passes no mirror flag. Therefore check
-`node`, `go` and `cargo` up front and enable only hooks whose runtimes
-actually exist on every machine that runs them.
+prek downloads a missing runtime from the internet, which fails or bypasses
+the mirrors in a closed environment. Turn that off in the consumer config, so
+a missing runtime is a clear error instead:
+
+```yaml
+default_language_version:
+  python: system
+  node: system
+  golang: system
+  rust: system
+```
+
+Install `uv` beforehand and set `PREK_UV_SOURCE=none` so prek does not
+download it either. Enable only hooks whose runtimes exist on every machine
+that runs them.
 
 ## Versions and overrides
 
