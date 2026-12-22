@@ -121,28 +121,6 @@
   entry: gitleaks git --pre-commit --redact --staged --verbose
   language: system
 # -----------------------------------------------------------------------------
-# Source:    pre_commit_hooks/commons/jorisroovers/gitlint
-# Upstream:  https://github.com/jorisroovers/gitlint
-# Ref:       v0.19.1 (acc9d9de6369)
-# License:   MIT
-# -----------------------------------------------------------------------------
-- id: gitlint
-  name: gitlint
-  description: Checks your git commit messages for style.
-  language: python
-  additional_dependencies: [gitlint==0.19.1]
-  entry: gitlint
-  args: [--staged, --msg-filename]
-  stages: [commit-msg]
-- id: gitlint-ci
-  name: gitlint
-  language: python
-  additional_dependencies: [gitlint==0.19.1]
-  entry: gitlint
-  always_run: true
-  pass_filenames: false
-  stages: [manual]
-# -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/originals (original, proprietary)
 # -----------------------------------------------------------------------------
 # Hooks authored in this repository (language agnostic).

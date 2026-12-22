@@ -24,7 +24,6 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
   - [gitleaks/gitleaks](#gitleaksgitleaks)
   - [google/yamlfmt](#googleyamlfmt)
   - [jendrikseipp/vulture](#jendrikseippvulture)
-  - [jorisroovers/gitlint](#jorisrooversgitlint)
   - [kynan/nbstripout](#kynannbstripout)
   - [lycheeverse/lychee](#lycheeverselychee)
   - [nbQA-dev/nbQA](#nbqa-devnbqa)
@@ -63,7 +62,6 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | `pre_commit_hooks/commons/gitleaks/gitleaks/` | `v8.30.1` (`83d9cd684c87`) | `MIT` |
 | [google/yamlfmt](https://github.com/google/yamlfmt) | `pre_commit_hooks/config/google/yamlfmt/` | `v0.21.0` (`21ca5323a9c8`) | `Apache-2.0` |
 | [jendrikseipp/vulture](https://github.com/jendrikseipp/vulture) | `pre_commit_hooks/python/jendrikseipp/vulture/` | `v2.16` (`b0f67ba00446`) | `MIT` |
-| [jorisroovers/gitlint](https://github.com/jorisroovers/gitlint) | `pre_commit_hooks/commons/jorisroovers/gitlint/` | `v0.19.1` (`acc9d9de6369`) | `MIT` |
 | [kynan/nbstripout](https://github.com/kynan/nbstripout) | `pre_commit_hooks/notebooks/kynan/nbstripout/` | `0.9.2` (`512fa4ac6e46`) | `MIT` |
 | [lycheeverse/lychee](https://github.com/lycheeverse/lychee) | `pre_commit_hooks/markdown/lycheeverse/lychee/` | `lychee-v0.24.2` (`2bba271688c1`) | `Apache-2.0 OR MIT` |
 | [nbQA-dev/nbQA](https://github.com/nbQA-dev/nbQA) | `pre_commit_hooks/notebooks/nbQA-dev/nbQA/` | `1.10.0` (`32aa5f28a7ce`) | `MIT` |
@@ -2074,36 +2072,6 @@ IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
 CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-```
-
-### jorisroovers/gitlint
-
-Upstream: [jorisroovers/gitlint](https://github.com/jorisroovers/gitlint) · Local Path: `pre_commit_hooks/commons/jorisroovers/gitlint/` · License: `MIT`
-
-#### LICENSE
-
-```text
-The MIT License (MIT)
-
-Copyright (c) 2015 Joris Roovers
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 ```
 
 ### kynan/nbstripout

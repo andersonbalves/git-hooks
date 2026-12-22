@@ -50,13 +50,6 @@ mirrors:
     pins:
       gitleaks: github.com/zricethezav/gitleaks/v8@v8.30.1
   # jorisroovers/gitlint
-  jorisroovers/gitlint:
-    category: commons
-    ref: v0.19.1
-    license: MIT
-    pins:
-      gitlint: gitlint==0.19.1
-      gitlint-ci: gitlint==0.19.1
   # pre-commit/pre-commit-hooks
   pre-commit/pre-commit-hooks:
     category: commons

@@ -79,15 +79,6 @@ Upstream https://github.com/gitleaks/gitleaks · ref `v8.30.1` · commit `83d9cd
 | `gitleaks-docker` | Detect hardcoded secrets using Gitleaks | `docker_image` | all | `zricethezav/gitleaks git --pre-commit --redact --staged --verbose` |
 | `gitleaks-system` | Detect hardcoded secrets using Gitleaks | `system` | all | `gitleaks git --pre-commit --redact --staged --verbose` |
 
-### jorisroovers/gitlint (mirror)
-
-Upstream https://github.com/jorisroovers/gitlint · ref `v0.19.1` · commit `acc9d9de6369` · license `MIT` · directory `pre_commit_hooks/commons/jorisroovers/gitlint/`.
-
-| id | description | language | stages | entry |
-| :--- | :--- | :--- | :--- | :--- |
-| `gitlint` | Checks your git commit messages for style. | `python` | commit-msg | `gitlint --staged --msg-filename` |
-| `gitlint-ci` |  | `python` | manual | `gitlint` |
-
 ### Original (proprietary)
 
 Directory `pre_commit_hooks/commons/originals/`.
