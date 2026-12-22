@@ -351,7 +351,7 @@ Directory `pre_commit_hooks/javascript/originals/`.
 
 ### pre-commit/mirrors-eslint (mirror)
 
-Upstream https://github.com/pre-commit/mirrors-eslint · ref `v10.16.0` · commit `3b1ad41f0c7d` · license `MIT` · directory `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/`.
+Upstream https://github.com/pre-commit/mirrors-eslint · ref `v10.17.0` · commit `918ba831e73a` · license `MIT` · directory `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |

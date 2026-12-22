@@ -7,21 +7,21 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/pre-comm
 | Field | Value |
 | :--- | :--- |
 | **Upstream Repository** | https://github.com/pre-commit/mirrors-eslint |
-| **Synced Version / Tag** | `v10.16.0` |
-| **Synced Commit SHA** | `3b1ad41f0c7d` |
-| **Last Synced Date** | 2026-11-28 |
+| **Synced Version / Tag** | `v10.17.0` |
+| **Synced Commit SHA** | `918ba831e73a` |
+| **Last Synced Date** | 2026-12-21 |
 | **License** | `MIT` (mirrored `LICENSE*` files below) |
 
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/pre-commit/mirrors-eslint/tags
-- **Diff since last sync:** https://github.com/pre-commit/mirrors-eslint/compare/v10.16.0...main
+- **Diff since last sync:** https://github.com/pre-commit/mirrors-eslint/compare/v10.17.0...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/pre-commit/mirrors-eslint/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications
 
-- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v10.16.0` (checksum recorded in `sync.lock.yaml`).
-- `LICENSE` — verbatim copy from upstream `v10.16.0`.
+- `.pre-commit-hooks.yaml` — verbatim copy from upstream `v10.17.0` (checksum recorded in `sync.lock.yaml`).
+- `LICENSE` — verbatim copy from upstream `v10.17.0`.
 - `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
 - `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
 

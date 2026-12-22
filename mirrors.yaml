@@ -179,7 +179,7 @@ mirrors:
   # pre-commit/mirrors-eslint
   pre-commit/mirrors-eslint:
     category: javascript
-    ref: v10.16.0
+    ref: v10.17.0
     license: MIT
   # pre-commit/mirrors-prettier
   pre-commit/mirrors-prettier:
