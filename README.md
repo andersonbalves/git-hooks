@@ -31,6 +31,7 @@ in [docs/HOOKS.md](docs/HOOKS.md).
 
 ```
 mirrors.yaml                              the hand-maintained mirror catalog
+profiles.yaml                             recommended hooks per language and strictness
 pre_commit_hooks/<category>/originals/    hooks authored here (proprietary)
 pre_commit_hooks/<category>/<org>/<repo>/ verbatim upstream mirrors + sync.lock.yaml + README
 cli/                                      harness-tui: the Rust tooling (manifest, locks, TUI)
@@ -42,6 +43,14 @@ docs/                                     HOOKS, REGISTRIES, COVERAGE, BACKLOG
 Categories: `commons`, `python`, `javascript`, `golang`, `rust`, `config`
 (json/yaml/toml/xml/ini/properties/CI), `markdown`, `html`, `shell`,
 `docker`, `sql`, `notebooks`, `iac`.
+
+## Which hooks to pick
+
+[`profiles.yaml`](profiles.yaml) recommends hooks for `base`, `python`,
+`node`, `go` and `rust` at three levels: `light`, `default` and `strict`.
+Combine `base` with the languages of the repository; the file's header says
+how to turn that into a prek config, and `ask` lists what to settle with the
+owner first.
 
 ## How the catalog works
 

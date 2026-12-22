@@ -118,6 +118,7 @@ Checks, all offline:
   name hooks that exist, every hook that builds an environment installs
   exactly pinned dependencies, no `language: docker/script` mirrors, no
   strong-copyleft licenses;
+- `profiles.yaml` only names hooks the catalog exports;
 - the generated files are current (`--skip-generated` skips this).
 
 `--strict` fails on warnings too. Exit `1` when anything errors; findings

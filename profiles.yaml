@@ -1,0 +1,164 @@
+# Recommended hook selections, per language and strictness.
+#
+# A recipe to generate a consumer's prek config, not something a consumer can
+# reference: prek has no way to import a config from another repository.
+#
+# How to build a config:
+#   1. Take `base` plus every profile whose `detect` files exist.
+#   2. Pick one level. Levels add up: `default` includes `light`, and `strict`
+#      includes both.
+#   3. A hook with the same `alias` (or the same `id`, without an alias) as an
+#      earlier one replaces it in place.
+#   4. `builtin` hooks go under `repo: builtin` (native to prek); `catalog`
+#      hooks go under this repository's URL. Entries are copied as they are.
+#   5. Set `default_stages: [pre-commit]`; otherwise hooks that declare no
+#      stage, such as ty, also run for the commit message and on push.
+#   6. Settle the `ask` questions with the repository's owner.
+#
+# Levels:
+#   light    fast and hard to disagree with: hygiene, secrets, formatting
+#   default  + linting, commit messages, and tests on push
+#   strict   + types, coverage thresholds, vulnerable dependencies, and no
+#            direct push to the main branch
+#
+# `harness-tui verify` checks that every `catalog` id is exported here.
+
+profiles:
+  base:
+    detect: []
+    ask:
+      - Which branches are protected from direct pushes? (strict; main and master by default)
+      - Can the machines reach api.osv.dev? If not, leave osv-scanner out. (strict)
+    light:
+      builtin:
+        - id: trailing-whitespace
+        - id: end-of-file-fixer
+        - id: check-merge-conflict
+        - id: check-case-conflict
+        - id: check-added-large-files
+        - id: check-toml
+        - id: check-yaml
+          args: [--allow-multiple-documents]
+      catalog:
+        - id: gitleaks
+    default:
+      catalog:
+        - id: check-github-workflows
+        - id: commitizen
+        # The very first push of a new repository has no commit range yet and
+        # fails here: run that one with SKIP=commitizen-branch (in strict,
+        # SKIP=commitizen-branch,no-push-to-branch).
+        - id: commitizen-branch
+    strict:
+      catalog:
+        - id: typos
+        - id: actionlint
+        - id: zizmor
+        - id: no-push-to-branch
+        # Without --no-resolve a large repository takes about a minute.
+        - id: osv-scanner
+          args: [scan, source, --no-resolve, --format=vertical, --recursive, --verbosity=error, .]
+
+  python:
+    detect: [pyproject.toml, setup.py, setup.cfg, requirements.txt]
+    ask:
+      - >-
+        Is the project managed with uv? If not, drop uv-lock, replace `uv run`
+        in the tests, and use mypy instead of ty (ty creates .venv and uv.lock).
+      - Which coverage percentage is the minimum? (strict; 80 is only a starting point)
+    light:
+      catalog:
+        - id: ruff-format
+    default:
+      catalog:
+        - id: ruff-check
+          args: [--fix, --exit-non-zero-on-fix]
+        - id: uv-lock
+        - id: task-run
+          alias: tests-python
+          args: [--cwd, ., --, uv, run, pytest]
+    strict:
+      catalog:
+        - id: ty
+        # Needs pytest-cov in the project.
+        - id: task-run
+          alias: tests-python
+          args: [--cwd, ., --, uv, run, pytest, --cov, --cov-branch, "--cov-report=xml:coverage.xml", --cov-fail-under=80]
+        - id: diff-coverage
+          alias: diff-coverage-python
+          args: [coverage.xml, --fail-under=80]
+
+  node:
+    detect: [package.json]
+    ask:
+      - Does the project already use Prettier or ESLint? If so, use prettier and eslint instead of the biome hooks.
+      - Is the test runner Vitest? If not, adapt the strict test command. (strict)
+      - Is it TypeScript? If not, drop typescript. (strict)
+      - Which coverage percentage is the minimum? (strict; 80 is only a starting point)
+    light:
+      catalog:
+        - id: biome-format
+    default:
+      catalog:
+        - id: biome-lint
+        - id: task-run
+          alias: tests-node
+          args: [--cwd, ., --, npm, test]
+    strict:
+      catalog:
+        - id: typescript
+        - id: knip
+        # Needs @vitest/coverage-v8 in the project.
+        - id: task-run
+          alias: tests-node
+          args: [--cwd, ., --, npx, vitest, run, --coverage.enabled, --coverage.reporter=lcov, --coverage.thresholds.lines=80]
+        - id: diff-coverage
+          alias: diff-coverage-node
+          args: [coverage/lcov.info, --fail-under=80]
+
+  go:
+    detect: [go.mod]
+    ask:
+      - Which coverage percentage is the minimum? It lives in .testcoverage.yml. (strict)
+    light:
+      catalog:
+        - id: go-fmt
+    default:
+      catalog:
+        - id: go-mod-tidy
+        - id: golangci-lint
+        - id: task-run
+          alias: tests-go
+          args: [--cwd, ., --, go, test, ./...]
+    strict:
+      catalog:
+        - id: task-run
+          alias: tests-go
+          args: [--cwd, ., --, go, test, ./..., -coverprofile=coverage.out, -covermode=atomic, -count=1]
+        # Needs .testcoverage.yml. The hook's own `files` only matches that file.
+        - id: go-test-coverage
+          files: \.go$
+
+  rust:
+    detect: [Cargo.toml]
+    ask:
+      - Which coverage percentage is the minimum? (strict; 80 is only a starting point)
+    light:
+      catalog:
+        - id: fmt
+    default:
+      catalog:
+        - id: clippy
+          args: [--all-targets, --, -D, warnings]
+        - id: task-run
+          alias: tests-rust
+          args: [--cwd, ., --, cargo, test, --quiet]
+    strict:
+      catalog:
+        # Needs cargo-llvm-cov on the machine.
+        - id: task-run
+          alias: tests-rust
+          args: [--cwd, ., --, cargo, llvm-cov, --lcov, --output-path, lcov.info, --fail-under-lines, "80"]
+        - id: diff-coverage
+          alias: diff-coverage-rust
+          args: [lcov.info, --fail-under=80]

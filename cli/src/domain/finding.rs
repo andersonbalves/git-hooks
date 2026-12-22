@@ -108,6 +108,7 @@ pub enum Code {
     ExportsNoHooks,
     GeneratedOutOfDate,
     PlaceholderConfigured,
+    ProfileInvalid,
     SyncedLongAgo,
     RefNotFoundUpstream,
     ToolUnavailable,

@@ -11,7 +11,7 @@ use crate::domain::catalog::Catalog;
 use crate::domain::finding::{Code, Finding, Severity, Subject, sort};
 use crate::domain::policy;
 
-use super::{build, load};
+use super::{build, load, profiles};
 
 /// What `verify` looks at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -109,6 +109,8 @@ pub fn check(root: &Path, catalog: &Catalog, options: &Options) -> Report {
 
     let export = policy::export(catalog);
     let hooks = export.len();
+    let exported = export.all().map(|(_, hook)| hook.id.as_str()).collect();
+    findings.extend(profiles::findings(root, &exported));
     findings.extend(export.findings);
 
     // Generated files are only meaningful once the catalog itself is sound.
