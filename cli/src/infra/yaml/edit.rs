@@ -132,11 +132,21 @@ impl Editor {
     }
 
     /// Removes `path` and everything under it. Trailing blank and comment
-    /// lines stay: they introduce whatever comes next.
+    /// lines stay: they introduce whatever comes next. A comment right above
+    /// that only repeats the key goes with it.
     pub fn remove(&mut self, path: &[&str]) -> Result<(), EditError> {
         match self.find(path)? {
             Found::Key { block, .. } => {
-                self.lines.drain(block.start..block.value_end);
+                let mut start = block.start;
+                if let (Some(above), Some(key)) = (start.checked_sub(1), path.last())
+                    && self.lines[above]
+                        .trim()
+                        .strip_prefix('#')
+                        .is_some_and(|comment| comment.trim() == *key)
+                {
+                    start = above;
+                }
+                self.lines.drain(start..block.value_end);
                 Ok(())
             }
             Found::Missing(_) => Err(EditError::not_found(path)),
@@ -510,6 +520,18 @@ mirrors:
         assert!(!out.contains("astral-sh"));
         assert!(out.contains("reason: needs docker\n"));
         assert!(e_has_nothing_left(&out));
+    }
+
+    #[test]
+    fn removing_a_block_takes_the_comment_that_only_repeats_its_name() {
+        let text = "mirrors:\n  # a/one\n  a/one:\n    ref: v1\n  # why b\n  b/two:\n    ref: v2\n";
+        let named = edited(text, |e| e.remove(&["mirrors", "a/one"]).unwrap());
+        assert_eq!(named, "mirrors:\n  # why b\n  b/two:\n    ref: v2\n");
+        let explained = edited(text, |e| e.remove(&["mirrors", "b/two"]).unwrap());
+        assert_eq!(
+            explained,
+            "mirrors:\n  # a/one\n  a/one:\n    ref: v1\n  # why b\n"
+        );
     }
 
     fn e_has_nothing_left(text: &str) -> bool {
