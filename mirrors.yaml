@@ -302,10 +302,10 @@ mirrors:
   # EmbarkStudios/cargo-deny
   EmbarkStudios/cargo-deny:
     category: rust
-    ref: 0.22.2
+    ref: 0.22.3
     license: Apache-2.0 OR MIT
     pins:
-      cargo-deny: cli:cargo-deny:0.22.2
+      cargo-deny: cli:cargo-deny:0.22.3
   # scop/pre-commit-shfmt
   scop/pre-commit-shfmt:
     category: shell

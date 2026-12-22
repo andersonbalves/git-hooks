@@ -58,7 +58,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [compilerla/conventional-pre-commit](https://github.com/compilerla/conventional-pre-commit) | `pre_commit_hooks/commons/compilerla/conventional-pre-commit/` | `v4.5.0` (`33b50eb042be`) | `Apache-2.0` |
 | [crate-ci/typos](https://github.com/crate-ci/typos) | `pre_commit_hooks/commons/crate-ci/typos/` | `v1.53.0` (`530a344fe896`) | `Apache-2.0 OR MIT` |
 | [DavidAnson/markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) | `pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2/` | `v0.24.2` (`d4df4cec471c`) | `MIT` |
-| [EmbarkStudios/cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | `pre_commit_hooks/rust/EmbarkStudios/cargo-deny/` | `0.22.2` (`a3bae08d718f`) | `Apache-2.0 OR MIT` |
+| [EmbarkStudios/cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | `pre_commit_hooks/rust/EmbarkStudios/cargo-deny/` | `0.22.3` (`ad2e4bfa0993`) | `Apache-2.0 OR MIT` |
 | [executablebooks/mdformat](https://github.com/executablebooks/mdformat) | `pre_commit_hooks/markdown/executablebooks/mdformat/` | `1.0.0` (`82912cdaea4f`) | `MIT` |
 | [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | `pre_commit_hooks/commons/gitleaks/gitleaks/` | `v8.30.1` (`83d9cd684c87`) | `MIT` |
 | [google/yamlfmt](https://github.com/google/yamlfmt) | `pre_commit_hooks/config/google/yamlfmt/` | `v0.21.0` (`21ca5323a9c8`) | `Apache-2.0` |
