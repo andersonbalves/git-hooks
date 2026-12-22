@@ -324,11 +324,11 @@ mirrors:
   # sqlfluff/sqlfluff
   sqlfluff/sqlfluff:
     category: sql
-    ref: 4.5.0
+    ref: 4.6.1
     license: MIT
     pins:
-      sqlfluff-lint: sqlfluff==4.5.0
-      sqlfluff-fix: sqlfluff==4.5.0
+      sqlfluff-lint: sqlfluff==4.6.1
+      sqlfluff-fix: sqlfluff==4.6.1
   # tconbeer/sqlfmt
   tconbeer/sqlfmt:
     category: sql

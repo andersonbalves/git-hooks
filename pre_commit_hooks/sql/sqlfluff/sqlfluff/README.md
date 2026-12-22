@@ -7,28 +7,28 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/sqlfluff
 | Field | Value |
 | :--- | :--- |
 | **Upstream Repository** | https://github.com/sqlfluff/sqlfluff |
-| **Synced Version / Tag** | `4.5.0` |
-| **Synced Commit SHA** | `0a7c698408dc` |
-| **Last Synced Date** | 2026-11-28 |
+| **Synced Version / Tag** | `4.6.1` |
+| **Synced Commit SHA** | `5e6c6e8b3ad2` |
+| **Last Synced Date** | 2026-12-21 |
 | **License** | `MIT` (mirrored `LICENSE*` files below) |
 
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/sqlfluff/sqlfluff/tags
-- **Diff since last sync:** https://github.com/sqlfluff/sqlfluff/compare/4.5.0...main
+- **Diff since last sync:** https://github.com/sqlfluff/sqlfluff/compare/4.6.1...main
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/sqlfluff/sqlfluff/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications
 
-- `.pre-commit-hooks.yaml` — verbatim copy from upstream `4.5.0` (checksum recorded in `sync.lock.yaml`).
-- `LICENSE.md` — verbatim copy from upstream `4.5.0`.
+- `.pre-commit-hooks.yaml` — verbatim copy from upstream `4.6.1` (checksum recorded in `sync.lock.yaml`).
+- `LICENSE.md` — verbatim copy from upstream `4.6.1`.
 - `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
 - `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
 
 ### Pins
 
-- `sqlfluff-lint`: `sqlfluff==4.5.0`
-- `sqlfluff-fix`: `sqlfluff==4.5.0`
+- `sqlfluff-lint`: `sqlfluff==4.6.1`
+- `sqlfluff-fix`: `sqlfluff==4.6.1`
 
 Injected as `additional_dependencies` when consolidating the root manifest, because the upstream repository installs its own tool through its own package, which is not mirrored here.
 

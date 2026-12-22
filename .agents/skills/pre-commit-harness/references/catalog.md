@@ -551,7 +551,7 @@ Upstream https://github.com/shellcheck-py/shellcheck-py · ref `v0.12.0.1` · co
 
 ### sqlfluff/sqlfluff (mirror)
 
-Upstream https://github.com/sqlfluff/sqlfluff · ref `4.5.0` · commit `0a7c698408dc` · license `MIT` · directory `pre_commit_hooks/sql/sqlfluff/sqlfluff/`.
+Upstream https://github.com/sqlfluff/sqlfluff · ref `4.6.1` · commit `5e6c6e8b3ad2` · license `MIT` · directory `pre_commit_hooks/sql/sqlfluff/sqlfluff/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |

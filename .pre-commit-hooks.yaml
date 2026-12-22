@@ -2141,7 +2141,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/sql/sqlfluff/sqlfluff
 # Upstream:  https://github.com/sqlfluff/sqlfluff
-# Ref:       4.5.0 (0a7c698408dc)
+# Ref:       4.6.1 (5e6c6e8b3ad2)
 # License:   MIT
 # -----------------------------------------------------------------------------
 - id: sqlfluff-lint
@@ -2154,7 +2154,7 @@
   description: "Lints sql files with `SQLFluff`"
   types: [sql]
   require_serial: true
-  additional_dependencies: [sqlfluff==4.5.0]
+  additional_dependencies: [sqlfluff==4.6.1]
 - id: sqlfluff-fix
   name: sqlfluff-fix
   # Set a couple of default flags:
@@ -2168,7 +2168,7 @@
   description: "Fixes sql lint errors with `SQLFluff`"
   types: [sql]
   require_serial: true
-  additional_dependencies: [sqlfluff==4.5.0]
+  additional_dependencies: [sqlfluff==4.6.1]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/sql/tconbeer/sqlfmt
 # Upstream:  https://github.com/tconbeer/sqlfmt
