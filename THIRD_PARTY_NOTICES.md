@@ -52,7 +52,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [amperser/proselint](https://github.com/amperser/proselint) | `pre_commit_hooks/markdown/amperser/proselint/` | `v0.16.0` (`a83a61649998`) | `BSD-3-Clause` |
 | [astral-sh/ruff-pre-commit](https://github.com/astral-sh/ruff-pre-commit) | `pre_commit_hooks/python/astral-sh/ruff-pre-commit/` | `v0.17.8` (`580f4ecf8812`) | `Apache-2.0 OR MIT` |
 | [astral-sh/uv-pre-commit](https://github.com/astral-sh/uv-pre-commit) | `pre_commit_hooks/python/astral-sh/uv-pre-commit/` | `0.14.0` (`9c045ec19dc9`) | `Apache-2.0 OR MIT` |
-| [biomejs/pre-commit](https://github.com/biomejs/pre-commit) | `pre_commit_hooks/javascript/biomejs/pre-commit/` | `v2.6.9` (`53e7cebd064f`) | `Apache-2.0 OR MIT` |
+| [biomejs/pre-commit](https://github.com/biomejs/pre-commit) | `pre_commit_hooks/javascript/biomejs/pre-commit/` | `v2.6.11` (`c5af139375d6`) | `Apache-2.0 OR MIT` |
 | [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.14` (`e03636b3ef72`) | `Apache-2.0` |
 | [commitizen-tools/commitizen](https://github.com/commitizen-tools/commitizen) | `pre_commit_hooks/commons/commitizen-tools/commitizen/` | `v4.20.1` (`fb3d172721d6`) | `MIT` |
 | [compilerla/conventional-pre-commit](https://github.com/compilerla/conventional-pre-commit) | `pre_commit_hooks/commons/compilerla/conventional-pre-commit/` | `v4.5.0` (`33b50eb042be`) | `Apache-2.0` |

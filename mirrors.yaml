@@ -169,13 +169,13 @@ mirrors:
   # biomejs/pre-commit
   biomejs/pre-commit:
     category: javascript
-    ref: v2.6.9
+    ref: v2.6.11
     license: Apache-2.0 OR MIT
     pins:
-      biome-ci: "@biomejs/biome@2.6.9"
-      biome-check: "@biomejs/biome@2.6.9"
-      biome-format: "@biomejs/biome@2.6.9"
-      biome-lint: "@biomejs/biome@2.6.9"
+      biome-ci: "@biomejs/biome@2.6.11"
+      biome-check: "@biomejs/biome@2.6.11"
+      biome-format: "@biomejs/biome@2.6.11"
+      biome-lint: "@biomejs/biome@2.6.11"
   # pre-commit/mirrors-eslint
   pre-commit/mirrors-eslint:
     category: javascript
