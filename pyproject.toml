@@ -17,7 +17,10 @@ dependencies = []
 # Poetry (`poetry install --extras dev`) and uv (`uv sync --extra dev`) resolve it.
 [project.optional-dependencies]
 dev = [
+    # prek runs the hooks; pre-commit only validates the manifest in the tests,
+    # so consumers that still use pre-commit keep working.
     "pre-commit==4.7.0",
+    "prek==0.6.2",
     "pytest==9.2.0",
     "ruff==0.17.6",
     "ruamel.yaml==0.19.1",

@@ -65,8 +65,8 @@ pub fn render(groups: &[Vec<HookInfo>], config: &CatalogConfig) -> String {
         "| `id` | Value for `hooks:` → `id:` in the consumer `.pre-commit-config.yaml`. |"
             .to_string(),
         "| `description` | Upstream description of the hook. |".to_string(),
-        "| `language` | Environment pre-commit provisions for the hook. Every machine \
-         that enables the hook needs that runtime (or the download pre-commit \
+        "| `language` | Environment prek provisions for the hook. Every machine \
+         that enables the hook needs that runtime (or the download prek \
          performs for it). |"
             .to_string(),
         "| `stages` | Git hooks it runs on unless the consumer overrides `stages`. \

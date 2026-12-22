@@ -1,6 +1,6 @@
 # git-hooks
 
-Internal catalog of [pre-commit](https://pre-commit.com) hooks. Built
+Internal catalog of Git hooks, run with [prek](https://prek.j178.dev). Built
 for an environment where public repositories cannot be cloned, packages come
 from internal mirrors, and machines run Windows, Linux and macOS.
 
@@ -15,6 +15,12 @@ repos:
       - id: ruff-check
       - id: gitleaks
 ```
+
+The manifest keeps the pre-commit format, so repositories that still use
+[pre-commit](https://pre-commit.com) can import it too.
+
+In prek, take the basic hygiene hooks (`trailing-whitespace`, `check-yaml`,
+...) from `repo: builtin` instead: they are native and install nothing.
 
 Every tool version is pinned here; consumers override anything they need
 (overrides replace manifest values — see docs/HOOKS.md). The full catalog is
@@ -72,7 +78,7 @@ Policies enforced by `harness-tui verify` (the pre-commit gate):
 - mirrored files must match the recorded checksums (verbatim, never edited);
 - mirrors need an identified permissive license — strong copyleft (GPL/AGPL/
   LGPL) or no-license upstreams become hooks in `originals/` instead;
-- duplicate hook ids fail the build (pre-commit would silently keep the last);
+- duplicate hook ids fail the build (pre-commit silently keeps the last);
 - every hook that installs an environment must install exactly pinned
   dependencies; `language: docker`/`script` hooks cannot be mirrored;
 - the independent Python commit guard (`catalog-commit-guard` /
@@ -84,7 +90,8 @@ Policies enforced by `harness-tui verify` (the pre-commit gate):
 ```bash
 uv sync --extra dev                   # or: poetry install --extras dev
 uv run pytest                         # the runners' own tests
-uv run pre-commit run --all-files     # this repo's own gates (dogfood)
+uv run prek install                   # the Git hooks of this clone
+uv run prek run --all-files           # this repo's own gates (dogfood)
 ```
 
 The pre-commit gate `catalog-build-check` runs `harness-tui verify` through

@@ -611,8 +611,8 @@ def render_catalog(infos: list[HookInfo], cfg: dict) -> str:
         "| :--- | :--- |",
         "| `id` | Value for `hooks:` → `id:` in the consumer `.pre-commit-config.yaml`. |",
         "| `description` | Upstream description of the hook. |",
-        "| `language` | Environment pre-commit provisions for the hook. Every machine "
-        "that enables the hook needs that runtime (or the download pre-commit "
+        "| `language` | Environment prek provisions for the hook. Every machine "
+        "that enables the hook needs that runtime (or the download prek "
         "performs for it). |",
         "| `stages` | Git hooks it runs on unless the consumer overrides `stages`. "
         "`all` means every stage. |",
