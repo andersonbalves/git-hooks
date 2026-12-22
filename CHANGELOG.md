@@ -14,7 +14,7 @@ All notable changes to this pre-commit hook catalog are documented in this file.
 - **commitizen-tools/commitizen**: `v4.20.1` -> `v4.20.6`
 - **pre-commit/mirrors-eslint**: `v10.16.0` -> `v10.17.0`
 - **pre-commit/mirrors-mypy**: `v2.4.1` -> `v2.5.0`
-- **shellcheck-py/shellcheck-py**: `v0.11.0.1` -> `v0.1…`
+- **shellcheck-py/shellcheck-py**: `v0.11.0.1` -> `v0.12.0.1`
 - **sqlfluff/sqlfluff**: `4.5.0` -> `4.6.1`
 - **streetsidesoftware/cspell-cli**: `v10.5.0` -> `v10.7.0`
 
