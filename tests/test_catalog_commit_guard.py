@@ -84,7 +84,7 @@ def sample_repo(tmp_path: Path) -> Path:
         ".pre-commit-hooks.yaml": "# generated\n",
         "docs/HOOKS.md": "# hooks\n",
         "THIRD_PARTY_NOTICES.md": "# notices\n",
-        "cli/src/main.rs": "fn main() {}\n",
+        "cli-node/src/main.ts": "export {};\n",
         "tests/test_runners.py": "def test_ok(): pass\n",
     }.items():
         path = repo / rel
@@ -210,21 +210,17 @@ def test_mixing_mirror_and_cli_rejected(
     (sample_repo / "pre_commit_hooks/python/astral-sh/ruff-pre-commit/sync.lock.yaml").write_text(
         "ref: v0.18.0\n", encoding="utf-8"
     )
-    (sample_repo / "cli/src/main.rs").write_text(
-        'fn main() { println!("hi"); }\n', encoding="utf-8"
-    )
+    (sample_repo / "cli-node/src/main.ts").write_text("/* hi */\n", encoding="utf-8")
     _git(sample_repo, "add", ".")
 
     assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 1
-    assert "cli/src/main.rs" in capsys.readouterr().err
+    assert "cli-node/src/main.ts" in capsys.readouterr().err
 
 
 def test_generator_change_rebuilding_all_mirror_readmes_allowed(
     sample_repo: Path, tmp_path: Path
 ) -> None:
-    (sample_repo / "cli/src/main.rs").write_text(
-        "fn main() { /* new template */ }\n", encoding="utf-8"
-    )
+    (sample_repo / "cli-node/src/main.ts").write_text("/* new template */\n", encoding="utf-8")
     (sample_repo / "pre_commit_hooks/python/astral-sh/ruff-pre-commit/README.md").write_text(
         "# new format ruff\n", encoding="utf-8"
     )
@@ -323,8 +319,8 @@ def test_release_changelog_commit_rules(sample_repo: Path, tmp_path: Path) -> No
     assert guard.main(["--stage", "commit-msg", "--repo", str(sample_repo), bad_zero]) == 1
 
     # Mixing another file with CHANGELOG.md is rejected.
-    (sample_repo / "cli/src/main.rs").write_text("fn main() { /* x */ }\n", encoding="utf-8")
-    _git(sample_repo, "add", "cli/src/main.rs")
+    (sample_repo / "cli-node/src/main.ts").write_text("/* x */\n", encoding="utf-8")
+    _git(sample_repo, "add", "cli-node/src/main.ts")
     assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 1
 
 
