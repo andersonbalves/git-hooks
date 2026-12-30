@@ -14,7 +14,7 @@ const COLORS = {'+': 32, '-': 31, '@': 2, ' ': 0};
 export function printChanges(changes: Change[]): void {
   const color = colorsAllowed() && process.stdout.isTTY;
   for (const change of changes) {
-    out(`\n${change.before === undefined ? 'new file' : 'change'}: ${change.path}`);
+    out(`\n${change.before === undefined ? 'new file' : change.after === undefined ? 'delete' : 'change'}: ${change.path}`);
     for (const {marker, text} of diffOf(change)) {
       const line = marker === '@' ? '  ...' : `${marker} ${text}`;
       out(color && COLORS[marker] ? `\x1b[${COLORS[marker]}m${line}\x1b[0m` : line);

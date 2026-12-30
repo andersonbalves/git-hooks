@@ -2,6 +2,7 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {messageOf} from '../domain/errors.ts';
+import type {BuildFiles} from '../domain/build.ts';
 import type {ConfigFile} from '../domain/project.ts';
 import {parseConfig} from './config_file.ts';
 import {git, run} from './process.ts';
@@ -26,6 +27,13 @@ export async function openRepository(cwd: string): Promise<Repository> {
   ]);
   const ignored = new Set([...deleted, ...skipped, ...skippedNew]);
   return {root, files: [...new Set(files)].filter(file => !ignored.has(file)).sort()};
+}
+
+/** The files of a folder, and below it, that say how a Gradle or Maven project is built. */
+export function readBuild({root, files}: Repository, dir: string): BuildFiles {
+  const prefix = dir ? `${dir}/` : '';
+  const found = files.filter(path => path.startsWith(prefix) && /(\.gradle|\.gradle\.kts|\.versions\.toml|(^|\/)pom\.xml)$/.test(path));
+  return new Map(found.map(path => [path.slice(prefix.length), readFileSync(join(root, path), 'utf8')]));
 }
 
 /** In the order prek prefers them. */

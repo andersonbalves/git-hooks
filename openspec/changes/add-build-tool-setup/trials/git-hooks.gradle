@@ -1,0 +1,73 @@
+// git-hooks: active only with -PgitHooks=<tool>[,<tool>], which the hooks pass.
+buildscript {
+    def tools = gradle.rootProject.providers.gradleProperty('gitHooks').get().split(',') as List
+    def own = gradle.settings.pluginManagement.repositories
+    if (own.empty) repositories.gradlePluginPortal() else repositories.addAll(own)
+    dependencies {
+        if ('spotless' in tools) classpath 'com.diffplug.spotless:spotless-plugin-gradle:8.12.0'
+        if ('spotbugs' in tools) classpath 'com.github.spotbugs.snom:spotbugs-gradle-plugin:6.5.15'
+    }
+}
+def tools = providers.gradleProperty('gitHooks').get().split(',') as List
+def loader = buildscript.classLoader
+def add = { Project p, String tool, String id, String type, Closure setup ->
+    if (!(tool in tools) || p.plugins.hasPlugin(id)) return
+    p.plugins.apply(type.contains('.') ? loader.loadClass(type) : type)
+    setup(p)
+}
+allprojects { Project p ->
+    p.afterEvaluate {
+        def java = p.plugins.hasPlugin('java')
+        def kotlin = p.plugins.hasPlugin('org.jetbrains.kotlin.jvm')
+        if (!java) return
+        add(p, 'spotless', 'com.diffplug.spotless', 'com.diffplug.gradle.spotless.SpotlessPlugin') {
+            p.extensions.configure('spotless') {
+                it.java { target 'src/**/*.java'; googleJavaFormat() }
+                if (kotlin) it.kotlin { target 'src/**/*.kt'; ktlint() }
+            }
+        }
+        add(p, 'pmd', 'pmd', 'pmd') {
+            p.extensions.configure('pmd') {
+                it.toolVersion = '7.17.0'
+                it.consoleOutput = true
+                // The default rules of maven-pmd-plugin.
+                it.ruleSets = [
+                    bestpractices: 'AvoidUsingHardCodedIP CheckResultSet PrimitiveWrapperInstantiation UnusedFormalParameter UnusedLocalVariable UnusedPrivateField UnusedPrivateMethod',
+                    codestyle: 'EmptyControlStatement ExtendsObject ForLoopShouldBeWhileLoop TooManyStaticImports UnnecessaryFullyQualifiedName UnnecessaryImport UnnecessaryModifier UnnecessaryReturn UnnecessarySemicolon UselessParentheses UselessQualifiedThis',
+                    design: 'CollapsibleIfStatements SimplifiedTernary UselessOverridingMethod',
+                    errorprone: 'AvoidBranchingStatementAsLastInLoop AvoidDecimalLiteralsInBigDecimalConstructor AvoidMultipleUnaryOperators AvoidUsingOctalValues BrokenNullCheck CheckSkipResult ClassCastExceptionWithToArray DontUseFloatTypeForLoopIndices EmptyCatchBlock JumbledIncrementer MisplacedNullCheck OverrideBothEqualsAndHashcode ReturnFromFinallyBlock UnconditionalIfStatement UnnecessaryConversionTemporary UnusedNullCheckInEquals UselessPureMethodCall',
+                    multithreading: 'AvoidThreadGroup DontCallThreadRun DoubleCheckedLocking',
+                    performance: 'BigIntegerInstantiation',
+                ].collectMany { file, rules -> rules.split(' ').collect { "category/java/${file}.xml/${it}".toString() } }
+            }
+        }
+        add(p, 'spotbugs', 'com.github.spotbugs', 'com.github.spotbugs.snom.SpotBugsPlugin') {
+            def reports = p.layout.buildDirectory.dir('reports/spotbugs')
+            def show = p.tasks.register('gitHooksSpotbugsProblems') {
+                it.doLast { reports.get().asFileTree.matching { it.include '*.txt' }.each { println it.text } }
+            }
+            p.tasks.withType(loader.loadClass('com.github.spotbugs.snom.SpotBugsTask')).configureEach {
+                it.reports.create('text') { it.required = true }
+                it.finalizedBy show
+            }
+        }
+        // The detekt plugin needs the project's Kotlin plugin, which a script cannot see.
+        if (kotlin && 'detekt' in tools && !p.plugins.hasPlugin('io.gitlab.arturbosch.detekt')) {
+            def cli = p.configurations.create('gitHooksDetekt')
+            p.dependencies.add(cli.name, 'io.gitlab.arturbosch.detekt:detekt-cli:1.23.8')
+            def rules = p.resources.text.fromString('''
+empty-blocks: {active: true, EmptyCatchBlock: {active: true}}
+exceptions: {active: true, PrintStackTrace: {active: true}}
+style: {active: true, UnusedPrivateMember: {active: true}, UnusedPrivateProperty: {active: true}}
+''')
+            p.tasks.register('detekt', JavaExec) {
+                it.classpath = cli
+                it.mainClass = 'io.gitlab.arturbosch.detekt.cli.Main'
+                it.args '--input', p.file('src'), '--config', rules.asFile()
+            }
+        }
+        add(p, 'jacoco', 'jacoco', 'jacoco') {
+            p.tasks.named('jacocoTestReport') { it.reports.xml.required = true }
+        }
+    }
+}

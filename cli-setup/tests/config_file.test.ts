@@ -347,7 +347,7 @@ describe('writing', () => {
     const changes = [
       {path: 'a', before: 'old\n', after: 'new\n'},
       {path: 'b', after: 'new\n'},
-      {path: 'missing/c', after: 'new\n'},
+      {path: 'a/c', after: 'new\n'},
     ];
     expect(() => writeAll(root, changes)).toThrow('every file was left as it was');
     expect(readIn(root, 'a')).toBe('old\n');

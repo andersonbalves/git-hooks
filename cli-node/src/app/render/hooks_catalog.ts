@@ -3,19 +3,21 @@
 import {type Catalog, GENERATED_DIR} from '../../domain/catalog.ts';
 import {argsOf, dependenciesOf, descriptionOf, entryOf, type Hook, languageOf, stagesOf} from '../../domain/hook.ts';
 import type {Export} from '../../domain/policy.ts';
-import {type Facts, factsOf, LEVELS, type Recommendations} from '../recommendations.ts';
+import {type BuildSetup, type Facts, factsOf, LEVELS, type Recommendations} from '../recommendations.ts';
 
 export const HOOKS_CATALOG_FILE = `${GENERATED_DIR}hooks-catalog.json`;
 /** Consumer tools refuse a number they do not know: raise it when a change breaks them. */
-const FORMAT = 1;
+const FORMAT = 2;
 
 /** Texts such as an upstream description are one line here. */
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim();
 
 const decided = ({stages, needs, unless}: Facts) => ({approved_stages: stages ?? [], needs, unless});
 
+const published = ({tool, detect, optional, drop, adds}: BuildSetup) => ({tool, detect, optional, drop, adds: adds ?? null});
+
 export function renderHooksCatalog(catalog: Catalog, exported: Export, recommendations: Recommendations): string {
-  const {minimumPrekVersion, categories, profiles} = recommendations;
+  const {minimumPrekVersion, categories, builds, profiles} = recommendations;
   const definitions = new Map<string, Hook>();
   const hooks = catalog.sources.flatMap(({category}, index) =>
     exported.hooks[index].map(hook => {
@@ -39,6 +41,7 @@ export function renderHooksCatalog(catalog: Catalog, exported: Export, recommend
     minimum_prek_version: minimumPrekVersion,
     hooks: hooks.sort((a, b) => (a.id < b.id ? -1 : 1)),
     categories: Object.fromEntries([...categories].sort(([a], [b]) => (a < b ? -1 : 1))),
+    builds: Object.fromEntries(builds),
     profiles: profiles.map(({name, detect, ask, coverage, hooks}) => ({
       name,
       detect,
@@ -48,7 +51,7 @@ export function renderHooksCatalog(catalog: Catalog, exported: Export, recommend
         const facts = factsOf(recommendations, key);
         const definition = definitions.get(id);
         const text = facts.summary ?? factsOf(recommendations, id).summary ?? (definition && descriptionOf(definition));
-        return {level, source, summary: oneLine(text ?? id), ...decided(facts), hook};
+        return {level, source, summary: oneLine(text ?? id), ...decided(facts), setup: facts.setup ? published(facts.setup) : null, hook};
       }),
     })),
   };

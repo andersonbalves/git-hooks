@@ -2,12 +2,12 @@
 // through the same review and the same writing.
 import {Command, CommanderError, Option} from 'commander';
 import {applyChanges} from './app/apply.ts';
-import {checkHookTypes, checkPrek, checkTools, missingTools} from './app/environment.ts';
-import {findChoice, findProject, isConfigured, loadSetup, newProjects, openQuestions, planChanges, relevantCategories, type Setup, splitName} from './app/setup.ts';
+import {checkBuilds, checkHookTypes, checkPrek, checkTools, missingTools} from './app/environment.ts';
+import {findChoice, findProject, isConfigured, loadSetup, newProjects, openQuestions, planChanges, planSetup, relevantCategories, type Setup, splitName} from './app/setup.ts';
 import {dropMissing, isBehind, planUpdate} from './app/update.ts';
 import {closest, keyOf, type Level, LEVELS} from './domain/catalog.ts';
 import {messageOf, UsageError} from './domain/errors.ts';
-import {changeLevel, type Choice, fitted, type Format, labelOf, type Project} from './domain/project.ts';
+import {changeLevel, type Choice, fitted, type Format, labelOf, needOf, type Project} from './domain/project.ts';
 import {coverageStack, resetHook, setArgs, setCoverage, setExclude, setStage, setToolVersion} from './domain/settings.ts';
 import {confirm, err, out, printChanges, printList} from './ui.ts';
 
@@ -103,6 +103,10 @@ function define(program: Command, cwd: string, finish: (code: number) => void): 
       const skipped = setup.projects.filter(({included}) => included).flatMap(project =>
         project.choices.filter(({selected, reason}) => !selected && reason).map(choice => `${labelOf(project, choice)}: ${choice.reason}`),
       );
+      const added = setup.projects.filter(({included}) => included).flatMap(project =>
+        project.choices.flatMap(choice => (choice.selected ? (needOf(project, choice.hook)?.setup.tool.concat(` for ${labelOf(project, choice)}`) ?? []) : [])),
+      );
+      printList('Added to the build, only for the hooks', added);
       printList('Not selected', skipped);
       printList('Also available for these files', relevantCategories(setup).map(({name, hooks, file}) => `${name} (${file}): ${hooks.join(', ')}`));
       printList('To settle with the owner of the repository', openQuestions(setup));
@@ -177,7 +181,7 @@ function define(program: Command, cwd: string, finish: (code: number) => void): 
     .description('Check prek, the runtimes and the commands the configured hooks need')
     .action(async () => {
       const setup = await loadConfigured(loadToEdit);
-      const checks = [await checkPrek(setup), ...checkTools(setup), ...checkHookTypes(setup)];
+      const checks = [await checkPrek(setup), ...checkTools(setup), ...checkBuilds(setup), ...checkHookTypes(setup)];
       for (const {ok, text} of checks) out(`${ok ? 'ok      ' : 'missing '} ${text}`);
       for (const warning of setup.warnings) out(`warning  ${warning}`);
       finish(checks.every(({ok}) => ok) ? 0 : 1);
@@ -256,8 +260,9 @@ function fixTool(project: Project, choice: Choice, version: string): void {
 
 /** Shows what is missing and what changes, asks, and writes. */
 async function finishWriting(setup: Setup, {yes, dryRun}: WriteOptions): Promise<void> {
-  const changes = planChanges(setup);
+  const {changes, notes} = planSetup(setup);
   for (const warning of setup.warnings) err(`warning: ${warning}`);
+  printList('About the build', notes);
   if (changes.length === 0) return void out('nothing to change');
   printList('Missing on this machine', await missingTools(setup));
   printChanges(changes);

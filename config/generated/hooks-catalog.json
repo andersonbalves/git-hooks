@@ -1,5 +1,5 @@
 {
-  "format": 1,
+  "format": 2,
   "minimum_prek_version": "0.6.1",
   "hooks": [
     {
@@ -3347,6 +3347,10 @@
       "*.sql"
     ]
   },
+  "builds": {
+    "gradle": "// Written by git-hooks. Its tools run only with -PgitHooks=<tool>, which the hooks\n// pass, and never in a normal build.\nbuildscript {\n    def tools = gradle.rootProject.providers.gradleProperty('gitHooks').get().split(',') as List\n    def own = gradle.settings.pluginManagement.repositories\n    if (own.empty) repositories.gradlePluginPortal() else repositories.addAll(own)\n    dependencies {\n        //@ spotless\n        if ('spotless' in tools) classpath 'com.diffplug.spotless:spotless-plugin-gradle:8.12.0'\n        //@ end\n        //@ spotbugs\n        if ('spotbugs' in tools) classpath 'com.github.spotbugs.snom:spotbugs-gradle-plugin:6.5.15'\n        //@ end\n    }\n}\ndef tools = providers.gradleProperty('gitHooks').get().split(',') as List\ndef loader = buildscript.classLoader\ndef add = { Project p, String tool, String id, String type, Closure setup ->\n    if (!(tool in tools) || p.plugins.hasPlugin(id)) return\n    p.plugins.apply(type.contains('.') ? loader.loadClass(type) : type)\n    setup(p)\n}\nallprojects { Project p ->\n    p.afterEvaluate {\n        def java = p.plugins.hasPlugin('java')\n        def kotlin = p.plugins.hasPlugin('org.jetbrains.kotlin.jvm')\n        if (!java) return\n        //@ spotless\n        add(p, 'spotless', 'com.diffplug.spotless', 'com.diffplug.gradle.spotless.SpotlessPlugin') {\n            p.extensions.configure('spotless') {\n                it.java { target 'src/**/*.java'; googleJavaFormat() }\n                if (kotlin) it.kotlin { target 'src/**/*.kt'; ktlint() }\n            }\n        }\n        //@ end\n        //@ pmd\n        add(p, 'pmd', 'pmd', 'pmd') {\n            p.extensions.configure('pmd') {\n                it.toolVersion = '7.17.0'\n                it.consoleOutput = true\n                // The default rules of maven-pmd-plugin.\n                it.ruleSets = [\n                    bestpractices: 'AvoidUsingHardCodedIP CheckResultSet PrimitiveWrapperInstantiation UnusedFormalParameter UnusedLocalVariable UnusedPrivateField UnusedPrivateMethod',\n                    codestyle: 'EmptyControlStatement ExtendsObject ForLoopShouldBeWhileLoop TooManyStaticImports UnnecessaryFullyQualifiedName UnnecessaryImport UnnecessaryModifier UnnecessaryReturn UnnecessarySemicolon UselessParentheses UselessQualifiedThis',\n                    design: 'CollapsibleIfStatements SimplifiedTernary UselessOverridingMethod',\n                    errorprone: 'AvoidBranchingStatementAsLastInLoop AvoidDecimalLiteralsInBigDecimalConstructor AvoidMultipleUnaryOperators AvoidUsingOctalValues BrokenNullCheck CheckSkipResult ClassCastExceptionWithToArray DontUseFloatTypeForLoopIndices EmptyCatchBlock JumbledIncrementer MisplacedNullCheck OverrideBothEqualsAndHashcode ReturnFromFinallyBlock UnconditionalIfStatement UnnecessaryConversionTemporary UnusedNullCheckInEquals UselessPureMethodCall',\n                    multithreading: 'AvoidThreadGroup DontCallThreadRun DoubleCheckedLocking',\n                    performance: 'BigIntegerInstantiation',\n                ].collectMany { file, rules -> rules.split(' ').collect { \"category/java/${file}.xml/${it}\".toString() } }\n            }\n        }\n        //@ end\n        //@ spotbugs\n        add(p, 'spotbugs', 'com.github.spotbugs', 'com.github.spotbugs.snom.SpotBugsPlugin') {\n            def reports = p.layout.buildDirectory.dir('reports/spotbugs')\n            def show = p.tasks.register('gitHooksSpotbugsProblems') {\n                it.doLast { reports.get().asFileTree.matching { it.include '*.txt' }.each { println it.text } }\n            }\n            p.tasks.withType(loader.loadClass('com.github.spotbugs.snom.SpotBugsTask')).configureEach {\n                it.reports.create('text') { it.required = true }\n                it.finalizedBy show\n            }\n        }\n        //@ end\n        //@ detekt\n        // The detekt plugin needs the project's Kotlin plugin, which a script cannot see.\n        if (kotlin && 'detekt' in tools && !p.plugins.hasPlugin('io.gitlab.arturbosch.detekt')) {\n            def cli = p.configurations.create('gitHooksDetekt')\n            p.dependencies.add(cli.name, 'io.gitlab.arturbosch.detekt:detekt-cli:1.23.8')\n            def rules = p.resources.text.fromString('''\nempty-blocks: {active: true, EmptyCatchBlock: {active: true}}\nexceptions: {active: true, PrintStackTrace: {active: true}}\nstyle: {active: true, UnusedPrivateMember: {active: true}, UnusedPrivateProperty: {active: true}}\n''')\n            p.tasks.register('detekt', JavaExec) {\n                it.classpath = cli\n                it.mainClass = 'io.gitlab.arturbosch.detekt.cli.Main'\n                it.args '--input', p.file('src'), '--config', rules.asFile()\n            }\n        }\n        //@ end\n        //@ jacoco\n        add(p, 'jacoco', 'jacoco', 'jacoco') {\n            p.tasks.named('jacocoTestReport') { it.reports.xml.required = true }\n        }\n        //@ end\n    }\n}\n",
+    "maven": "<profile>\n  <id>git-hooks</id>\n  <activation>\n    <property>\n      <name>gitHooks</name>\n    </property>\n  </activation>\n  <build>\n    <plugins>\n      <!--@ spotless-->\n      <plugin>\n        <groupId>com.diffplug.spotless</groupId>\n        <artifactId>spotless-maven-plugin</artifactId>\n        <version>3.12.0</version>\n        <configuration>\n          <java>\n            <googleJavaFormat/>\n          </java>\n          <kotlin>\n            <includes>\n              <include>src/**/*.kt</include>\n            </includes>\n            <ktlint/>\n          </kotlin>\n        </configuration>\n      </plugin>\n      <!--@ end-->\n    </plugins>\n  </build>\n</profile>\n"
+  },
   "profiles": [
     {
       "name": "base",
@@ -3371,6 +3375,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "trailing-whitespace"
           }
@@ -3385,6 +3390,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "end-of-file-fixer"
           }
@@ -3398,6 +3404,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "check-merge-conflict"
           }
@@ -3412,6 +3419,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "check-case-conflict"
           }
@@ -3425,6 +3433,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "check-added-large-files"
           }
@@ -3439,6 +3448,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "check-toml"
           }
@@ -3453,6 +3463,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "check-yaml",
             "args": [
@@ -3469,6 +3480,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "gitleaks"
           }
@@ -3483,6 +3495,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "check-github-workflows"
           }
@@ -3496,6 +3509,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "commitizen"
           }
@@ -3509,6 +3523,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "commitizen-branch"
           }
@@ -3523,6 +3538,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "typos"
           }
@@ -3537,6 +3553,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "actionlint"
           }
@@ -3551,6 +3568,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "zizmor"
           }
@@ -3564,6 +3582,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "no-push-to-branch"
           }
@@ -3578,6 +3597,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "osv-scanner",
             "args": [
@@ -3630,6 +3650,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "ruff-format"
           }
@@ -3644,6 +3665,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "ruff-check",
             "args": [
@@ -3664,6 +3686,7 @@
             "uv.lock"
           ],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "uv-lock"
           }
@@ -3678,6 +3701,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "tests-python",
@@ -3703,6 +3727,7 @@
             "uv.lock"
           ],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "ty"
           }
@@ -3717,6 +3742,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "tests-python",
@@ -3743,6 +3769,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "diff-coverage",
             "alias": "diff-coverage-python",
@@ -3790,6 +3817,7 @@
             ".prettierrc*",
             "prettier.config.*"
           ],
+          "setup": null,
           "hook": {
             "id": "biome-format"
           }
@@ -3807,6 +3835,7 @@
             ".eslintrc*",
             "eslint.config.*"
           ],
+          "setup": null,
           "hook": {
             "id": "biome-lint"
           }
@@ -3821,6 +3850,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "tests-node",
@@ -3845,6 +3875,7 @@
             "tsconfig.json"
           ],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "typescript"
           }
@@ -3859,6 +3890,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "knip"
           }
@@ -3873,6 +3905,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "tests-node",
@@ -3898,6 +3931,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "diff-coverage",
             "alias": "diff-coverage-node",
@@ -3936,6 +3970,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "go-fmt"
           }
@@ -3950,6 +3985,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "go-mod-tidy"
           }
@@ -3963,6 +3999,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "golangci-lint"
           }
@@ -3977,6 +4014,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "tests-go",
@@ -4000,6 +4038,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "tests-go",
@@ -4027,6 +4066,7 @@
             ".testcoverage.yml"
           ],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "go-test-coverage",
             "files": "\\.go$"
@@ -4065,6 +4105,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "fmt"
           }
@@ -4079,6 +4120,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "clippy",
             "args": [
@@ -4099,6 +4141,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "tests-rust",
@@ -4122,6 +4165,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "tests-rust",
@@ -4147,6 +4191,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "diff-coverage",
             "alias": "diff-coverage-rust",
@@ -4164,15 +4209,14 @@
         "pom.xml"
       ],
       "ask": {
-        "light": [
-          "Does the build declare spotless-maven-plugin (google-java-format or ktlint)? If not, add it or drop format-maven."
-        ],
+        "light": [],
         "default": [
-          "Are the linters (PMD, detekt, SpotBugs) bound to the verify phase? Only then does tests-maven run them."
+          "Does a parent POM from outside this repository bring Spotless, PMD, SpotBugs or JaCoCo? It is not found here, so check what the review adds.",
+          "Linters check the whole project. Is the existing code ready for the ones you select?"
         ],
         "strict": [
-          "Are JaCoCo's report and check goals in the build? The total minimum coverage lives there.",
-          "Is it multi-module? If so, point diff-coverage at the aggregated report and list each module in --src-roots."
+          "Does the project require a total minimum coverage? It lives in JaCoCo's check goal, in the build.",
+          "Is it multi-module? If so, list the jacoco.xml of each module in diff-coverage and its folders in --src-roots."
         ]
       },
       "coverage": {
@@ -4185,17 +4229,71 @@
         {
           "level": "light",
           "source": "catalog",
-          "summary": "Checks the formatting with Spotless",
+          "summary": "Formats the changed Java and Kotlin files",
           "approved_stages": [
             "pre-commit",
             "pre-push"
           ],
           "needs": [],
           "unless": [],
+          "setup": {
+            "tool": "Spotless",
+            "detect": [
+              "spotless-maven-plugin"
+            ],
+            "optional": false,
+            "drop": [],
+            "adds": {
+              "build": "maven",
+              "part": "spotless",
+              "arg": "-DgitHooks"
+            }
+          },
           "hook": {
             "id": "task-run",
             "alias": "format-maven",
             "files": "\\.(java|kt)$",
+            "stages": [
+              "pre-commit"
+            ],
+            "pass_filenames": true,
+            "require_serial": true,
+            "args": [
+              "--files-as=-DspotlessFiles={regex}",
+              "--",
+              "./mvnw",
+              "-B",
+              "-ntp",
+              "-q",
+              "-DgitHooks",
+              "spotless:apply",
+              "--"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Finds problems in the whole Java project with PMD",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "setup": {
+            "tool": "PMD",
+            "detect": [
+              "maven-pmd-plugin"
+            ],
+            "optional": true,
+            "drop": [],
+            "adds": null
+          },
+          "hook": {
+            "id": "task-run",
+            "alias": "lint-pmd-maven",
+            "files": "\\.java$",
             "stages": [
               "pre-commit"
             ],
@@ -4206,8 +4304,45 @@
               "./mvnw",
               "-B",
               "-ntp",
+              "-Dpmd.printFailingErrors=true",
+              "test-compile",
+              "org.apache.maven.plugins:maven-pmd-plugin:3.28.0:check"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Finds bugs in the whole compiled project with SpotBugs",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "setup": {
+            "tool": "SpotBugs",
+            "detect": [
+              "spotbugs-maven-plugin"
+            ],
+            "optional": true,
+            "drop": [],
+            "adds": null
+          },
+          "hook": {
+            "id": "task-run",
+            "alias": "lint-spotbugs-maven",
+            "files": "\\.(java|kt)$",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "./mvnw",
+              "-B",
+              "-ntp",
               "-q",
-              "spotless:check"
+              "test-compile",
+              "com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:check"
             ]
           }
         },
@@ -4221,6 +4356,18 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": {
+            "tool": "JaCoCo",
+            "detect": [
+              "jacoco-maven-plugin"
+            ],
+            "optional": false,
+            "drop": [
+              "org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent",
+              "org.jacoco:jacoco-maven-plugin:0.8.16:report"
+            ],
+            "adds": null
+          },
           "hook": {
             "id": "task-run",
             "alias": "tests-maven",
@@ -4239,12 +4386,52 @@
         {
           "level": "strict",
           "source": "catalog",
+          "summary": "Runs the project's build and tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "setup": {
+            "tool": "JaCoCo",
+            "detect": [
+              "jacoco-maven-plugin"
+            ],
+            "optional": false,
+            "drop": [
+              "org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent",
+              "org.jacoco:jacoco-maven-plugin:0.8.16:report"
+            ],
+            "adds": null
+          },
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-maven",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "./mvnw",
+              "-B",
+              "-ntp",
+              "-q",
+              "org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent",
+              "verify",
+              "org.jacoco:jacoco-maven-plugin:0.8.16:report"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
           "summary": "Requires tests for the changed lines",
           "approved_stages": [
             "pre-push"
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "diff-coverage",
             "alias": "diff-coverage-maven",
@@ -4268,15 +4455,14 @@
         "settings.gradle.kts"
       ],
       "ask": {
-        "light": [
-          "Does the build apply the Spotless plugin (google-java-format or ktlint)? If not, add it or drop format-gradle."
-        ],
+        "light": [],
         "default": [
-          "Which linters does the build apply (PMD, SpotBugs, detekt for Kotlin)? `check` runs the ones it finds."
+          "Linters check the whole project. Is the existing code ready for the ones you select?"
         ],
         "strict": [
-          "Does it use JaCoCo with the XML report enabled? With Kover, adapt the tasks and the report path. The total minimum coverage lives in the build.",
-          "Is it multi-module? If so, point diff-coverage at the aggregated report and list each module in --src-roots.",
+          "If the build already uses JaCoCo, is its XML report enabled? With Kover, adapt the tasks and the report path.",
+          "Does the project require a total minimum coverage? It lives in the build, attached to check.",
+          "Is it multi-module? If so, list the report of each module in diff-coverage and its folders in --src-roots.",
           "Is dependency locking on? Without gradle.lockfile or gradle/verification-metadata.xml, osv-scanner sees no dependencies."
         ]
       },
@@ -4290,17 +4476,75 @@
         {
           "level": "light",
           "source": "catalog",
-          "summary": "Checks the formatting with Spotless",
+          "summary": "Formats the changed Java and Kotlin files",
           "approved_stages": [
             "pre-commit",
             "pre-push"
           ],
           "needs": [],
           "unless": [],
+          "setup": {
+            "tool": "Spotless",
+            "detect": [
+              "com.diffplug.spotless",
+              "com.diffplug.gradle.spotless"
+            ],
+            "optional": false,
+            "drop": [],
+            "adds": {
+              "build": "gradle",
+              "part": "spotless",
+              "arg": "-PgitHooks=spotless"
+            }
+          },
           "hook": {
             "id": "task-run",
             "alias": "format-gradle",
-            "files": "\\.(java|kts?)$",
+            "files": "\\.(java|kt)$",
+            "stages": [
+              "pre-commit"
+            ],
+            "pass_filenames": true,
+            "require_serial": true,
+            "args": [
+              "--files-as=-PspotlessIdeHook={}",
+              "--",
+              "./gradlew",
+              "--console=plain",
+              "-q",
+              "-PgitHooks=spotless",
+              "spotlessApply",
+              "--"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Finds problems in the whole Java project with PMD",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "setup": {
+            "tool": "PMD",
+            "detect": [
+              "pmd"
+            ],
+            "optional": true,
+            "drop": [],
+            "adds": {
+              "build": "gradle",
+              "part": "pmd",
+              "arg": "-PgitHooks=pmd"
+            }
+          },
+          "hook": {
+            "id": "task-run",
+            "alias": "lint-pmd-gradle",
+            "files": "\\.java$",
             "stages": [
               "pre-commit"
             ],
@@ -4311,7 +4555,90 @@
               "./gradlew",
               "--console=plain",
               "-q",
-              "spotlessCheck"
+              "-PgitHooks=pmd",
+              "pmdMain"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Finds problems in the whole Kotlin project with detekt",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "setup": {
+            "tool": "detekt",
+            "detect": [
+              "io.gitlab.arturbosch.detekt",
+              "dev.detekt"
+            ],
+            "optional": true,
+            "drop": [],
+            "adds": {
+              "build": "gradle",
+              "part": "detekt",
+              "arg": "-PgitHooks=detekt"
+            }
+          },
+          "hook": {
+            "id": "task-run",
+            "alias": "lint-detekt-gradle",
+            "files": "\\.kt$",
+            "stages": [
+              "pre-commit"
+            ],
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "./gradlew",
+              "--console=plain",
+              "-q",
+              "-PgitHooks=detekt",
+              "detekt"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Finds bugs in the whole compiled project with SpotBugs",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "setup": {
+            "tool": "SpotBugs",
+            "detect": [
+              "com.github.spotbugs"
+            ],
+            "optional": true,
+            "drop": [],
+            "adds": {
+              "build": "gradle",
+              "part": "spotbugs",
+              "arg": "-PgitHooks=spotbugs"
+            }
+          },
+          "hook": {
+            "id": "task-run",
+            "alias": "lint-spotbugs-gradle",
+            "files": "\\.(java|kt)$",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "./gradlew",
+              "--console=plain",
+              "-q",
+              "-PgitHooks=spotbugs",
+              "spotbugsMain"
             ]
           }
         },
@@ -4325,6 +4652,19 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": {
+            "tool": "JaCoCo",
+            "detect": [
+              "jacoco"
+            ],
+            "optional": false,
+            "drop": [],
+            "adds": {
+              "build": "gradle",
+              "part": "jacoco",
+              "arg": "-PgitHooks=jacoco"
+            }
+          },
           "hook": {
             "id": "task-run",
             "alias": "tests-gradle",
@@ -4349,6 +4689,19 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": {
+            "tool": "JaCoCo",
+            "detect": [
+              "jacoco"
+            ],
+            "optional": false,
+            "drop": [],
+            "adds": {
+              "build": "gradle",
+              "part": "jacoco",
+              "arg": "-PgitHooks=jacoco"
+            }
+          },
           "hook": {
             "id": "task-run",
             "alias": "tests-gradle",
@@ -4359,9 +4712,9 @@
               "./gradlew",
               "--console=plain",
               "-q",
+              "-PgitHooks=jacoco",
               "check",
-              "jacocoTestReport",
-              "jacocoTestCoverageVerification"
+              "jacocoTestReport"
             ]
           }
         },
@@ -4374,6 +4727,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "diff-coverage",
             "alias": "diff-coverage-gradle",
@@ -4428,6 +4782,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "format-dotnet",
@@ -4456,6 +4811,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "lint-dotnet-style",
@@ -4481,6 +4837,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "lint-dotnet-analyzers",
@@ -4506,6 +4863,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "tests-dotnet",
@@ -4529,6 +4887,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "tests-dotnet",
@@ -4556,6 +4915,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "diff-coverage",
             "alias": "diff-coverage-dotnet",
@@ -4575,6 +4935,7 @@
           ],
           "needs": [],
           "unless": [],
+          "setup": null,
           "hook": {
             "id": "task-run",
             "alias": "audit-dotnet",

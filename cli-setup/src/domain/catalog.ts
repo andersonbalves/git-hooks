@@ -1,7 +1,8 @@
 // The hooks catalog as a release publishes it: every hook, the profiles, and
 // what the maintainers decided about them.
 export const HOOKS_CATALOG_FILE = 'config/generated/hooks-catalog.json';
-const FORMAT = 1;
+/** Format 1 is from before hooks could add their tools to a build. */
+const FORMATS = [1, 2];
 
 export const LEVELS = ['light', 'default', 'strict'] as const;
 export type Level = (typeof LEVELS)[number];
@@ -41,12 +42,30 @@ export interface Definition extends Decided {
   additional_dependencies: string[];
 }
 
+export type BuildTool = 'gradle' | 'maven';
+
+/** The tool a hook needs in the build of the project. */
+export interface BuildSetup {
+  tool: string;
+  /** Words that reveal it in a build file. */
+  detect: string[];
+  /** Preselect only when the build has it. */
+  optional: boolean;
+  /** Arguments to leave out when the build has it. */
+  drop: string[];
+  /** What to add when it does not, for a hook with the argument. */
+  adds: {build: BuildTool; part: string; arg: string} | null;
+}
+
 export type Source = 'builtin' | 'catalog';
 
 export interface Recommendation extends Decided {
   level: Level;
   source: Source;
   summary: string;
+  setup?: BuildSetup | null;
+  /** The project's own build has the tool of `setup`. */
+  inBuild?: boolean;
   hook: Hook;
 }
 
@@ -63,18 +82,21 @@ export interface HooksCatalog {
   minimumPrekVersion: string;
   hooks: Map<string, Definition>;
   categories: Record<string, string[]>;
+  /** Text to add to each kind of build. */
+  builds: Partial<Record<BuildTool, string>>;
   profiles: Profile[];
 }
 
 export function parseCatalog(text: string): HooksCatalog {
   const file = JSON.parse(text);
-  if (file?.format !== FORMAT) {
-    throw new Error(`the hooks catalog has format ${file?.format}, and this version of git-hooks reads ${FORMAT}: update git-hooks`);
+  if (!FORMATS.includes(file?.format)) {
+    throw new Error(`the hooks catalog has format ${file?.format}, and this version of git-hooks reads up to ${FORMATS.at(-1)}: update git-hooks`);
   }
   return {
     minimumPrekVersion: file.minimum_prek_version,
     hooks: new Map(file.hooks.map((hook: Definition) => [hook.id, hook])),
     categories: file.categories,
+    builds: file.builds ?? {},
     profiles: file.profiles,
   };
 }

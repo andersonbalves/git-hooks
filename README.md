@@ -84,6 +84,9 @@ the languages of your repository (`python`, `node`, `go`, `rust`, `maven`,
 | `default` | `light` + linting, commit messages, and tests on push |
 | `strict` | `default` + types, coverage thresholds, vulnerable dependencies, and no direct push to the main branch |
 
+For Gradle and Maven, the setup tool also adds the formatter, the coverage and the linters
+you choose to the build, active only in the hooks.
+
 The setup tool applies them for you, leaves out what does not fit your repository,
 and lists what to settle with its owner.
 

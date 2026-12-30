@@ -323,7 +323,7 @@ describe('doctor', () => {
   });
 
   test('names who needs what is missing, without writing', async () => {
-    const root = repository({'svc/pom.xml': ''});
+    const root = repository({'svc/pom.xml': '<project>\n</project>\n'});
     await cli(root, address, 'init', '--yes');
     onlyPrograms({...prekAt('0.6.2'), python3: ''});
     const {code, out} = await cli(root, address, 'doctor');

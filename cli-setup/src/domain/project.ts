@@ -1,6 +1,7 @@
 // A project: one folder with its own configuration, and the hooks chosen for it.
 // Everything here works on values; reading and writing files is elsewhere.
 import {isDeepStrictEqual} from 'node:util';
+import type {BuildFiles, Need} from './build.ts';
 import {type Definition, type Hook, type HooksCatalog, keyOf, type Level, LEVELS, type Profile, type Recommendation, type Source, upTo} from './catalog.ts';
 
 export interface RepoEntry {
@@ -60,6 +61,9 @@ export interface Project {
   /** Names of the files in the folder, and in it and its parents. */
   files: Set<string>;
   filesAbove: Set<string>;
+  build: BuildFiles;
+  /** The catalogs that may have written what git-hooks added to the build. */
+  addedBy: HooksCatalog[];
 }
 
 export const nameOf = (project: Project): string => project.dir || 'whole repository';
@@ -103,12 +107,19 @@ export function recommendationOf(project: Project, key: string): Recommendation 
   return variants.findLast(item => upTo(project.level).includes(item.level)) ?? variants[0];
 }
 
+/** The part a hook needs in a build that lacks its tool. */
+export function needOf(project: Project, hook: Hook): Need | undefined {
+  const {setup, inBuild} = variantsOf(project, keyOf(hook))[0] ?? {};
+  return setup?.adds && !inBuild && hook.args?.includes(setup.adds.arg) ? {setup, part: setup.adds.part} : undefined;
+}
+
 /** Why a recommended hook should not be preselected here, if so. */
-function objection(project: Project, {needs, unless, hook}: Recommendation): string | undefined {
+function objection(project: Project, {needs, unless, hook, setup, inBuild}: Recommendation): string | undefined {
   const found = (files: Set<string>, patterns: string[]) => [...files].find(file => patterns.some(p => matches(file, p)));
   if (needs.length > 0 && !found(project.files, needs)) return `needs ${needs.join(' or ')}`;
   const conflict = found(project.filesAbove, unless);
   if (conflict) return `${conflict} is in use`;
+  if (setup?.optional && !inBuild) return setup.adds ? `adds ${setup.tool} to the build` : `${setup.tool} is not in the build`;
   const other = project.file?.data.repos.find(
     ({hooks}, r) => !project.choices.some(({at}) => at?.[0] === r) && hooks?.some(({id}) => id === hook.id),
   );

@@ -111,6 +111,36 @@ A package inside a project of the same language, such as a workspace member, is
 handled by its parent. Include it by hand if you need separate hooks. Folders
 ignored by Git or listed in `.prekignore` are skipped.
 
+## Gradle and Maven builds
+
+Some hooks need a tool that your build may not have. Choosing the hook also adds
+the tool, and the review shows it:
+
+| Hooks | Tool | Gradle | Maven |
+| :--- | :--- | :--- | :--- |
+| `format-*` | Spotless | added | added |
+| `lint-pmd-*`, `lint-spotbugs-*` | PMD, SpotBugs | added | nothing to add |
+| `lint-detekt-gradle` | detekt | added | - |
+| `tests-*`, in `strict` | JaCoCo | added | nothing to add |
+
+- **Your normal build does not change.** In Gradle, the tools live in
+  `gradle/git-hooks.gradle`, applied by one line of the root build file only when a
+  hook asks. In Maven, they are a `git-hooks` profile in `pom.xml`.
+- **A tool you already have is used as you configured it.** One that comes from a
+  parent POM outside the repository is not found: check the review.
+- **Formatting fixes only the files you changed.** The commit stops, and you add the
+  result and commit again.
+- **Linters check the whole project**, old code included, so they are never
+  preselected unless the build has them: `git-hooks add lint-pmd-gradle`.
+- **Removing the hook removes what it added.** What you changed by hand stays, and
+  the tool says so.
+- **When the build file cannot be edited safely**, the hook is left out and you get
+  the text to paste. Paste it and add the hook again.
+
+The first run downloads the tools, from the repositories your build already uses. To
+enforce the same rules in CI, run `prek run --from-ref origin/main --to-ref HEAD`
+there; with `--all-files`, old code would have to be formatted too.
+
 ## What it changes in your files
 
 - Only the lines of what you changed. Comments, other repositories and settings

@@ -3,7 +3,7 @@ import {join} from 'node:path';
 import {definitionOf, labelOf, neededTypes, stagesOf} from '../domain/project.ts';
 import {commandExists, run} from '../infra/process.ts';
 import {argsOf} from '../domain/settings.ts';
-import {selectedOf, type Setup} from './setup.ts';
+import {isConfigured, planBuildOf, selectedOf, type Setup} from './setup.ts';
 
 export interface Check {
   ok: boolean;
@@ -73,6 +73,16 @@ export function checkTools(setup: Setup): Check[] {
     }
   }
   return [...needs].map(([what, {ok, hooks}]) => ({ok, text: ok ? what : `${what} is missing: ${hooks.join(', ')} ${hooks.length > 1 ? 'need' : 'needs'} it`}));
+}
+
+/** Hooks whose tool is neither in the build nor in what git-hooks adds to it. */
+export function checkBuilds(setup: Setup): Check[] {
+  return setup.projects.filter(project => isConfigured(setup, project)).flatMap(project =>
+    [...planBuildOf(project).absent].map(([{setup: {tool}, choice}, path]) => {
+      const label = labelOf(project, choice);
+      return {ok: false, text: `${tool} is no longer in ${project.dir ? `${project.dir}/` : ''}${path}, and ${label} needs it: restore it with \`git-hooks add ${label}\``};
+    }),
+  );
 }
 
 /** Hooks in Git hook types that nobody installs: prek reads the list at the root. */

@@ -3,11 +3,11 @@
 // continues and escape goes back.
 import {diffOf} from '../app/diff.ts';
 import {missingTools} from '../app/environment.ts';
-import {isConfigured, openQuestions, planChanges, relevantCategories, selectedOf, type Setup} from '../app/setup.ts';
+import {isConfigured, openQuestions, planSetup, relevantCategories, selectedOf, type Setup} from '../app/setup.ts';
 import {dropMissing, planUpdate, type Update} from '../app/update.ts';
 import {type Definition, type HooksCatalog, keyOf, type Level, LEVELS} from '../domain/catalog.ts';
 import {messageOf} from '../domain/errors.ts';
-import {changeLevel, type Choice, describe, fitted, isAdjusted, labelOf, mainStage, nameOf, type Project, recommendationOf} from '../domain/project.ts';
+import {changeLevel, type Choice, describe, fitted, isAdjusted, labelOf, mainStage, nameOf, needOf, type Project, recommendationOf} from '../domain/project.ts';
 import {
   argsOf,
   coverageStack,
@@ -279,18 +279,25 @@ export class Wizard {
   }
 
   async #review(): Promise<void> {
-    const changes = planChanges(this.setup);
+    const {changes, notes} = planSetup(this.setup);
     const lines: Line[] = [];
     const list = (title: string, items: string[]) => {
       if (items.length > 0) lines.push({text: title, bold: true}, ...items.map(text => ({text: `  - ${text}`, wrap: true})), {text: ''});
     };
+    if (notes.length > 0) {
+      lines.push({text: 'About the build', bold: true});
+      for (const [first, ...snippet] of notes.map(note => note.split('\n'))) {
+        lines.push({text: `  - ${first}`, wrap: true}, ...snippet.map(text => ({text: `      ${text}`})));
+      }
+      lines.push({text: ''});
+    }
     if (changes.length > 0) {
       list('Notes about the update', this.#notes);
       list('Missing on this machine', await missingTools(this.setup));
       list('To settle with the owner of the repository', openQuestions(this.setup));
     } else lines.push({text: 'Nothing to change.'});
     for (const change of changes) {
-      lines.push({text: `${change.before === undefined ? 'New file' : 'Change'}: ${change.path}`, bold: true});
+      lines.push({text: `${change.before === undefined ? 'New file' : change.after === undefined ? 'Delete' : 'Change'}: ${change.path}`, bold: true});
       for (const {marker, text} of diffOf(change)) lines.push({text: `  ${marker === '@' ? ' ' : marker} ${text}`, dim: marker === ' ' || marker === '@'});
       lines.push({text: ''});
     }
@@ -472,7 +479,10 @@ export class Wizard {
   }
 
   #noteOf(project: Project, {selected, hook, reason, isNew}: Choice): string {
-    if (selected) return hasUnapprovedStage(project, hook) ? 'stage not approved' : isAdjusted(project, hook) ? 'adjusted' : '';
+    if (selected) {
+      const need = needOf(project, hook);
+      return hasUnapprovedStage(project, hook) ? 'stage not approved' : isAdjusted(project, hook) ? 'adjusted' : need ? `adds ${need.setup.tool}` : '';
+    }
     const level = recommendationOf(project, keyOf(hook))?.level;
     if (isNew) return `new, ${level}`;
     return reason ?? (level && LEVELS.indexOf(level) > LEVELS.indexOf(project.level) ? level : '');
