@@ -68,7 +68,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [google/yamlfmt](https://github.com/google/yamlfmt) | `pre_commit_hooks/config/google/yamlfmt/` | `v0.21.0` (`21ca5323a9c8`) | `Apache-2.0` |
 | [jendrikseipp/vulture](https://github.com/jendrikseipp/vulture) | `pre_commit_hooks/python/jendrikseipp/vulture/` | `v2.16` (`b0f67ba00446`) | `MIT` |
 | [kynan/nbstripout](https://github.com/kynan/nbstripout) | `pre_commit_hooks/notebooks/kynan/nbstripout/` | `0.9.2` (`512fa4ac6e46`) | `MIT` |
-| [lycheeverse/lychee](https://github.com/lycheeverse/lychee) | `pre_commit_hooks/markdown/lycheeverse/lychee/` | `lychee-v0.24.2` (`2bba271688c1`) | `Apache-2.0 OR MIT` |
+| [lycheeverse/lychee](https://github.com/lycheeverse/lychee) | `pre_commit_hooks/markdown/lycheeverse/lychee/` | `lychee-v0.25.0` (`b11605dbfbbf`) | `Apache-2.0 OR MIT` |
 | [nbQA-dev/nbQA](https://github.com/nbQA-dev/nbQA) | `pre_commit_hooks/notebooks/nbQA-dev/nbQA/` | `1.10.0` (`32aa5f28a7ce`) | `MIT` |
 | [pre-commit/mirrors-eslint](https://github.com/pre-commit/mirrors-eslint) | `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/` | `v10.17.0` (`918ba831e73a`) | `MIT` |
 | [pre-commit/mirrors-mypy](https://github.com/pre-commit/mirrors-mypy) | `pre_commit_hooks/python/pre-commit/mirrors-mypy/` | `v2.5.0` (`437281878831`) | `MIT` |

@@ -7,22 +7,22 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/lycheeve
 | Field | Value |
 | :--- | :--- |
 | **Upstream Repository** | https://github.com/lycheeverse/lychee |
-| **Synced Version / Tag** | `lychee-v0.24.2` |
-| **Synced Commit SHA** | `2bba271688c1` |
-| **Last Synced Date** | 2026-11-30 |
+| **Synced Version / Tag** | `lychee-v0.25.0` |
+| **Synced Commit SHA** | `b11605dbfbbf` |
+| **Last Synced Date** | 2026-12-29 |
 | **License** | `Apache-2.0 OR MIT` (mirrored `LICENSE*` files below) |
 
 ## Quick Update Links
 
 - **Releases / Tags:** https://github.com/lycheeverse/lychee/tags
-- **Diff since last sync:** https://github.com/lycheeverse/lychee/compare/lychee-v0.24.2...master
+- **Diff since last sync:** https://github.com/lycheeverse/lychee/compare/lychee-v0.25.0...master
 - **Upstream `.pre-commit-hooks.yaml` history:** https://github.com/lycheeverse/lychee/commits?path=.pre-commit-hooks.yaml
 
 ## Synced Files & Local Modifications
 
-- `.pre-commit-hooks.yaml` — verbatim copy from upstream `lychee-v0.24.2` (checksum recorded in `sync.lock.yaml`).
-- `LICENSE-APACHE` — verbatim copy from upstream `lychee-v0.24.2`.
-- `LICENSE-MIT` — verbatim copy from upstream `lychee-v0.24.2`.
+- `.pre-commit-hooks.yaml` — verbatim copy from upstream `lychee-v0.25.0` (checksum recorded in `sync.lock.yaml`).
+- `LICENSE-APACHE` — verbatim copy from upstream `lychee-v0.25.0`.
+- `LICENSE-MIT` — verbatim copy from upstream `lychee-v0.25.0`.
 - `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
 - `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
 

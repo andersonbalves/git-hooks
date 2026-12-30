@@ -1720,7 +1720,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/markdown/lycheeverse/lychee
 # Upstream:  https://github.com/lycheeverse/lychee
-# Ref:       lychee-v0.24.2 (2bba271688c1)
+# Ref:       lychee-v0.25.0 (b11605dbfbbf)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 - id: lychee-system
@@ -1736,7 +1736,7 @@
 - id: lychee-docker
   name: lychee-docker
   description: "Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs)"
-  entry: lycheeverse/lychee:0.23.0
+  entry: lycheeverse/lychee:0.25.0
   language: docker_image
   args: ["--no-progress"]
   types: [text]

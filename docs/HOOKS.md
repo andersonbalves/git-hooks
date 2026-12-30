@@ -405,12 +405,12 @@ Upstream https://github.com/executablebooks/mdformat · ref `1.0.0` · commit `8
 
 ### lycheeverse/lychee (mirror)
 
-Upstream https://github.com/lycheeverse/lychee · ref `lychee-v0.24.2` · commit `2bba271688c1` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/markdown/lycheeverse/lychee/`.
+Upstream https://github.com/lycheeverse/lychee · ref `lychee-v0.25.0` · commit `b11605dbfbbf` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/markdown/lycheeverse/lychee/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
 | `lychee-system` | Run 'lychee' using system installation (requires: cargo install lychee) | `system` | all | `lychee --no-progress` |
-| `lychee-docker` | Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs) | `docker_image` | all | `lycheeverse/lychee:0.23.0 --no-progress` |
+| `lychee-docker` | Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs) | `docker_image` | all | `lycheeverse/lychee:0.25.0 --no-progress` |
 
 ## notebooks
 

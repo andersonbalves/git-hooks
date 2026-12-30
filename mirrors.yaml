@@ -197,7 +197,7 @@ mirrors:
   # lycheeverse/lychee
   lycheeverse/lychee:
     category: markdown
-    ref: lychee-v0.24.2
+    ref: lychee-v0.25.0
     license: Apache-2.0 OR MIT
     drop:
       - id: lychee
