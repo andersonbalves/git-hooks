@@ -55,7 +55,7 @@ Upstream https://github.com/betterleaks/betterleaks · ref `v2.0.3` · commit `b
 
 ### commitizen-tools/commitizen (mirror)
 
-Upstream https://github.com/commitizen-tools/commitizen · ref `v4.20.6` · commit `d404e5f8df91` · license `MIT` · directory `pre_commit_hooks/commons/commitizen-tools/commitizen/`.
+Upstream https://github.com/commitizen-tools/commitizen · ref `v4.21.2` · commit `592d19e7655e` · license `MIT` · directory `pre_commit_hooks/commons/commitizen-tools/commitizen/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -91,12 +91,12 @@ Upstream https://github.com/gitleaks/gitleaks · ref `v8.30.1` · commit `83d9cd
 
 ### google/osv-scanner (mirror)
 
-Upstream https://github.com/google/osv-scanner · ref `v2.8.0` · commit `5c1b03db0f3b` · license `Apache-2.0` · directory `pre_commit_hooks/commons/google/osv-scanner/`.
+Upstream https://github.com/google/osv-scanner · ref `v2.8.1` · commit `1ee9155198d8` · license `Apache-2.0` · directory `pre_commit_hooks/commons/google/osv-scanner/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
 | `osv-scanner` | Scan the current working directory for vulnerable dependencies | `golang` | pre-push, manual | `osv-scanner scan source --format=vertical --recursive --verbosity=error .` |
-| `osv-scanner-docker` | Scan the current working directory for vulnerable dependencies | `docker_image` | pre-push, manual | `--workdir=/src ghcr.io/google/osv-scanner:v2.8.0 scan source --format=vertical --recursive --verbosity=info .` |
+| `osv-scanner-docker` | Scan the current working directory for vulnerable dependencies | `docker_image` | pre-push, manual | `--workdir=/src ghcr.io/google/osv-scanner:v2.8.1 scan source --format=vertical --recursive --verbosity=info .` |
 
 ### Original (proprietary)
 
@@ -314,7 +314,7 @@ Directory `pre_commit_hooks/html/originals/`.
 
 ### bridgecrewio/checkov (mirror)
 
-Upstream https://github.com/bridgecrewio/checkov · ref `3.4.15` · commit `cff67cf32c09` · license `Apache-2.0` · directory `pre_commit_hooks/iac/bridgecrewio/checkov/`.
+Upstream https://github.com/bridgecrewio/checkov · ref `3.4.20` · commit `3def99d2922c` · license `Apache-2.0` · directory `pre_commit_hooks/iac/bridgecrewio/checkov/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -338,7 +338,7 @@ Directory `pre_commit_hooks/iac/originals/`.
 
 ### biomejs/pre-commit (mirror)
 
-Upstream https://github.com/biomejs/pre-commit · ref `v2.6.11` · commit `c5af139375d6` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/javascript/biomejs/pre-commit/`.
+Upstream https://github.com/biomejs/pre-commit · ref `v2.6.12` · commit `99de4085d81a` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/javascript/biomejs/pre-commit/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
@@ -405,12 +405,12 @@ Upstream https://github.com/executablebooks/mdformat · ref `1.0.0` · commit `8
 
 ### lycheeverse/lychee (mirror)
 
-Upstream https://github.com/lycheeverse/lychee · ref `lychee-v0.24.2` · commit `2bba271688c1` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/markdown/lycheeverse/lychee/`.
+Upstream https://github.com/lycheeverse/lychee · ref `lychee-v0.25.0` · commit `b11605dbfbbf` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/markdown/lycheeverse/lychee/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
 | `lychee-system` | Run 'lychee' using system installation (requires: cargo install lychee) | `system` | all | `lychee --no-progress` |
-| `lychee-docker` | Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs) | `docker_image` | all | `lycheeverse/lychee:0.23.0 --no-progress` |
+| `lychee-docker` | Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs) | `docker_image` | all | `lycheeverse/lychee:0.25.0 --no-progress` |
 
 ## notebooks
 

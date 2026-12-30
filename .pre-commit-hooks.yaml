@@ -51,7 +51,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/commitizen-tools/commitizen
 # Upstream:  https://github.com/commitizen-tools/commitizen
-# Ref:       v4.20.6 (d404e5f8df91)
+# Ref:       v4.21.2 (592d19e7655e)
 # License:   MIT
 # -----------------------------------------------------------------------------
 - id: commitizen
@@ -66,7 +66,7 @@
   language: python
   language_version: python3
   minimum_pre_commit_version: "1.4.3"
-  additional_dependencies: [commitizen==4.20.6]
+  additional_dependencies: [commitizen==4.21.2]
 
 - id: commitizen-branch
   name: commitizen check branch
@@ -83,7 +83,7 @@
   language_version: python3
   minimum_pre_commit_version: "3.2.0"
   stages: [pre-push]
-  additional_dependencies: [commitizen==4.20.6]
+  additional_dependencies: [commitizen==4.21.2]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/compilerla/conventional-pre-commit
 # Upstream:  https://github.com/compilerla/conventional-pre-commit
@@ -150,7 +150,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/commons/google/osv-scanner
 # Upstream:  https://github.com/google/osv-scanner
-# Ref:       v2.8.0 (5c1b03db0f3b)
+# Ref:       v2.8.1 (1ee9155198d8)
 # License:   Apache-2.0
 # -----------------------------------------------------------------------------
 - id: osv-scanner
@@ -167,13 +167,13 @@
     - "--recursive"
     - "--verbosity=error"
     - "."
-  additional_dependencies: [github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0]
+  additional_dependencies: [github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1]
   stages: [pre-push, manual]
 
 - id: osv-scanner-docker
   name: osv-scanner-docker
   description: Scan the current working directory for vulnerable dependencies
-  entry: "--workdir=/src ghcr.io/google/osv-scanner:v2.8.0"
+  entry: "--workdir=/src ghcr.io/google/osv-scanner:v2.8.1"
   always_run: true
   pass_filenames: false
   language: docker_image
@@ -1455,7 +1455,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/iac/bridgecrewio/checkov
 # Upstream:  https://github.com/bridgecrewio/checkov
-# Ref:       3.4.15 (cff67cf32c09)
+# Ref:       3.4.20 (3def99d2922c)
 # License:   Apache-2.0
 # -----------------------------------------------------------------------------
 
@@ -1472,7 +1472,7 @@
     files: \.tf$
     exclude: \.+.terraform\/.*$
     require_serial: true
-    additional_dependencies: [checkov==3.4.15]
+    additional_dependencies: [checkov==3.4.20]
 
 -   id: checkov_container
     name: Checkov
@@ -1493,7 +1493,7 @@
     args: ["-f"] # required and must come last
     language: python
     require_serial: true
-    additional_dependencies: [checkov==3.4.15]
+    additional_dependencies: [checkov==3.4.20]
 
 -   id: checkov_diff_container
     name: Checkov Diff
@@ -1511,7 +1511,7 @@
     language: python
     always_run: true
     require_serial: true
-    additional_dependencies: [checkov==3.4.15]
+    additional_dependencies: [checkov==3.4.20]
 
 -   id: checkov_secrets_container
     name: Checkov Secrets
@@ -1546,7 +1546,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/javascript/biomejs/pre-commit
 # Upstream:  https://github.com/biomejs/pre-commit
-# Ref:       v2.6.11 (c5af139375d6)
+# Ref:       v2.6.12 (99de4085d81a)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 -   id: biome-ci
@@ -1556,7 +1556,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.11"]
+    additional_dependencies: ["@biomejs/biome@2.6.12"]
 -   id: biome-check
     name: biome check
     entry: biome check --write --files-ignore-unknown=true --no-errors-on-unmatched
@@ -1564,7 +1564,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.11"]
+    additional_dependencies: ["@biomejs/biome@2.6.12"]
 -   id: biome-format
     name: biome format
     entry: biome format --write --files-ignore-unknown=true --no-errors-on-unmatched
@@ -1572,7 +1572,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.11"]
+    additional_dependencies: ["@biomejs/biome@2.6.12"]
 -   id: biome-lint
     name: biome lint
     entry: biome lint --write --files-ignore-unknown=true --no-errors-on-unmatched
@@ -1580,7 +1580,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.11"]
+    additional_dependencies: ["@biomejs/biome@2.6.12"]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/javascript/originals (original, proprietary)
 # -----------------------------------------------------------------------------
@@ -1720,7 +1720,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/markdown/lycheeverse/lychee
 # Upstream:  https://github.com/lycheeverse/lychee
-# Ref:       lychee-v0.24.2 (2bba271688c1)
+# Ref:       lychee-v0.25.0 (b11605dbfbbf)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 - id: lychee-system
@@ -1736,7 +1736,7 @@
 - id: lychee-docker
   name: lychee-docker
   description: "Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs)"
-  entry: lycheeverse/lychee:0.23.0
+  entry: lycheeverse/lychee:0.25.0
   language: docker_image
   args: ["--no-progress"]
   types: [text]

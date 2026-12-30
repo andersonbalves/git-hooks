@@ -19,11 +19,11 @@ mirrors:
   # commitizen-tools/commitizen
   commitizen-tools/commitizen:
     category: commons
-    ref: v4.20.6
+    ref: v4.21.2
     license: MIT
     pins:
-      commitizen: commitizen==4.20.6
-      commitizen-branch: commitizen==4.20.6
+      commitizen: commitizen==4.21.2
+      commitizen-branch: commitizen==4.21.2
   # compilerla/conventional-pre-commit
   compilerla/conventional-pre-commit:
     category: commons
@@ -152,22 +152,22 @@ mirrors:
   # bridgecrewio/checkov
   bridgecrewio/checkov:
     category: iac
-    ref: 3.4.15
+    ref: 3.4.20
     license: Apache-2.0
     pins:
-      checkov: [checkov==3.4.15]
-      checkov_diff: [checkov==3.4.15]
-      checkov_secrets: [checkov==3.4.15]
+      checkov: [checkov==3.4.20]
+      checkov_diff: [checkov==3.4.20]
+      checkov_secrets: [checkov==3.4.20]
   # biomejs/pre-commit
   biomejs/pre-commit:
     category: javascript
-    ref: v2.6.11
+    ref: v2.6.12
     license: Apache-2.0 OR MIT
     pins:
-      biome-ci: "@biomejs/biome@2.6.11"
-      biome-check: "@biomejs/biome@2.6.11"
-      biome-format: "@biomejs/biome@2.6.11"
-      biome-lint: "@biomejs/biome@2.6.11"
+      biome-ci: "@biomejs/biome@2.6.12"
+      biome-check: "@biomejs/biome@2.6.12"
+      biome-format: "@biomejs/biome@2.6.12"
+      biome-lint: "@biomejs/biome@2.6.12"
   # pre-commit/mirrors-eslint
   pre-commit/mirrors-eslint:
     category: javascript
@@ -197,7 +197,7 @@ mirrors:
   # lycheeverse/lychee
   lycheeverse/lychee:
     category: markdown
-    ref: lychee-v0.24.2
+    ref: lychee-v0.25.0
     license: Apache-2.0 OR MIT
     drop:
       - id: lychee
@@ -329,9 +329,9 @@ mirrors:
       betterleaks: github.com/betterleaks/betterleaks/v2@v2.0.3
   google/osv-scanner:
     category: commons
-    ref: v2.8.0
+    ref: v2.8.1
     pins:
-      osv-scanner: github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
+      osv-scanner: github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1
     overrides:
       osv-scanner:
         stages: [pre-push, manual]

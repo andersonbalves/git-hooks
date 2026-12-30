@@ -55,20 +55,20 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [astral-sh/ty-pre-commit](https://github.com/astral-sh/ty-pre-commit) | `pre_commit_hooks/python/astral-sh/ty-pre-commit/` | `v1.5.0` (`f9a43c7988c5`) | `Apache-2.0 OR MIT` |
 | [astral-sh/uv-pre-commit](https://github.com/astral-sh/uv-pre-commit) | `pre_commit_hooks/python/astral-sh/uv-pre-commit/` | `0.14.0` (`9c045ec19dc9`) | `Apache-2.0 OR MIT` |
 | [betterleaks/betterleaks](https://github.com/betterleaks/betterleaks) | `pre_commit_hooks/commons/betterleaks/betterleaks/` | `v2.0.3` (`bc75d2b1c15a`) | `MIT` |
-| [biomejs/pre-commit](https://github.com/biomejs/pre-commit) | `pre_commit_hooks/javascript/biomejs/pre-commit/` | `v2.6.11` (`c5af139375d6`) | `Apache-2.0 OR MIT` |
-| [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.15` (`cff67cf32c09`) | `Apache-2.0` |
-| [commitizen-tools/commitizen](https://github.com/commitizen-tools/commitizen) | `pre_commit_hooks/commons/commitizen-tools/commitizen/` | `v4.20.6` (`d404e5f8df91`) | `MIT` |
+| [biomejs/pre-commit](https://github.com/biomejs/pre-commit) | `pre_commit_hooks/javascript/biomejs/pre-commit/` | `v2.6.12` (`99de4085d81a`) | `Apache-2.0 OR MIT` |
+| [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.20` (`3def99d2922c`) | `Apache-2.0` |
+| [commitizen-tools/commitizen](https://github.com/commitizen-tools/commitizen) | `pre_commit_hooks/commons/commitizen-tools/commitizen/` | `v4.21.2` (`592d19e7655e`) | `MIT` |
 | [compilerla/conventional-pre-commit](https://github.com/compilerla/conventional-pre-commit) | `pre_commit_hooks/commons/compilerla/conventional-pre-commit/` | `v4.5.0` (`33b50eb042be`) | `Apache-2.0` |
 | [crate-ci/typos](https://github.com/crate-ci/typos) | `pre_commit_hooks/commons/crate-ci/typos/` | `v1.53.0` (`530a344fe896`) | `Apache-2.0 OR MIT` |
 | [DavidAnson/markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) | `pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2/` | `v0.25.0` (`f9ea9a3fc0aa`) | `MIT` |
 | [EmbarkStudios/cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | `pre_commit_hooks/rust/EmbarkStudios/cargo-deny/` | `0.22.3` (`ad2e4bfa0993`) | `Apache-2.0 OR MIT` |
 | [executablebooks/mdformat](https://github.com/executablebooks/mdformat) | `pre_commit_hooks/markdown/executablebooks/mdformat/` | `1.0.0` (`82912cdaea4f`) | `MIT` |
 | [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | `pre_commit_hooks/commons/gitleaks/gitleaks/` | `v8.30.1` (`83d9cd684c87`) | `MIT` |
-| [google/osv-scanner](https://github.com/google/osv-scanner) | `pre_commit_hooks/commons/google/osv-scanner/` | `v2.8.0` (`5c1b03db0f3b`) | `Apache-2.0` |
+| [google/osv-scanner](https://github.com/google/osv-scanner) | `pre_commit_hooks/commons/google/osv-scanner/` | `v2.8.1` (`1ee9155198d8`) | `Apache-2.0` |
 | [google/yamlfmt](https://github.com/google/yamlfmt) | `pre_commit_hooks/config/google/yamlfmt/` | `v0.21.0` (`21ca5323a9c8`) | `Apache-2.0` |
 | [jendrikseipp/vulture](https://github.com/jendrikseipp/vulture) | `pre_commit_hooks/python/jendrikseipp/vulture/` | `v2.16` (`b0f67ba00446`) | `MIT` |
 | [kynan/nbstripout](https://github.com/kynan/nbstripout) | `pre_commit_hooks/notebooks/kynan/nbstripout/` | `0.9.2` (`512fa4ac6e46`) | `MIT` |
-| [lycheeverse/lychee](https://github.com/lycheeverse/lychee) | `pre_commit_hooks/markdown/lycheeverse/lychee/` | `lychee-v0.24.2` (`2bba271688c1`) | `Apache-2.0 OR MIT` |
+| [lycheeverse/lychee](https://github.com/lycheeverse/lychee) | `pre_commit_hooks/markdown/lycheeverse/lychee/` | `lychee-v0.25.0` (`b11605dbfbbf`) | `Apache-2.0 OR MIT` |
 | [nbQA-dev/nbQA](https://github.com/nbQA-dev/nbQA) | `pre_commit_hooks/notebooks/nbQA-dev/nbQA/` | `1.10.0` (`32aa5f28a7ce`) | `MIT` |
 | [pre-commit/mirrors-eslint](https://github.com/pre-commit/mirrors-eslint) | `pre_commit_hooks/javascript/pre-commit/mirrors-eslint/` | `v10.17.0` (`918ba831e73a`) | `MIT` |
 | [pre-commit/mirrors-mypy](https://github.com/pre-commit/mirrors-mypy) | `pre_commit_hooks/python/pre-commit/mirrors-mypy/` | `v2.5.0` (`437281878831`) | `MIT` |
