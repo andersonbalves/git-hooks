@@ -8,7 +8,7 @@ Runs in two pre-commit stages without ever invoking ``harness-tui``:
   - catalog source commits cannot mix unrelated repository tooling files;
   - generated catalog outputs cannot be edited directly unless accompanied by
     either a single catalog source unit or generator/config changes
-    (``cli-node/`` or ``catalog.yaml``);
+    (``cli-node/``, ``catalog.yaml`` or the global settings of ``mirrors.yaml``);
   - ``CHANGELOG.md`` must be committed on its own.
 * ``--stage commit-msg`` validates both the staged boundaries and the commit
   subject line against the canonical catalog and release templates.
@@ -93,7 +93,8 @@ def _git_text(repo: Path, *args: str) -> str | None:
 
 def staged_paths(repo: Path) -> list[str]:
     """Paths currently staged in the Git index relative to ``repo``."""
-    raw = _git_bytes(repo, "diff", "--cached", "--name-only", "-z")
+    # A detected rename would list only its destination and hide the unit it left.
+    raw = _git_bytes(repo, "diff", "--cached", "--name-only", "--no-renames", "-z")
     if not raw:
         return []
     return [entry.decode("utf-8", errors="replace") for entry in raw.split(b"\x00") if entry]
@@ -499,8 +500,8 @@ def validate_boundaries(cls: Classification) -> list[str]:
         sample = ", ".join(sorted(cls.derived)[:5])
         errors.append(
             f"generated catalog outputs ({sample}) cannot be modified directly without "
-            "a catalog source change or a generator/config (`cli-node/` or `catalog.yaml`) "
-            "change."
+            "a catalog source change or a generator/config (`cli-node/`, `catalog.yaml` or "
+            "`mirrors.yaml` global settings) change."
         )
 
     return errors

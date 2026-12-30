@@ -1,130 +1,156 @@
 # git-hooks
 
-Internal catalog of Git hooks, run with [prek](https://prek.j178.dev). Built
-for an environment where public repositories cannot be cloned, packages come
-from internal mirrors, and machines run Windows, Linux and macOS.
+A catalog of Git hooks that other repositories import as a single hook
+repository, run with [prek](https://prek.j178.dev). It is built for
+environments where public repositories cannot be cloned, packages come from
+internal mirrors, and machines run Windows, Linux and macOS.
 
-Other repositories import it as a single hook repository:
+- **Using the hooks in your repository:** [Quick start](#quick-start)
+- **Finding a hook:** [docs/HOOKS.md](docs/HOOKS.md)
+- **Updating or adding hooks here:** [Maintaining the catalog](#maintaining-the-catalog)
 
-```yaml
-repos:
-  - repo: https://github.example.com/<your-org>/git-hooks
-    rev: vYYYY.MM.DD.N       # a CalVer release tag of this repository
-    hooks:
-      - id: trailing-whitespace
-      - id: ruff-check
-      - id: gitleaks
-```
+## Quick start
 
-The manifest keeps the pre-commit format, so repositories that still use
-[pre-commit](https://pre-commit.com) can import it too.
+1. Create `.pre-commit-config.yaml` in your repository:
 
-In prek, take the basic hygiene hooks (`trailing-whitespace`, `check-yaml`,
-...) from `repo: builtin` instead: they are native and install nothing.
+   ```yaml
+   default_stages: [pre-commit]
 
-Every tool version is pinned here; consumers override anything they need
-(overrides replace manifest values — see docs/HOOKS.md). The full catalog is
-generated in [`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml) and documented
-in [docs/HOOKS.md](docs/HOOKS.md).
+   repos:
+     - repo: builtin              # native to prek, installs nothing
+       hooks:
+         - id: trailing-whitespace
+         - id: end-of-file-fixer
+         - id: check-yaml
 
-## Layout
+     - repo: https://github.example.com/<your-org>/git-hooks
+       rev: vYYYY.MM.DD.N         # a release tag of this repository
+       hooks:
+         - id: gitleaks
+         - id: ruff-check
+   ```
 
-```
-mirrors.yaml                              the hand-maintained mirror catalog
-profiles.yaml                             recommended hooks per language and strictness
-pre_commit_hooks/<category>/originals/    hooks authored here (proprietary)
-pre_commit_hooks/<category>/<org>/<repo>/ verbatim upstream mirrors + sync.lock.yaml + README
-cli-node/                                 harness-tui: the Node tooling (manifest, locks, TUI)
-runners/                                  the Python package behind the hooks
-tests/                                    pytest suite of runners and tooling
-docs/                                     HOOKS, REGISTRIES, COVERAGE, BACKLOG
-```
+2. Install the Git hooks and run them once on everything:
 
-Categories: `commons`, `python`, `javascript`, `golang`, `rust`, `config`
-(json/yaml/toml/xml/ini/properties/CI), `markdown`, `html`, `shell`,
-`docker`, `sql`, `notebooks`, `iac`.
+   ```bash
+   prek install
+   prek run --all-files
+   ```
 
-## Which hooks to pick
+Each hook needs its language's runtime (Python, Node, Go, ...) on the machine.
+Behind a corporate mirror, read [docs/REGISTRIES.md](docs/REGISTRIES.md) first.
 
-[`profiles.yaml`](profiles.yaml) recommends hooks for `base`, `python`,
-`node`, `go`, `rust`, `maven`, `gradle` (Java and Kotlin) and `dotnet` at
-three levels: `light`, `default` and `strict`. Combine `base` with the
-languages of the repository; the file's header says
-how to turn that into a prek config, and `ask` lists what to settle with the
-owner first.
+Tool versions are pinned here. You can override any hook property, but an
+override **replaces** the catalog's value: when changing `args`, repeat the
+defaults you want to keep.
 
-## How the catalog works
+**Using [pre-commit](https://pre-commit.com) instead of prek?** The catalog
+works there too, but `repo: builtin` does not: take the hygiene hooks from this
+repository as well.
 
-Every mirror directory is a byte-exact copy of the upstream
-`.pre-commit-hooks.yaml` and license files, checksummed in `sync.lock.yaml`.
-The catalog of mirrors lives in [`mirrors.yaml`](mirrors.yaml); the tool
-[`harness-tui`](cli-node/) maintains everything:
+### Which hooks to pick
 
-```bash
-npm ci --prefix cli-node                      # once, and after its lock file changes
-node cli-node/bin/harness-tui.mjs list        # mirrors and their sync state
-node cli-node/bin/harness-tui.mjs verify      # rules + checksums + generated files (offline)
-node cli-node/bin/harness-tui.mjs build       # consolidate sources -> manifest + docs
-node cli-node/bin/harness-tui.mjs bump <org>/<repo>   # branch feat/YYYYMMDD, bump, rebuild, commit
-node cli-node/bin/harness-tui.mjs commit      # build, verify and commit an originals/pins edit
-node cli-node/bin/harness-tui.mjs pr          # push feat/* and open/update PR to main
-node cli-node/bin/harness-tui.mjs release     # merge PR, update CHANGELOG.md, tag CalVer + release
-node cli-node/bin/harness-tui.mjs             # the TUI
-```
+[`profiles.yaml`](profiles.yaml) recommends hooks per stack. Combine `base` with
+the languages of your repository (`python`, `node`, `go`, `rust`, `maven`,
+`gradle`, `dotnet`) and pick one level:
 
-With [Task](https://taskfile.dev) installed, `task` opens the interface and
-`task <command> -- <arguments>` runs any command, installing the packages first
-when needed.
+| Level | What you get |
+| :--- | :--- |
+| `light` | hygiene, secrets and formatting |
+| `default` | `light` + linting, commit messages, and tests on push |
+| `strict` | `default` + types, coverage thresholds, vulnerable dependencies, and no direct push to the main branch |
 
-The full reference for the tool — installing, every command, the interface,
-themes and troubleshooting — is in
-[`cli-node/README.md`](cli-node/README.md).
+It is a recipe to copy from, not a config you can reference. The file's header
+explains how to assemble it, and `ask` lists what to settle with the
+repository's owner.
 
-`mirrors.yaml` states the intent per mirror: upstream, category, `ref`
-(omitting it follows `default_ref`), license override, `pins`, `drop` and
-`overrides`. What that intent resolved to on the last sync lives in each
-mirror's `sync.lock.yaml` (commit, checksums, detected license) and is
-written only by `harness-tui sync`. The generated root manifest carries a
-provenance banner per source; `THIRD_PARTY_NOTICES.md` aggregates the
-license texts.
+## Documentation
 
-Policies enforced by `harness-tui verify` (the pre-commit gate):
+| Document | Read it to |
+| :--- | :--- |
+| [docs/HOOKS.md](docs/HOOKS.md) | look up every hook: id, language, stages and default command |
+| [docs/REGISTRIES.md](docs/REGISTRIES.md) | see the runtimes hooks need and point them at internal mirrors |
+| [docs/COVERAGE.md](docs/COVERAGE.md) | set up tests and coverage per stack |
+| [cli-node/README.md](cli-node/README.md) | use `harness-tui`, the tool that maintains the catalog |
+| [docs/BACKLOG.md](docs/BACKLOG.md) | see known gaps and deferred work |
+| [CHANGELOG.md](CHANGELOG.md) | see what changed in each release |
 
-- mirrored files must match the recorded checksums (verbatim, never edited);
-- mirrors need an identified permissive license — strong copyleft (GPL/AGPL/
-  LGPL) or no-license upstreams become hooks in `originals/` instead;
-- duplicate hook ids fail the build (pre-commit silently keeps the last);
-- every hook that installs an environment must install exactly pinned
-  dependencies; `language: docker`/`script` hooks cannot be mirrored;
-- the independent Python commit guard (`catalog-commit-guard` /
-  `catalog-commit-msg`) enforces at most one mirror or `originals` category per
-  commit and standardized commit messages without invoking `harness-tui`.
+## Maintaining the catalog
 
-## Maintaining
+### Setup
+
+Needs Node 24+, Python 3.11+ and [uv](https://docs.astral.sh/uv/). Commands that
+talk to GitHub also need an authenticated `gh`.
 
 ```bash
 uv sync --extra dev                   # or: poetry install --extras dev
 npm ci --prefix cli-node              # harness-tui, used by the gates
-uv run pytest                         # the runners' own tests
 uv run prek install                   # the Git hooks of this clone
-uv run prek run --all-files           # this repo's own gates (dogfood)
 ```
 
-The pre-commit gate `catalog-build-check` runs `harness-tui verify` with Node
-(24 or newer), so `cli-node/` must have its packages installed.
+### Everyday commands
 
-Update a mirror: run `harness-tui bump <org>/<repo>` (or press `ctrl-b` in the
-TUI) — it ensures a `feat/YYYYMMDD` branch, bumps `ref` and tracked `pins` in
-`mirrors.yaml`, syncs verbatim files, rebuilds outputs, verifies the catalog,
-and creates a standardized commit. For `originals/` edits or manual `pins`
-adjustments, finish with `harness-tui commit`. Finalize a work branch into a PR
-with `harness-tui pr`, and cut a CalVer `vYYYY.MM.DD.N` release with
-`harness-tui release`. When replicating to another GitHub Enterprise org, edit
-`catalog.yaml` (`owner`, `repository_url`) and set `github_mirror_url` in
-`mirrors.yaml`.
+With [Task](https://taskfile.dev), `task` alone opens the interface, and
+arguments go after `--`:
+
+```bash
+task list                       # mirrors and their sync state
+task check                      # which mirrors have updates upstream
+task bump -- <org>/<repo>       # update one mirror and commit it
+task commit                     # build, verify and commit an originals/pins edit
+task pr                         # push the branch and open or update its PR
+task release                    # merge the PR, update the changelog, tag and publish
+```
+
+Without Task, run `node cli-node/bin/harness-tui.mjs <command>`. Commits go to a
+`feat/YYYYMMDD` branch, one mirror or `originals` category each.
+
+Before pushing:
+
+```bash
+uv run pytest                   # runners and catalog tests
+task test                       # typecheck and tests of cli-node/
+uv run prek run --all-files     # this repository's own gates
+```
+
+### How it works
+
+Hooks come from two places: **mirrors**, byte-exact copies of an upstream's
+`.pre-commit-hooks.yaml` and license files, and **originals**, written here.
+`harness-tui` combines both into the root
+[`.pre-commit-hooks.yaml`](.pre-commit-hooks.yaml), the file consumers read.
+
+| Path | Contents | Edit by hand? |
+| :--- | :--- | :--- |
+| `mirrors.yaml` | each mirror's upstream, `ref`, `pins`, `drop` and `overrides` | yes |
+| `profiles.yaml` | recommended hooks | yes |
+| `catalog.yaml` | owner and URL of this repository | yes |
+| `pre_commit_hooks/<category>/originals/` | hooks written here | yes |
+| `runners/`, `tests/` | the Python package behind the hooks, and its tests | yes |
+| `cli-node/` | `harness-tui` | yes |
+| `pre_commit_hooks/<category>/<org>/<repo>/` | a mirror, with its `sync.lock.yaml` | no: `bump` or `sync` |
+| `.pre-commit-hooks.yaml`, `docs/HOOKS.md`, `THIRD_PARTY_NOTICES.md` | generated files | no: `build` |
+
+### Policies
+
+The pre-commit gate runs `harness-tui verify`, which rejects:
+
+- mirrored files that differ from their recorded checksums;
+- mirrors without an identified license or under strong copyleft (GPL, AGPL,
+  LGPL): write those as hooks in `originals/` instead;
+- duplicate hook ids, because pre-commit silently keeps the last one;
+- hooks that install dependencies without exact pins, and mirrored hooks with
+  `language: docker` or `script`.
+
+A separate guard, `runners/catalog_commit_guard.py`, enforces the commit
+boundaries and the commit message format.
+
+### Replicating to another organization
+
+Set `owner` and `repository_url` in `catalog.yaml` and `github_mirror_url` in
+`mirrors.yaml`, then run `task build`.
 
 ## License
 
-MIT for everything authored here. Mirrored files remain under their upstream
-licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the
-per-mirror `README.md`/`sync.lock.yaml`.
+MIT for everything written here. Mirrored files keep their upstream licenses:
+see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

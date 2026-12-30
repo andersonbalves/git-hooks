@@ -47,7 +47,7 @@ When `ctrl-b` is triggered on a mirror in the TUI, the interface SHALL automatic
 - **THEN** the TUI opens the tag picker so the user can select an alternate upstream ref and return to its preview
 
 ### Requirement: Automatic work branch management for catalog commits
-Before creating any catalog commit, the CLI and TUI MUST ensure HEAD is on a `feat/*` branch—creating and switching to `feat/YYYYMMDD` from `main` when currently on `main`, reusing the active branch when already on `feat/*`, and aborting one-shot mutations if the working tree has uncommitted changes beforehand.
+Before creating any catalog commit, the CLI and TUI MUST ensure HEAD is on a `feat/*` branch—creating and switching to `feat/YYYYMMDD` from `main` when currently on `main`, reusing the active branch when already on `feat/*`, and aborting one-shot mutations if the working tree has uncommitted changes beforehand. The one exception is `edit`, which SHALL accept pending changes that belong only to the mirror being edited, so that it can finish a deferred `add` or `bump`.
 
 #### Scenario: Starting a bump from clean main
 - **WHEN** the user confirms a mirror bump while on a clean `main` branch on `2026-12-02`
@@ -66,8 +66,16 @@ Before creating any catalog commit, the CLI and TUI MUST ensure HEAD is on a `fe
 - **THEN** the tool keeps `feat/20261201` active and appends the new atomic commit to that branch
 
 #### Scenario: One-shot mutation blocked by dirty working tree
-- **WHEN** the user triggers a one-shot mutation (`bump`, `remove`, `enable`, `disable`, `edit`, or `toggle`) with pre-existing uncommitted changes
+- **WHEN** the user triggers a one-shot mutation (`bump`, `add`, `remove`, `enable`, `disable`, or `toggle`) with pre-existing uncommitted changes
 - **THEN** the tool aborts before modifying files and instructs committing with `harness-tui commit` or cleaning the working tree first
+
+#### Scenario: Editing the mirror that has the pending changes
+- **WHEN** the user edits a mirror and every uncommitted change belongs to that same mirror
+- **THEN** the tool applies the edit and commits it together with the pending changes
+
+#### Scenario: Editing a mirror while another unit is pending
+- **WHEN** the user edits a mirror and the uncommitted changes belong to another catalog unit or to unrelated files
+- **THEN** the tool aborts before modifying files
 
 ### Requirement: Standardized commits across one-shot and two-step mutations
 One-shot mutations (`bump`, `add` when pins pass verification, `remove`, `enable`, `disable`, `edit`, and hook `toggle`) MUST automatically rebuild, verify, and commit with the standardized message, while two-step edits (`originals` hooks/runners or manual `pins` edits) SHALL be committed via `harness-tui commit` (headless and TUI palette).
@@ -120,6 +128,10 @@ The `Finalize branch` command palette action and `harness-tui pr` subcommand SHA
 #### Scenario: Conflicting PR blocked from release
 - **WHEN** the user selects an open PR whose GitHub mergeability state indicates conflicts with `main`
 - **THEN** the tool aborts before pushing a changelog commit or merging and reports the conflict
+
+#### Scenario: Mergeability not known yet
+- **WHEN** GitHub has not finished computing whether the selected PR conflicts with `main`
+- **THEN** the tool asks again a limited number of times and, if the answer is still unknown, aborts before pushing a changelog commit or merging
 
 #### Scenario: Local PR branch has unpushed commits
 - **WHEN** the user confirms a release and the local PR branch has commits that are not on `origin`

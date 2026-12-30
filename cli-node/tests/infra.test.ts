@@ -185,6 +185,13 @@ test('git manages work branches, commits, pushes and undo', async () => {
   expect(await git.recentMainCommits(work)).toMatchObject([{subject: 'chore: initial'}]);
 });
 
+test('a staged rename lists both of its paths', async () => {
+  const {work} = await repository();
+  await git.git(work, ['config', 'diff.renames', 'true']);
+  await git.git(work, ['mv', 'mirrors.yaml', 'moved.yaml']);
+  expect(await git.changedFiles(work)).toEqual(['mirrors.yaml', 'moved.yaml']);
+});
+
 test('checking out a PR branch never discards unpushed commits', async () => {
   const {work} = await repository();
   await git.ensureWorkBranch(work, BRANCH);

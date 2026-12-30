@@ -186,6 +186,26 @@ def test_two_mirrors_modified_in_mirrors_yaml_only_rejected(
     assert "2 units are staged" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    ("source", "named"),
+    [
+        ("pre_commit_hooks/commons/gitleaks/gitleaks/LICENSE", "mirror:gitleaks/gitleaks"),
+        ("docs/tool.md", "docs/tool.md"),
+    ],
+)
+def test_renaming_a_file_into_a_mirror_rejected(
+    sample_repo: Path, capsys: pytest.CaptureFixture[str], source: str, named: str
+) -> None:
+    (sample_repo / source).write_text("one\ntwo\nthree\nfour\n", encoding="utf-8")
+    _git(sample_repo, "add", ".")
+    _git(sample_repo, "commit", "-q", "-m", "file to move")
+    _git(sample_repo, "config", "diff.renames", "true")
+    _git(sample_repo, "mv", source, "pre_commit_hooks/python/astral-sh/ruff-pre-commit/LICENSE")
+
+    assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 1
+    assert named in capsys.readouterr().err
+
+
 def test_mixing_mirror_and_originals_rejected(
     sample_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -234,6 +254,15 @@ def test_generator_change_rebuilding_all_mirror_readmes_allowed(
     assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 0
     msg = _msg_file(tmp_path, "feat(cli): update mirror README layout")
     assert guard.main(["--stage", "commit-msg", "--repo", str(sample_repo), msg]) == 0
+
+
+def test_global_mirror_settings_allow_rebuilt_outputs(sample_repo: Path) -> None:
+    manifest = sample_repo / "mirrors.yaml"
+    manifest.write_text(f"default_ref: main\n{manifest.read_text()}", encoding="utf-8")
+    (sample_repo / "docs/HOOKS.md").write_text("# rebuilt\n", encoding="utf-8")
+    _git(sample_repo, "add", ".")
+
+    assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 0
 
 
 def test_manual_edit_to_generated_output_without_source_or_cli_rejected(

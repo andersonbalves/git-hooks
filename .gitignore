@@ -19,3 +19,6 @@ build/
 
 # Installed packages of the Node CLI
 /cli-node/node_modules/
+
+# Local symlink to .agents/skills, for Claude Code
+/.claude/skills

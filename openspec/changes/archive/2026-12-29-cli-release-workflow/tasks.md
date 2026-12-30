@@ -1,5 +1,12 @@
 # Tasks
 
+> **Update (Node port).** This change was first built in Rust under `cli/`. Commit
+> `027878c` replaced that tool with the Node version in `cli-node/`, which keeps the
+> same layers and behavior. The Rust paths and `cargo` commands below are historical:
+> read `cli/src/<layer>/<file>.rs` as the matching module in `cli-node/src/<layer>/`,
+> `cli/` in the guard rules as `cli-node/`, and `cargo test` as `task test`.
+> The specs describe the current behavior.
+
 ## 1. Python Catalog Commit Guard
 
 - [x] 1.1 Implement `runners/catalog_commit_guard.py` (`--stage pre-commit` and `--stage commit-msg`) using pure Python stdlib to enforce single-unit isolation (`mirror:<org>/<repo>` or `originals:<cat>`), protect generated outputs unless `cli/` or `catalog.yaml` is staged, and validate catalog/release commit messages; verify with unit tests via `uv run pytest tests/test_catalog_commit_guard.py`.
