@@ -1,0 +1,34 @@
+# Shortcuts for harness-tui, run with Task (https://taskfile.dev).
+#
+#   task                              the interface
+#   task verify                       any command of the tool
+#   task bump -- ruff-pre-commit      arguments go after `--`
+version: "3"
+
+silent: true
+
+tasks:
+  default:
+    desc: Open the interface
+    deps: [install]
+    interactive: true
+    cmd: node cli-node/bin/harness-tui.mjs {{.CLI_ARGS}}
+
+  install:
+    desc: Install the packages of cli-node (runs by itself when they are outdated)
+    cmd: npm ci --prefix cli-node
+    status:
+      - test cli-node/node_modules/.package-lock.json -nt cli-node/package-lock.json
+
+  test:
+    desc: Typecheck and test cli-node
+    deps: [install]
+    cmds:
+      - npm --prefix cli-node run typecheck
+      - npm --prefix cli-node test
+
+  "*":
+    desc: Run a harness-tui command, as in `task list` or `task bump -- ruff-pre-commit`
+    deps: [install]
+    interactive: true
+    cmd: node cli-node/bin/harness-tui.mjs {{index .MATCH 0}} {{.CLI_ARGS}}

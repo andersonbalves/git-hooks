@@ -72,6 +72,10 @@ node cli-node/bin/harness-tui.mjs release     # merge PR, update CHANGELOG.md, t
 node cli-node/bin/harness-tui.mjs             # the TUI
 ```
 
+With [Task](https://taskfile.dev) installed, `task` opens the interface and
+`task <command> -- <arguments>` runs any command, installing the packages first
+when needed.
+
 The full reference for the tool — installing, every command, the interface,
 themes and troubleshooting — is in
 [`cli-node/README.md`](cli-node/README.md).
