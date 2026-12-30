@@ -81,6 +81,8 @@ export function parseCatalog(text: string): HooksCatalog {
 
 const RELEASE = /^v(\d{4})\.(\d{2})\.(\d{2})\.(\d+)$/;
 
+export const isRelease = (revision: string): boolean => RELEASE.test(revision);
+
 /** Orders release tags by their numbers, so that `.10` comes after `.3`. */
 export function compareReleases(a: string, b: string): number {
   const [left, right] = [a, b].map(tag => RELEASE.exec(tag)?.slice(1).map(Number) ?? []);
@@ -89,7 +91,7 @@ export function compareReleases(a: string, b: string): number {
 }
 
 export function newestRelease(tags: string[]): string | undefined {
-  return tags.filter(tag => RELEASE.test(tag)).sort(compareReleases).at(-1);
+  return tags.filter(isRelease).sort(compareReleases).at(-1);
 }
 
 /** The ids closest to a misspelled one. */

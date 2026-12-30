@@ -32,12 +32,20 @@ When a newer release exists, the hooks screen SHALL offer the update in one line
 - **WHEN** the user edits hooks without accepting the update
 - **THEN** the configured release does not change
 
+#### Scenario: Configured at a commit
+- **WHEN** the configuration uses a commit id, which has no order among the releases
+- **THEN** the interface offers no update, and `update` still moves to the newest release when asked
+
 ### Requirement: Hooks that no longer exist
 When a configured hook is missing from the target release, the CLI SHALL name it and require a decision before writing.
 
 #### Scenario: In the interface
 - **WHEN** the target release has no `bar` and the configuration uses it
 - **THEN** the user chooses between removing `bar` and cancelling the update
+
+#### Scenario: Update cancelled
+- **WHEN** the user cancels and the target release also changes recommendations
+- **THEN** the selection and every setting stay as they were
 
 #### Scenario: From the command line
 - **WHEN** `update --yes` finds a missing hook without `--drop-missing`
@@ -74,3 +82,7 @@ The update SHALL list the hooks whose tool version the user fixed, with the vers
 #### Scenario: Ruff behind the catalog
 - **WHEN** `ruff-check` is fixed at an older version than the target release uses
 - **THEN** the update shows both versions and keeps the fixed one
+
+#### Scenario: Update accepted in the interface
+- **WHEN** the update keeps fixed versions or adjusted hooks
+- **THEN** the review lists all of them before anything is written

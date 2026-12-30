@@ -7,7 +7,7 @@ import {isConfigured, openQuestions, planChanges, relevantCategories, selectedOf
 import {dropMissing, planUpdate, type Update} from '../app/update.ts';
 import {type Definition, type HooksCatalog, keyOf, type Level, LEVELS} from '../domain/catalog.ts';
 import {messageOf} from '../domain/errors.ts';
-import {changeLevel, type Choice, describe, isAdjusted, labelOf, mainStage, nameOf, type Project, recommendationOf} from '../domain/project.ts';
+import {changeLevel, type Choice, describe, fitted, isAdjusted, labelOf, mainStage, nameOf, type Project, recommendationOf} from '../domain/project.ts';
 import {
   argsOf,
   coverageStack,
@@ -92,6 +92,8 @@ export class Wizard {
   /** Something to tell on the current screen. */
   notice = '';
   onChange = () => {};
+  /** What an accepted update kept, for the review. */
+  #notes: string[] = [];
   readonly #screens: Screen[];
 
   constructor(setup: Setup, offer?: Release) {
@@ -258,7 +260,7 @@ export class Wizard {
   #select(screen: Screen & {kind: 'hooks'}, row: Row): void {
     if (row.kind === 'category') Object.assign(screen, {category: row.name, cursor: 0});
     else if (row.kind === 'choice') row.choice.selected = !row.choice.selected;
-    else screen.project.choices.push({source: 'catalog', hook: {id: row.definition.id}, selected: true});
+    else screen.project.choices.push({source: 'catalog', hook: fitted(screen.project, {id: row.definition.id}), selected: true});
   }
 
   #update(): void {
@@ -272,7 +274,8 @@ export class Wizard {
     this.setup = update.setup;
     this.offer = undefined;
     this.#screens.splice(0, this.#screens.length, this.#main());
-    this.notice = [`now at ${update.rev}, not written yet`, ...update.notes].join('; ');
+    this.#notes = update.notes;
+    this.notice = `now at ${update.rev}, not written yet${update.notes.length > 0 ? '; the review lists what was kept as you had it' : ''}`;
   }
 
   async #review(): Promise<void> {
@@ -282,6 +285,7 @@ export class Wizard {
       if (items.length > 0) lines.push({text: title, bold: true}, ...items.map(text => ({text: `  - ${text}`, wrap: true})), {text: ''});
     };
     if (changes.length > 0) {
+      list('Notes about the update', this.#notes);
       list('Missing on this machine', await missingTools(this.setup));
       list('To settle with the owner of the repository', openQuestions(this.setup));
     } else lines.push({text: 'Nothing to change.'});

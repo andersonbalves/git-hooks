@@ -29,7 +29,7 @@ See `proposal.md` for the motivation. What shapes the approach:
 ## Decisions
 
 ### 1. Separate package, same stack
-`cli-setup/` has its own `package.json`, lockfile, `tsconfig.json` and tests, with commander, ink, react, tsx and yaml at the versions `cli-node/` uses, plus `@decimalturn/toml-patch`, and the same layers (`domain`, `infra`, `app`, `headless`, `tui`). It imports nothing from `cli-node/`. The bin is a launcher that runs the TypeScript sources through tsx.
+`cli-setup/` has its own `package.json`, lockfile, `tsconfig.json` and tests, with commander, ink, react, tsx and yaml at the versions `cli-node/` uses, plus `@decimalturn/toml-patch`, and the same layers (`domain`, `infra`, `app`, `tui`), except that the commands fit in `main.ts` and `ui.ts` and need no `headless/`. It imports nothing from `cli-node/`. The bin is a launcher that runs the TypeScript sources through tsx.
 
 *Alternative:* a second entry point in `cli-node/`. Less code, but it ties two products that may be split.
 
@@ -94,7 +94,7 @@ A hook's text is its `summary`, else the upstream description. `{}` stands for t
 *Alternative:* one hand-written file listing all hooks. It repeats the manifest 209 times and collides with the commit guard on every bump that adds a hook.
 
 ### 4. Stages
-The suggested stage is the profile entry's `stages`, else the manifest's, else `pre-commit`. Alternatives come only from `hooks.<key>.stages`; without it the stage is fixed. Choosing one writes `stages: [<choice>]`, plus `manual` when the manifest declares it. `default_install_hook_types` gains the types a selection needs and never loses any.
+The suggested stage is the profile entry's `stages`, else the manifest's, else `pre-commit`. The stage in effect of a configured hook also considers the `default_stages` of its file, so a hook added where that is not `pre-commit` gets `stages` of its own. Alternatives come only from `hooks.<key>.stages`; without it the stage is fixed. Choosing one writes `stages: [<choice>]`, plus `manual` when the manifest declares it. `default_install_hook_types` gains the types a selection needs and never loses any.
 
 *Alternative:* offering every stage with a warning. Rejected because the failure is silent: the hook passes without checking anything.
 
@@ -108,7 +108,7 @@ Both parse the result back and compare it with the intended model, ignoring key 
 New files are `prek.toml`, as `prek init` does; `init --format yaml` creates `.pre-commit-config.yaml`. With both present, the CLI follows `prek` and edits the TOML one.
 
 ### 6. No state besides the configuration
-Adjusted means different from the recommendation at the configured release. New suggestions are the difference between two releases' profiles. A level change replaces profile entries and carries the user's differences over. No state file or marker comment is needed.
+Adjusted means different from the recommendation at the configured release. New suggestions are the difference between two releases' profiles. A commit id has no order among releases, so the interface offers no update from one. A level change replaces profile entries and carries the user's differences over. No state file or marker comment is needed.
 
 ### 7. Own update instead of calling `prek update`
 Resolving missing hooks and changed recommendations must happen in the same write as `rev`. The CLI uses `prek` only for `--version`, `validate-config` on the result when available, and `install`.

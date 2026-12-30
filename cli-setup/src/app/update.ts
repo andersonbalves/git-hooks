@@ -1,6 +1,6 @@
 // Moving every configuration to another release of the catalog.
-import {compareReleases, type HooksCatalog, keyOf} from '../domain/catalog.ts';
-import {type Choice, fitted, labelOf, listRecommended, nameOf, type Project, recommended, sameHook, variantsOf} from '../domain/project.ts';
+import {compareReleases, type HooksCatalog, isRelease, keyOf} from '../domain/catalog.ts';
+import {type Choice, fitted, isRecommendation, labelOf, listRecommended, nameOf, type Project, recommended, sameHook, variantsOf} from '../domain/project.ts';
 import {toolOf} from '../domain/settings.ts';
 import {isConfigured, isUnknown, reopen, type Setup} from './setup.ts';
 
@@ -20,11 +20,11 @@ export function isBehind(setup: Setup, rev: string): boolean {
   return setup.projects.some(project => isConfigured(setup, project) && project.rev !== rev);
 }
 
-/** The newest release, when some configuration is at an older one. */
+/** The newest release, when some configuration is at an older one. A commit has no order among releases. */
 export async function newerRelease(setup: Setup): Promise<string | undefined> {
   const newest = await setup.source.newest();
   if (newest === undefined) return undefined;
-  const isOlder = ({rev}: Project) => compareReleases(rev, newest) < 0;
+  const isOlder = ({rev}: Project) => isRelease(rev) && compareReleases(rev, newest) < 0;
   return setup.projects.some(project => isConfigured(setup, project) && isOlder(project)) ? newest : undefined;
 }
 
@@ -70,11 +70,11 @@ export function planUpdate(setup: Setup, rev: string, catalog: HooksCatalog): Up
 function follow(old: Project, project: Project, choice: Choice, note: (text: string) => void): void {
   const key = keyOf(choice.hook);
   const before = variantsOf(old, key);
-  const same = before.findLast(item => sameHook(old, choice.hook, item.hook));
+  const same = before.findLast(item => isRecommendation(old, choice.hook, item.hook));
   const after = variantsOf(project, key);
   if (same) {
     const next = after.find(item => item.level === same.level);
-    if (next && !sameHook(project, choice.hook, next.hook)) choice.hook = fitted(project, next.hook);
+    if (next && !isRecommendation(project, choice.hook, next.hook)) choice.hook = fitted(project, next.hook);
     return;
   }
   const changed = after.find(item => before.some(({level, hook}) => level === item.level && !sameHook(project, hook, item.hook)));

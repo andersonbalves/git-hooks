@@ -6,7 +6,7 @@ import {type Choice, coverageIn, definitionOf, fitted, mainStage, type Project, 
 
 /** The stages to choose from, the suggested one first; one means it is fixed. */
 export function stageOptions(project: Project, hook: Hook): string[] {
-  const suggested = mainStage(project, suggestionFor(project, hook));
+  const suggested = mainStage(project, fitted(project, suggestionFor(project, hook)));
   const facts = recommendationOf(project, keyOf(hook)) ?? definitionOf(project, hook);
   return [...new Set([suggested, ...(facts?.approved_stages ?? [])])];
 }

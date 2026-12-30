@@ -1,10 +1,11 @@
+import {rmSync} from 'node:fs';
 import {stripVTControlCharacters} from 'node:util';
 import {renderToString} from 'ink';
 import {beforeEach, describe, expect, test, vi} from 'vitest';
 import {planChanges, type Setup} from '../src/app/setup.ts';
 import {newerRelease} from '../src/app/update.ts';
 import {parseCatalog} from '../src/domain/catalog.ts';
-import {Frame} from '../src/tui/run.tsx';
+import {Frame, openWizard} from '../src/tui/run.tsx';
 import {Wizard} from '../src/tui/wizard.ts';
 import {catalogRepository, changedCatalog, cli, onlyPrograms, release, repository, setupOf, writeTree} from './support.ts';
 
@@ -220,6 +221,11 @@ describe('a configured repository', () => {
     const base = file.profiles[0];
     base.hooks.push({...base.hooks[0], source: 'catalog', summary: 'Finds dead code', hook: {id: 'vulture'}});
   });
+  const NEWER_RUFF = changedCatalog(file => {
+    file.hooks = file.hooks.filter(({id}: {id: string}) => id !== 'hadolint');
+    for (const hook of file.hooks) if (hook.id.startsWith('ruff-')) hook.additional_dependencies = ['ruff==9.9.9'];
+    for (const {hooks} of file.profiles) for (const {hook} of hooks) if (hook.id === 'ruff-check') hook.args = ['--new'];
+  });
   const offer = () => ({rev: NEXT, catalog: parseCatalog(LATER)});
 
   test('opens at the hooks, with nothing to write', async () => {
@@ -265,6 +271,46 @@ describe('a configured repository', () => {
     const [{after}] = planChanges(wizard.setup);
     expect(after).toContain(NEXT);
     expect(after).not.toContain('hadolint');
+  });
+
+  test('cancelling leaves the recommendations of the current release too', async () => {
+    const wizard = new Wizard(await configured('hadolint'), {rev: NEXT, catalog: parseCatalog(NEWER_RUFF)});
+    await press(wizard, 'u', 'escape');
+    expect(planChanges(wizard.setup)).toEqual([]);
+    await press(wizard, 'u', 'enter');
+    expect(planChanges(wizard.setup)[0].after).toContain('"--new"');
+  });
+
+  test('the review lists everything an update kept', async () => {
+    const setup = await configured();
+    for (const id of ['ruff-check', 'ruff-format']) {
+      const choice = setup.projects[0].choices.find(({hook}) => hook.id === id);
+      if (choice) choice.hook = {id, args: ['--mine'], additional_dependencies: ['ruff==0.1.2']};
+    }
+    const wizard = new Wizard(setup, {rev: NEXT, catalog: parseCatalog(NEWER_RUFF)});
+    await press(wizard, 'u');
+    expect(wizard.notice).toContain('the review lists');
+    await press(wizard, 'enter');
+    const review = shown(wizard, 200).replace(/\s+/g, ' ');
+    expect(review).toMatch(/ruff-check: keeps your changes; the recommendation is now .*--new/);
+    for (const id of ['ruff-check', 'ruff-format']) expect(review).toMatch(new RegExp(`${id}: ruff stays at 0\\.1\\.2, .*9\\.9\\.9`));
+  });
+
+  test('a commit after the newest release is not offered that release', async () => {
+    const root = repository();
+    release(address, 'not-a-release', LATER);
+    await cli(root, address, '--rev', 'HEAD', 'init', '--yes');
+    expect(await newerRelease(await setupOf(root, address))).toBeUndefined();
+  });
+
+  test('without the catalog, says so and still edits', async () => {
+    const setup = await configured();
+    rmSync(address, {recursive: true});
+    const wizard = await openWizard(setup);
+    expect(wizard.notice).toContain('could not look for a newer release: git ls-remote failed');
+    await moveTo(wizard, 'gitleaks');
+    await press(wizard, ' ', 'enter');
+    expect(shown(wizard, 60)).toMatch(/- .*gitleaks/);
   });
 
   test('a project added later is shown as not configured', async () => {

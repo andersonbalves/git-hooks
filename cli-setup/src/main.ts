@@ -7,7 +7,7 @@ import {findChoice, findProject, isConfigured, loadSetup, newProjects, openQuest
 import {dropMissing, isBehind, planUpdate} from './app/update.ts';
 import {closest, keyOf, type Level, LEVELS} from './domain/catalog.ts';
 import {messageOf, UsageError} from './domain/errors.ts';
-import {changeLevel, type Choice, type Format, labelOf, type Project} from './domain/project.ts';
+import {changeLevel, type Choice, fitted, type Format, labelOf, type Project} from './domain/project.ts';
 import {coverageStack, resetHook, setArgs, setCoverage, setExclude, setStage, setToolVersion} from './domain/settings.ts';
 import {confirm, err, out, printChanges, printList} from './ui.ts';
 
@@ -205,7 +205,7 @@ function addHook(setup: Setup, name: string): void {
   const listed = project.choices.find(({hook}) => keyOf(hook) === key);
   if (listed?.selected) return void err(`${name} is already configured`);
   if (listed) listed.selected = true;
-  else if (project.catalog.hooks.has(key)) project.choices.push({source: 'catalog', hook: {id: key}, selected: true});
+  else if (project.catalog.hooks.has(key)) project.choices.push({source: 'catalog', hook: fitted(project, {id: key}), selected: true});
   else {
     const similar = closest(key, new Set([...project.catalog.hooks.keys(), ...project.choices.map(({hook}) => keyOf(hook))]));
     throw new UsageError(`the catalog has no hook \`${key}\`${similar.length > 0 ? `; did you mean ${similar.join(', ')}?` : ''}`);

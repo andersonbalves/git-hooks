@@ -42,6 +42,10 @@ The CLI SHALL warn when a configured hook runs in a Git hook type that the root 
 - **WHEN** only `api` declares the push hook type
 - **THEN** `doctor` names the hooks that never run and how to fix the root configuration
 
+#### Scenario: Stage that comes from the file
+- **WHEN** neither a hook nor the catalog names a stage, `default_stages` is `pre-push` and only `pre-commit` is installed
+- **THEN** `doctor` says that the hook never runs
+
 ### Requirement: Standalone report
 A `doctor` command SHALL run the same checks on the configured hooks without writing anything, and exit with code 1 when something is missing.
 

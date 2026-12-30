@@ -295,6 +295,15 @@ describe('update', () => {
     expect([code, err]).toEqual([1, expect.stringMatching(/git ls-remote failed: .*gone/s)]);
   });
 
+  test('an update without the catalog fails with the message of Git', async () => {
+    const gone = `file://${tempDir()}/gone`;
+    const text = `[[repos]]\nrepo = "${gone}"\nrev = "${REV}"\nhooks = [{ id = "gitleaks" }]\n`;
+    const root = repository({'prek.toml': text});
+    const {code, err} = await cli(root, gone, 'update', '--yes');
+    expect([code, err]).toEqual([1, expect.stringMatching(/git fetch failed: .*gone/s)]);
+    expect(readIn(root, 'prek.toml')).toBe(text);
+  });
+
   test('a moving revision is written as its commit', async () => {
     const root = repository();
     await cli(root, address, '--rev', 'HEAD', 'init', '--yes');
@@ -329,6 +338,18 @@ describe('doctor', () => {
   test('the review warns about it too', async () => {
     onlyPrograms({...prekAt('0.6.2'), python3: ''});
     expect((await cli(repository(), address, 'init', '--dry-run')).out).toContain('Go is missing: gitleaks needs it');
+  });
+
+  test('the default stages of the file count, and a new hook gets its own', async () => {
+    const root = repository({'.pre-commit-config.yaml': `default_stages: [pre-push]\nrepos:\n  - repo: ${address}\n    rev: ${REV}\n    hooks:\n      - id: gitleaks\n`});
+    const {code, out} = await cli(root, address, 'doctor');
+    expect([code, out]).toEqual([1, expect.stringContaining('gitleaks never runs: add "pre-push"')]);
+    // The way back to a stage where it checks something.
+    await cli(root, address, 'edit', 'gitleaks', '--reset', '--yes');
+    await cli(root, address, 'add', 'shellcheck', '--yes');
+    expect(readIn(root, '.pre-commit-config.yaml')).toMatch(/- id: gitleaks\n +stages: \[pre-commit\]\n +- id: shellcheck\n +stages: \[pre-commit\]\n$/);
+    expect(readIn(root, '.pre-commit-config.yaml')).not.toContain('default_install_hook_types');
+    expect((await cli(root, address, 'doctor')).code).toBe(0);
   });
 
   test('names hooks in a type that only a project declares', async () => {

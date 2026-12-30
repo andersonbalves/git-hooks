@@ -157,10 +157,10 @@ function openProject(setup: Setup, dir: string, rev: string, catalog: HooksCatal
   return project;
 }
 
-/** Moves a project to another release, keeping what was chosen. */
+/** Moves a project to another release, keeping what was chosen. The original stays as it was, for who cancels. */
 export function reopen(setup: Setup, project: Project, rev: string, catalog: HooksCatalog): Project {
   const next = openProject({...setup, configured: true}, project.dir, rev, catalog, project.file);
-  return {...next, included: project.included, level: project.level, choices: project.choices.filter(choice => choice.selected)};
+  return {...next, included: project.included, level: project.level, choices: selectedOf(project).map(choice => ({...choice}))};
 }
 
 export function findProject(setup: Setup, name: string): Project {

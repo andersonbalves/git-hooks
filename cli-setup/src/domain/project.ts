@@ -120,7 +120,7 @@ export function listRecommended(project: Project): void {
   for (const [key] of recommended(project, 'strict')) {
     if (project.choices.some(({hook}) => keyOf(hook) === key)) continue;
     const item = recommendationOf(project, key) as Recommendation;
-    project.choices.push({source: item.source, hook: item.hook, selected: false, reason: objection(project, item)});
+    project.choices.push({source: item.source, hook: fitted(project, item.hook), selected: false, reason: objection(project, item)});
   }
 }
 
@@ -138,7 +138,7 @@ export function changeLevel(project: Project, level: Level): void {
     if (variantsOf(project, key).length === 0) continue;
     const item = target.get(key);
     if (choice.selected && item) choice.hook = carryOver(before, choice.hook, item.hook);
-    else if (item) Object.assign(choice, {hook: item.hook, selected: !choice.reason});
+    else if (item) Object.assign(choice, {hook: fitted(project, item.hook), selected: !choice.reason});
     else choice.selected = false;
   }
 }
@@ -186,21 +186,22 @@ export function levelOf(project: Project): Level {
 
 const RUNS_FIRST = ['pre-commit', 'commit-msg', 'pre-push'];
 
-/** The stages of a hook, `manual` aside; hooks that say nothing run on commit. */
-export function stagesOf({catalog}: Pick<Project, 'catalog'>, hook: Hook): string[] {
-  const own = hook.stages ?? catalog.hooks.get(hook.id)?.stages ?? [];
+/** The stages of a hook, `manual` aside; one that names none follows the file, or runs on commit. */
+export function stagesOf({catalog, file}: Pick<Project, 'catalog' | 'file'>, hook: Hook): string[] {
+  const named = hook.stages ?? catalog.hooks.get(hook.id)?.stages ?? [];
+  const own = named.length > 0 ? named : (file?.data.default_stages ?? []);
   const stages = own.filter(stage => stage !== 'manual');
   return stages.length > 0 ? stages : own.length > 0 ? ['manual'] : ['pre-commit'];
 }
 
 /** The stage a hook is listed under. */
-export function mainStage(project: Pick<Project, 'catalog'>, hook: Hook): string {
+export function mainStage(project: Pick<Project, 'catalog' | 'file'>, hook: Hook): string {
   const stages = stagesOf(project, hook);
   return RUNS_FIRST.find(stage => stages.includes(stage)) ?? stages[0];
 }
 
 /** The Git hook types without which a hook would not do its job. */
-export function neededTypes(project: Pick<Project, 'catalog'>, hook: Hook): string[] {
+export function neededTypes(project: Pick<Project, 'catalog' | 'file'>, hook: Hook): string[] {
   const stages = stagesOf(project, hook);
   return stages.includes('pre-commit') ? ['pre-commit'] : stages.filter(stage => stage !== 'manual');
 }
@@ -220,9 +221,15 @@ export function suggestionFor(project: Project, hook: Hook): Hook {
   return nearest(project, hook)?.hook ?? (alias === undefined ? {id} : {id, alias});
 }
 
-/** Whether the user changed a hook from what the catalog suggests. */
+/** Whether an entry is a recommendation, as the catalog writes it or as this file needs it. */
+export function isRecommendation(project: Project, hook: Hook, item: Hook): boolean {
+  return sameHook(project, hook, item) || sameHook(project, hook, fitted(project, item));
+}
+
+/** Whether a hook differs from what the catalog suggests, by the user or by the stages of the file. */
 export function isAdjusted(project: Project, hook: Hook): boolean {
-  return !sameHook(project, hook, suggestionFor(project, hook));
+  const suggestion = suggestionFor(project, hook);
+  return !isRecommendation(project, hook, suggestion) || mainStage(project, hook) !== mainStage(project, fitted(project, suggestion));
 }
 
 /**

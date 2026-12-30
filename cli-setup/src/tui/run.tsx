@@ -8,8 +8,8 @@ import {messageOf} from '../domain/errors.ts';
 import {colorsAllowed} from '../ui.ts';
 import {type Line, type Release, type View, Wizard, wrap} from './wizard.ts';
 
-/** The setup to write, or nothing when the user left. */
-export async function runInterface(setup: Setup): Promise<Setup | undefined> {
+/** The guided flow, offering a newer release when the catalog can be reached. */
+export async function openWizard(setup: Setup): Promise<Wizard> {
   let offer: Release | undefined;
   let problem = '';
   if (setup.configured) {
@@ -22,6 +22,12 @@ export async function runInterface(setup: Setup): Promise<Setup | undefined> {
   }
   const wizard = new Wizard(setup, offer);
   if (problem) wizard.notice = problem;
+  return wizard;
+}
+
+/** The setup to write, or nothing when the user left. */
+export async function runInterface(setup: Setup): Promise<Setup | undefined> {
+  const wizard = await openWizard(setup);
   const app = render(<Interface wizard={wizard} />, {alternateScreen: true, exitOnCtrlC: false});
   await app.waitUntilExit();
   return wizard.outcome === 'write' ? wizard.setup : undefined;

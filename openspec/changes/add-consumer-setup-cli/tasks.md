@@ -64,3 +64,10 @@
 - [x] 10.1 Write `cli-setup/README.md`, point the root `README.md` quick start to the CLI and to `prek.toml`, explain monorepos, and update `AGENTS.md` and `docs/BACKLOG.md`; verify that the documented commands run as written
 - [x] 10.2 Configure a scratch single-project repository and a scratch monorepo from this clone with `--catalog <path> --rev HEAD` and run `prek run --all-files` in each; verify that the hooks install and run
 - [x] 10.3 Run `uv run pytest`, `task test` and `uv run prek run --all-files`; verify that all pass
+
+## 11. Verification findings
+
+- [x] 11.1 Keep the setup untouched when an update is cancelled, and list in the review everything an update kept; verify with frame tests where the target release also changes recommendations
+- [x] 11.2 Offer no release to a configuration at a commit id; verify with a commit after the newest tag
+- [x] 11.3 Follow the `default_stages` of an existing file in the stage of a hook; verify with `doctor`, `edit --reset` and `add` over a file that defaults to `pre-push`
+- [x] 11.4 Cover the unreachable catalog in the interface and in `update`, and the diff that `diff-coverage` checks from a project folder; verify with `uv run pytest` and `task test`
