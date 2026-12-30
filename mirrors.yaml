@@ -329,9 +329,9 @@ mirrors:
       betterleaks: github.com/betterleaks/betterleaks/v2@v2.0.3
   google/osv-scanner:
     category: commons
-    ref: v2.8.0
+    ref: v2.8.1
     pins:
-      osv-scanner: github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
+      osv-scanner: github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1
     overrides:
       osv-scanner:
         stages: [pre-push, manual]

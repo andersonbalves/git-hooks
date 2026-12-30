@@ -64,7 +64,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [EmbarkStudios/cargo-deny](https://github.com/EmbarkStudios/cargo-deny) | `pre_commit_hooks/rust/EmbarkStudios/cargo-deny/` | `0.22.3` (`ad2e4bfa0993`) | `Apache-2.0 OR MIT` |
 | [executablebooks/mdformat](https://github.com/executablebooks/mdformat) | `pre_commit_hooks/markdown/executablebooks/mdformat/` | `1.0.0` (`82912cdaea4f`) | `MIT` |
 | [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | `pre_commit_hooks/commons/gitleaks/gitleaks/` | `v8.30.1` (`83d9cd684c87`) | `MIT` |
-| [google/osv-scanner](https://github.com/google/osv-scanner) | `pre_commit_hooks/commons/google/osv-scanner/` | `v2.8.0` (`5c1b03db0f3b`) | `Apache-2.0` |
+| [google/osv-scanner](https://github.com/google/osv-scanner) | `pre_commit_hooks/commons/google/osv-scanner/` | `v2.8.1` (`1ee9155198d8`) | `Apache-2.0` |
 | [google/yamlfmt](https://github.com/google/yamlfmt) | `pre_commit_hooks/config/google/yamlfmt/` | `v0.21.0` (`21ca5323a9c8`) | `Apache-2.0` |
 | [jendrikseipp/vulture](https://github.com/jendrikseipp/vulture) | `pre_commit_hooks/python/jendrikseipp/vulture/` | `v2.16` (`b0f67ba00446`) | `MIT` |
 | [kynan/nbstripout](https://github.com/kynan/nbstripout) | `pre_commit_hooks/notebooks/kynan/nbstripout/` | `0.9.2` (`512fa4ac6e46`) | `MIT` |
