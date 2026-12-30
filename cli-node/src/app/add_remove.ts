@@ -22,6 +22,7 @@ import type {GitHubApi} from '../infra/github.ts';
 import {generate, writeOutputs} from './build.ts';
 import {type Change, editManifest} from './edit.ts';
 import {licenseTexts, loadCatalog} from './load.ts';
+import {recommendationsText} from './recommendations.ts';
 import {type Remote, type Synced, syncMirror} from './sync.ts';
 
 /** A new mirror's declaration. */
@@ -46,7 +47,7 @@ export async function resolveRef(github: GitHubApi, slug: Slug, requested?: stri
 
 function requireMirror(catalog: Catalog, slug: Slug): Mirror {
   const mirror = findMirror(catalog, slug);
-  if (!mirror) throw new Error(`\`${slug}\` is not in mirrors.yaml`);
+  if (!mirror) throw new Error(`\`${slug}\` is not in config/mirrors.yaml`);
   return mirror;
 }
 
@@ -80,10 +81,10 @@ function rollBack(root: string, catalog: Catalog, mirror: Mirror, change: Change
  */
 export async function addMirror(root: string, catalog: Catalog, added: NewMirror, remote: Remote): Promise<Synced> {
   const {slug, category, reference, license} = added;
-  if (catalog.manifest.mirrors.has(slug)) throw new Error(`\`${slug}\` is already in mirrors.yaml`);
+  if (catalog.manifest.mirrors.has(slug)) throw new Error(`\`${slug}\` is already in config/mirrors.yaml`);
   const entry = {...newEntry(category), reference, license};
   editManifest(root, [{kind: 'add', slug, entry}]);
-  remote.progress('mirrors.yaml updated');
+  remote.progress('config/mirrors.yaml updated');
   const mirror = {slug, entry, reference, dir: relativeDir(category, slug, catalog.config.sourceRoot)};
   try {
     return await syncMirror(root, catalog.manifest, mirror, remote);
@@ -96,7 +97,7 @@ export async function addMirror(root: string, catalog: Catalog, added: NewMirror
 /** Regenerates every output from the state on disk. */
 export function rebuildOutputs(root: string): {written: number; hooks: number} {
   const catalog = loadCatalog(root);
-  const generation = generate(catalog, licenseTexts(root, catalog));
+  const generation = generate(catalog, licenseTexts(root, catalog), recommendationsText(root));
   const errors = errorsOf(generation.findings);
   if (errors.length > 0) throw new Error(errors.map(findingLine).join('\n'));
   return {
@@ -118,7 +119,7 @@ export function uninstallMirror(root: string, catalog: Catalog, slug: Slug): str
   const mirror = requireMirror(catalog, slug);
   editManifest(root, [{kind: 'remove', slug}]);
   removeFiles(root, catalog, mirror);
-  const done = `mirrors.yaml: entry removed; ${mirror.dir}/ removed`;
+  const done = `config/mirrors.yaml: entry removed; ${mirror.dir}/ removed`;
   const {written, hooks} = rebuildAfter(root, done);
   return `${done}; rebuilt ${written} outputs (${hooks} hooks)`;
 }
@@ -139,7 +140,7 @@ export function disableMirror(root: string, catalog: Catalog, slug: Slug): strin
 export async function enableMirror(root: string, catalog: Catalog, slug: Slug, remote: Remote): Promise<string> {
   const mirror = requireMirror(catalog, slug);
   editManifest(root, [{kind: 'set_enabled', slug, enabled: true}]);
-  remote.progress('mirrors.yaml updated');
+  remote.progress('config/mirrors.yaml updated');
   let synced: Synced;
   try {
     synced = await syncMirror(root, catalog.manifest, mirror, remote);
@@ -162,7 +163,7 @@ export interface HookTarget {
   hook: HookId;
 }
 
-/** Toggles hooks in `mirrors.yaml`, keeping their pins and overrides. */
+/** Toggles hooks in `config/mirrors.yaml`, keeping their pins and overrides. */
 export function setHooksEnabled(root: string, catalog: Catalog, targets: HookTarget[], enabled: boolean): string {
   const changes = [...Map.groupBy(targets, target => target.slug)].map(([slug, group]): Change => {
     const toggled = group.map(target => target.hook);
@@ -179,7 +180,7 @@ export function setHooksEnabled(root: string, catalog: Catalog, targets: HookTar
 
   const verb = enabled ? 'enabled' : 'disabled';
   const label = targets.length === 1 ? `hook \`${targets[0].hook}\` ${verb}` : `${targets.length} hooks ${verb}`;
-  const {written, hooks} = rebuildAfter(root, `${label} in mirrors.yaml`);
+  const {written, hooks} = rebuildAfter(root, `${label} in config/mirrors.yaml`);
   return `${label}; rebuilt ${written} outputs (${hooks} active)`;
 }
 

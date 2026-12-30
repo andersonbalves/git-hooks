@@ -1,4 +1,4 @@
-// `mirrors.yaml`: the hand-maintained mirror catalog and source of truth.
+// `config/mirrors.yaml`: the hand-maintained mirror catalog and source of truth.
 // Every entry states an intent; what it resolves to lives in the lock.
 import {posix} from 'node:path';
 import {errorFinding, type Finding, findingLine} from './finding.ts';

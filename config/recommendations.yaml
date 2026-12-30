@@ -1,0 +1,530 @@
+# What the hooks cannot say about themselves: which ones to pick, per language
+# and strictness, and the facts somebody decided about them.
+#
+# `harness-tui build` joins this file with the exported hooks into
+# `config/generated/hooks-catalog.json`, which `cli-setup/` reads to configure a
+# repository. `harness-tui verify` checks every name used here.
+#
+# How a configuration is built:
+#   1. Take `base` at the root of the repository, plus every profile whose
+#      `detect` files (names or globs) exist in a folder, for that folder.
+#   2. Pick one level. Levels add up: `default` includes `light`, and `strict`
+#      includes both.
+#   3. A hook with the same `alias` (or the same `id`, without an alias) as an
+#      earlier one replaces it in place.
+#   4. `builtin` hooks go under `repo: builtin` (native to prek); `catalog`
+#      hooks go under this repository's URL. Entries are copied as they are.
+#   5. Set `default_stages: [pre-commit]`; otherwise hooks that declare no
+#      stage, such as ty, also run for the commit message and on push.
+#   6. Settle the `ask` questions of the level, and of the ones it includes,
+#      with the repository's owner.
+#
+# Levels:
+#   light    fast and hard to disagree with: hygiene, secrets, formatting
+#   default  + linting, commit messages, and tests on push
+#   strict   + types, coverage thresholds, vulnerable dependencies, and no
+#            direct push to the main branch
+
+# The oldest prek that runs everything recommended here.
+minimum_prek_version: "0.6.1"
+
+# Files, anywhere in the repository, that make the hooks of a category worth
+# pointing out. The languages with a profile need no entry, and markdown has none
+# because every repository has a README.
+categories:
+  docker: [Dockerfile, "Dockerfile.*", "*.dockerfile", Containerfile]
+  html: ["*.html", "*.htm"]
+  iac: ["*.tf"]
+  notebooks: ["*.ipynb"]
+  shell: ["*.sh", "*.bash"]
+  sql: ["*.sql"]
+
+# Facts about any exported hook, by alias, or by id without one:
+#   summary  short text shown to users; the upstream description otherwise
+#   stages   where the hook does its job; without it, the stage is fixed
+#   needs    preselect only if one of these exists in the project's folder
+#   unless   do not preselect if one exists there or in a parent folder
+#
+# A hook that passes without checking anything is worse than none, so approve a
+# stage only after seeing the hook fail there. Most hooks receive the changed
+# files, or read the working tree, and work on commit and on push alike.
+hooks:
+  # ---------------------------------------------------------------- base
+  trailing-whitespace:
+    summary: Removes spaces at the end of lines
+    stages: [pre-commit, pre-push]
+  end-of-file-fixer:
+    summary: Ends every file with one line break
+    stages: [pre-commit, pre-push]
+  check-merge-conflict:
+    # Not on push: it only looks while a merge is in progress.
+    summary: Finds leftover merge conflict markers
+    stages: [pre-commit]
+  check-case-conflict:
+    summary: Finds names that differ only in upper and lower case
+    stages: [pre-commit, pre-push]
+  check-added-large-files:
+    # Not on push: it only measures files staged for addition.
+    summary: Stops large files from being added
+    stages: [pre-commit]
+  check-toml:
+    summary: Checks TOML syntax
+    stages: [pre-commit, pre-push]
+  check-yaml:
+    summary: Checks YAML syntax
+    stages: [pre-commit, pre-push]
+  gitleaks:
+    # Not on push: `--staged` reads the index, which is empty by then.
+    summary: Finds secrets in the code
+    stages: [pre-commit]
+  check-github-workflows:
+    summary: Checks GitHub workflows against their schema
+    stages: [pre-commit, pre-push]
+  commitizen:
+    # Reads the message file, which only exists in this stage.
+    summary: Checks the commit message format
+    stages: [commit-msg]
+  commitizen-branch:
+    # Needs the range of commits that only a push has.
+    summary: Checks the messages of the commits being pushed
+    stages: [pre-push]
+  typos:
+    summary: Fixes spelling mistakes
+    stages: [pre-commit, pre-push]
+  actionlint:
+    summary: Finds mistakes in GitHub workflows
+    stages: [pre-commit, pre-push]
+  zizmor:
+    summary: Finds security problems in GitHub workflows
+    stages: [pre-commit, pre-push]
+  no-push-to-branch:
+    # Needs the target branch, which only a push has.
+    summary: Blocks direct pushes to protected branches
+    stages: [pre-push]
+  osv-scanner:
+    summary: Finds vulnerable dependencies
+    stages: [pre-commit, pre-push]
+
+  # -------------------------------------------------------------- python
+  ruff-format:
+    summary: Formats Python
+    stages: [pre-commit, pre-push]
+  ruff-check:
+    summary: Finds and fixes Python problems
+    stages: [pre-commit, pre-push]
+  uv-lock:
+    summary: Keeps uv.lock in sync
+    stages: [pre-commit, pre-push]
+    needs: [uv.lock]
+  tests-python:
+    summary: Runs the project's tests
+    stages: [pre-commit, pre-push]
+  ty:
+    # Creates .venv and uv.lock where uv is not in use.
+    summary: Checks Python types
+    stages: [pre-commit, pre-push]
+    needs: [uv.lock]
+  # The diff-coverage hooks stay on push: only there is the diff exactly the
+  # commits being sent, and the report comes from the tests that ran before.
+  diff-coverage-python:
+    summary: Requires tests for the changed lines
+    stages: [pre-push]
+
+  # ---------------------------------------------------------------- node
+  biome-format:
+    summary: Formats JavaScript and TypeScript
+    stages: [pre-commit, pre-push]
+    unless: [".prettierrc*", "prettier.config.*"]
+  biome-lint:
+    summary: Finds and fixes JavaScript and TypeScript problems
+    stages: [pre-commit, pre-push]
+    unless: [".eslintrc*", "eslint.config.*"]
+  tests-node:
+    summary: Runs the project's tests
+    stages: [pre-commit, pre-push]
+  typescript:
+    summary: Checks TypeScript types
+    stages: [pre-commit, pre-push]
+    needs: [tsconfig.json]
+  knip:
+    summary: Finds unused files, dependencies and exports
+    stages: [pre-commit, pre-push]
+  diff-coverage-node:
+    summary: Requires tests for the changed lines
+    stages: [pre-push]
+
+  # ------------------------------------------------------------------ go
+  go-fmt:
+    summary: Formats Go
+    stages: [pre-commit, pre-push]
+  go-mod-tidy:
+    summary: Keeps go.mod and go.sum tidy
+    stages: [pre-commit, pre-push]
+  golangci-lint:
+    # Not on push: `--new-from-rev HEAD` hides what is already committed.
+    summary: Finds and fixes Go problems
+    stages: [pre-commit]
+  tests-go:
+    summary: Runs the project's tests
+    stages: [pre-commit, pre-push]
+  go-test-coverage:
+    # Not on commit: it reads the profile the tests write on push.
+    summary: Requires the coverage set in .testcoverage.yml
+    stages: [pre-push]
+    needs: [.testcoverage.yml]
+
+  # ---------------------------------------------------------------- rust
+  fmt:
+    summary: Formats Rust
+    stages: [pre-commit, pre-push]
+  clippy:
+    summary: Finds Rust problems
+    stages: [pre-commit, pre-push]
+  tests-rust:
+    summary: Runs the project's tests
+    stages: [pre-commit, pre-push]
+  diff-coverage-rust:
+    summary: Requires tests for the changed lines
+    stages: [pre-push]
+
+  # --------------------------------------------------- maven, gradle, .net
+  format-maven:
+    summary: Checks the formatting with Spotless
+    stages: [pre-commit, pre-push]
+  tests-maven:
+    summary: Runs the project's build and tests
+    stages: [pre-commit, pre-push]
+  diff-coverage-maven:
+    summary: Requires tests for the changed lines
+    stages: [pre-push]
+  format-gradle:
+    summary: Checks the formatting with Spotless
+    stages: [pre-commit, pre-push]
+  tests-gradle:
+    summary: Runs the project's checks and tests
+    stages: [pre-commit, pre-push]
+  diff-coverage-gradle:
+    summary: Requires tests for the changed lines
+    stages: [pre-push]
+  format-dotnet:
+    summary: Checks the formatting with CSharpier
+    stages: [pre-commit, pre-push]
+  lint-dotnet-style:
+    summary: Checks the .editorconfig style rules
+    stages: [pre-commit, pre-push]
+  lint-dotnet-analyzers:
+    summary: Runs the project's analyzers
+    stages: [pre-commit, pre-push]
+  tests-dotnet:
+    summary: Runs the project's tests
+    stages: [pre-commit, pre-push]
+  diff-coverage-dotnet:
+    summary: Requires tests for the changed lines
+    stages: [pre-push]
+  audit-dotnet:
+    summary: Finds vulnerable NuGet packages
+    stages: [pre-commit, pre-push]
+
+  # ------------------------------- not recommended, no upstream description
+  biome-check:
+    summary: Formats and lints JavaScript and TypeScript
+  biome-ci:
+    summary: Checks formatting and lint without changing files
+  check-illegal-windows-names:
+    summary: Finds file names that Windows does not accept
+  eslint:
+    summary: Finds JavaScript problems with ESLint
+  mypy:
+    summary: Checks Python types with mypy
+  no-commit-to-branch:
+    summary: Blocks commits to protected branches
+  prettier:
+    summary: Formats files with Prettier
+  sqlfmt:
+    summary: Formats SQL
+
+profiles:
+  base:
+    detect: []
+    ask:
+      strict:
+        - Which branches are protected from direct pushes? The default is main and master.
+        - Can the machines reach api.osv.dev? If not, leave osv-scanner out.
+    light:
+      builtin:
+        - id: trailing-whitespace
+        - id: end-of-file-fixer
+        - id: check-merge-conflict
+        - id: check-case-conflict
+        - id: check-added-large-files
+        - id: check-toml
+        - id: check-yaml
+          args: [--allow-multiple-documents]
+      catalog:
+        - id: gitleaks
+    default:
+      catalog:
+        - id: check-github-workflows
+        - id: commitizen
+        # The very first push of a new repository has no commit range yet and
+        # fails here: run that one with SKIP=commitizen-branch (in strict,
+        # SKIP=commitizen-branch,no-push-to-branch).
+        - id: commitizen-branch
+    strict:
+      catalog:
+        - id: typos
+        - id: actionlint
+        - id: zizmor
+        - id: no-push-to-branch
+        # Without --no-resolve a large repository takes about a minute.
+        - id: osv-scanner
+          args: [scan, source, --no-resolve, --format=vertical, --recursive, --verbosity=error, .]
+
+  python:
+    detect: [pyproject.toml, setup.py, setup.cfg, requirements.txt]
+    ask:
+      default:
+        - Is the project managed with uv? If not, drop uv-lock and replace `uv run` in the tests.
+      strict:
+        - Without uv, use mypy instead of ty, which creates .venv and uv.lock.
+        - Is pytest-cov in the project? The tests need it to measure coverage.
+        - Which coverage percentage is the minimum? 80 is only a starting point.
+    coverage:
+      args:
+        tests-python: --cov-fail-under={}
+        diff-coverage-python: --fail-under={}
+    light:
+      catalog:
+        - id: ruff-format
+    default:
+      catalog:
+        - id: ruff-check
+          args: [--fix, --exit-non-zero-on-fix]
+        - id: uv-lock
+        - id: task-run
+          alias: tests-python
+          args: [--cwd, ., --, uv, run, pytest]
+    strict:
+      catalog:
+        - id: ty
+        # Needs pytest-cov in the project.
+        - id: task-run
+          alias: tests-python
+          args: [--cwd, ., --, uv, run, pytest, --cov, --cov-branch, "--cov-report=xml:coverage.xml", --cov-fail-under=80]
+        - id: diff-coverage
+          alias: diff-coverage-python
+          args: [coverage.xml, --fail-under=80]
+
+  node:
+    detect: [package.json]
+    ask:
+      light:
+        - Does the project already use Prettier or ESLint? If so, use prettier and eslint instead of the biome hooks.
+      strict:
+        - Is the test runner Vitest, with @vitest/coverage-v8? If not, adapt the test command.
+        - Which coverage percentage is the minimum? 80 is only a starting point.
+    coverage:
+      args:
+        tests-node: --coverage.thresholds.lines={}
+        diff-coverage-node: --fail-under={}
+    light:
+      catalog:
+        - id: biome-format
+    default:
+      catalog:
+        - id: biome-lint
+        - id: task-run
+          alias: tests-node
+          args: [--cwd, ., --, npm, test]
+    strict:
+      catalog:
+        - id: typescript
+        - id: knip
+        # Needs @vitest/coverage-v8 in the project.
+        - id: task-run
+          alias: tests-node
+          args: [--cwd, ., --, npx, vitest, run, --coverage.enabled, --coverage.reporter=lcov, --coverage.thresholds.lines=80]
+        - id: diff-coverage
+          alias: diff-coverage-node
+          args: [coverage/lcov.info, --fail-under=80]
+
+  go:
+    detect: [go.mod]
+    ask:
+      strict:
+        - Which coverage percentage is the minimum? It lives in .testcoverage.yml, which go-test-coverage needs.
+    coverage:
+      file: .testcoverage.yml
+    light:
+      catalog:
+        - id: go-fmt
+    default:
+      catalog:
+        - id: go-mod-tidy
+        - id: golangci-lint
+        - id: task-run
+          alias: tests-go
+          args: [--cwd, ., --, go, test, ./...]
+    strict:
+      catalog:
+        - id: task-run
+          alias: tests-go
+          args: [--cwd, ., --, go, test, ./..., -coverprofile=coverage.out, -covermode=atomic, -count=1]
+        # Needs .testcoverage.yml. The hook's own `files` only matches that file.
+        - id: go-test-coverage
+          files: \.go$
+
+  rust:
+    detect: [Cargo.toml]
+    ask:
+      strict:
+        - Is cargo-llvm-cov on every machine? The tests need it to measure coverage.
+        - Which coverage percentage is the minimum? 80 is only a starting point.
+    coverage:
+      args:
+        tests-rust: --fail-under-lines={}
+        diff-coverage-rust: --fail-under={}
+    light:
+      catalog:
+        - id: fmt
+    default:
+      catalog:
+        - id: clippy
+          args: [--all-targets, --, -D, warnings]
+        - id: task-run
+          alias: tests-rust
+          args: [--cwd, ., --, cargo, test, --quiet]
+    strict:
+      catalog:
+        # Needs cargo-llvm-cov on the machine.
+        - id: task-run
+          alias: tests-rust
+          args: [--cwd, ., --, cargo, llvm-cov, --lcov, --output-path, lcov.info, --fail-under-lines=80]
+        - id: diff-coverage
+          alias: diff-coverage-rust
+          args: [lcov.info, --fail-under=80]
+
+  # Java and Kotlin are split by build tool: the build files do not tell the
+  # language, and the formatters and linters are plugins of the project's build.
+  maven:
+    detect: [pom.xml]
+    ask:
+      light:
+        - Does the build declare spotless-maven-plugin (google-java-format or ktlint)? If not, add it or drop format-maven.
+      default:
+        - Are the linters (PMD, detekt, SpotBugs) bound to the verify phase? Only then does tests-maven run them.
+      strict:
+        - Are JaCoCo's report and check goals in the build? The total minimum coverage lives there.
+        - Is it multi-module? If so, point diff-coverage at the aggregated report and list each module in --src-roots.
+    coverage:
+      file: pom.xml
+      args:
+        diff-coverage-maven: --fail-under={}
+    light:
+      catalog:
+        # Fix with `./mvnw spotless:apply`.
+        - id: task-run
+          alias: format-maven
+          files: \.(java|kt)$
+          stages: [pre-commit]
+          args: [--cwd, ., --, ./mvnw, -B, -ntp, -q, "spotless:check"]
+    default:
+      catalog:
+        - id: task-run
+          alias: tests-maven
+          args: [--cwd, ., --, ./mvnw, -B, -ntp, -q, verify]
+    strict:
+      catalog:
+        - id: diff-coverage
+          alias: diff-coverage-maven
+          args: [target/site/jacoco/jacoco.xml, --fail-under=80, --src-roots, src/main/java, src/main/kotlin]
+
+  gradle:
+    detect: [build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts]
+    ask:
+      light:
+        - Does the build apply the Spotless plugin (google-java-format or ktlint)? If not, add it or drop format-gradle.
+      default:
+        - Which linters does the build apply (PMD, SpotBugs, detekt for Kotlin)? `check` runs the ones it finds.
+      strict:
+        - Does it use JaCoCo with the XML report enabled? With Kover, adapt the tasks and the report path. The total minimum coverage lives in the build.
+        - Is it multi-module? If so, point diff-coverage at the aggregated report and list each module in --src-roots.
+        - Is dependency locking on? Without gradle.lockfile or gradle/verification-metadata.xml, osv-scanner sees no dependencies.
+    coverage:
+      file: build.gradle(.kts)
+      args:
+        diff-coverage-gradle: --fail-under={}
+    light:
+      catalog:
+        # Fix with `./gradlew spotlessApply`.
+        - id: task-run
+          alias: format-gradle
+          files: \.(java|kts?)$
+          stages: [pre-commit]
+          args: [--cwd, ., --, ./gradlew, --console=plain, -q, spotlessCheck]
+    default:
+      catalog:
+        - id: task-run
+          alias: tests-gradle
+          args: [--cwd, ., --, ./gradlew, --console=plain, -q, check]
+    strict:
+      catalog:
+        - id: task-run
+          alias: tests-gradle
+          args: [--cwd, ., --, ./gradlew, --console=plain, -q, check, jacocoTestReport, jacocoTestCoverageVerification]
+        - id: diff-coverage
+          alias: diff-coverage-gradle
+          args: [build/reports/jacoco/test/jacocoTestReport.xml, --fail-under=80, --src-roots, src/main/java, src/main/kotlin]
+
+  dotnet:
+    detect: ["*.sln", "*.slnx", "*.csproj"]
+    ask:
+      light:
+        - Is CSharpier in the tool manifest, and did every machine run `dotnet tool restore`? If not, set it up or drop format-dotnet.
+      default:
+        - Is there exactly one solution or project in the folder? If not, name it in each command.
+        - Does .editorconfig raise the style and analyzer rules that matter to warning? `dotnet format` ignores the ones below that.
+      strict:
+        - Where is the test project? List the coverage.cobertura.xml of each one in diff-coverage.
+        - Is coverlet.msbuild in the test projects? The tests need it to measure coverage.
+        - Which coverage percentage is the minimum? 80 is only a starting point.
+        - Can the machines reach NuGet's vulnerability data? If not, leave audit-dotnet out.
+    coverage:
+      args:
+        tests-dotnet: /p:Threshold={}
+        diff-coverage-dotnet: --fail-under={}
+    light:
+      catalog:
+        # Fix with `dotnet csharpier format .`.
+        - id: task-run
+          alias: format-dotnet
+          files: \.cs$
+          stages: [pre-commit]
+          args: [--cwd, ., --, dotnet, csharpier, check, .]
+    default:
+      catalog:
+        # Not a plain `dotnet format`: its whitespace rules fight CSharpier.
+        - id: task-run
+          alias: lint-dotnet-style
+          files: \.cs$
+          args: [--cwd, ., --, dotnet, format, style, --verify-no-changes]
+        - id: task-run
+          alias: lint-dotnet-analyzers
+          files: \.cs$
+          args: [--cwd, ., --, dotnet, format, analyzers, --verify-no-changes]
+        - id: task-run
+          alias: tests-dotnet
+          args: [--cwd, ., --, dotnet, test, --nologo]
+    strict:
+      catalog:
+        # Needs coverlet.msbuild in the test projects.
+        - id: task-run
+          alias: tests-dotnet
+          args: [--cwd, ., --, dotnet, test, --nologo, "/p:CollectCoverage=true", "/p:CoverletOutputFormat=cobertura", "/p:Threshold=80", "/p:ThresholdType=line", "/p:ThresholdStat=total"]
+        - id: diff-coverage
+          alias: diff-coverage-dotnet
+          args: [tests/Tests/coverage.cobertura.xml, --fail-under=80]
+        # Unlike osv-scanner, needs no packages.lock.json.
+        - id: task-run
+          alias: audit-dotnet
+          args: [--cwd, ., --, dotnet, restore, "-warnaserror:NU1901;NU1902;NU1903;NU1904"]

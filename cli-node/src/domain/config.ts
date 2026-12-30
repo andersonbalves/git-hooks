@@ -1,4 +1,4 @@
-// `catalog.yaml`: the repository's identity and where its generated files go.
+// `config/catalog.yaml`: the repository's identity and where its generated files go.
 // Shared with the legacy Python tool, so unknown keys are ignored.
 import {type Finding, warningFinding} from './finding.ts';
 
@@ -25,9 +25,9 @@ export function placeholderFindings(config: CatalogConfig): Finding[] {
     .map(([key, value]) =>
       warningFinding(
         'placeholder_configured',
-        'catalog.yaml',
+        'config/catalog.yaml',
         `\`${key}\` is still the shipped placeholder: ${JSON.stringify(value)}`,
-        'edit catalog.yaml when the internal GitHub organization is known',
+        'edit config/catalog.yaml when the internal GitHub organization is known',
       ),
     );
 }

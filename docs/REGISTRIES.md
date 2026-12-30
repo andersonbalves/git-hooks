@@ -79,7 +79,7 @@ registry = "sparse+https://artifactory.example.com/crates/index/"
 
 ### GitHub archives (`harness-catalog sync`)
 
-`catalog.yaml` → `github_mirror` must serve the same path layout as github.com:
+`config/catalog.yaml` → `github_mirror` must serve the same path layout as github.com:
 
 ```yaml
 github_mirror: https://github.example.com     # or https://github.com

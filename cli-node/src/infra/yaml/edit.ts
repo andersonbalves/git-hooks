@@ -1,4 +1,4 @@
-// Editing YAML text one block at a time. `mirrors.yaml` is hand-maintained, so
+// Editing YAML text one block at a time. `config/mirrors.yaml` is hand-maintained, so
 // parse-and-re-emit would lose its comments; this editor locates mapping keys
 // by indentation and replaces only their lines. Callers always parse the
 // result back (see `app/edit.ts`), so a mis-edit never reaches disk.

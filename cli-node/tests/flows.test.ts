@@ -156,23 +156,23 @@ describe('adding and removing mirrors', () => {
     const root = tempDir();
     const added = {slug: 'acme/tool', category: 'shell', reference: 'v1.3.0'};
     const remote = remoteOf(serving(archive('acme/tool', 'v1.3.0', CHECK_HOOK, 'ISC License\n')), upstream());
-    const original = readIn((catalogFixture(root), root), 'mirrors.yaml');
+    const original = readIn((catalogFixture(root), root), 'config/mirrors.yaml');
     expect((await addMirror(root, loadCatalog(root), added, remote)).license).toBe('ISC');
     expect(existsSync(join(root, 'pre_commit_hooks/shell/acme/tool/sync.lock.yaml'))).toBe(true);
     await expect(addMirror(root, loadCatalog(root), added, remote)).rejects.toThrow('already in');
     // The fixture exports the same hook id twice, so only the rebuild fails.
     expect(() => uninstallMirror(root, loadCatalog(root), 'acme/tool')).toThrow('the build refused');
     expect(existsSync(join(root, 'pre_commit_hooks/shell'))).toBe(false);
-    expect(readIn(root, 'mirrors.yaml')).toBe(original);
+    expect(readIn(root, 'config/mirrors.yaml')).toBe(original);
   });
 
   test('a failed first sync leaves nothing behind', async () => {
     const root = tempDir();
     const catalog = catalogFixture(root);
-    const before = readIn(root, 'mirrors.yaml');
+    const before = readIn(root, 'config/mirrors.yaml');
     const added = {slug: 'acme/bad', category: 'python', reference: 'v1.0.0'};
     await expect(addMirror(root, catalog, added, remoteOf(serving({}), upstream()))).rejects.toThrow('acme/bad: ');
-    expect(readIn(root, 'mirrors.yaml')).toBe(before);
+    expect(readIn(root, 'config/mirrors.yaml')).toBe(before);
     expect(existsSync(join(root, 'pre_commit_hooks/python/acme'))).toBe(false);
   });
 
@@ -182,7 +182,7 @@ describe('adding and removing mirrors', () => {
     const BRANCHY = '- id: branchy-check\n  language: python\n';
     writeTree(root, {
       'pre_commit_hooks/commons/originals/.pre-commit-hooks.yaml': '- id: own-check\n  entry: echo ok\n  language: system\n',
-      'mirrors.yaml': readIn(root, 'mirrors.yaml').replace('check: tool==2.0.0', 'branchy-check: tool==2.0.0'),
+      'config/mirrors.yaml': readIn(root, 'config/mirrors.yaml').replace('check: tool==2.0.0', 'branchy-check: tool==2.0.0'),
       ...mirrorFiles('pre_commit_hooks/rust/org/branchy', BRANCHY, {reference: 'main', commit: '2'.repeat(40)}),
     });
     const verifiedHooks = () => {
@@ -196,7 +196,7 @@ describe('adding and removing mirrors', () => {
     const targets = [{slug: 'org/tagged', hook: 'check'}, {hook: 'own-check'}];
     setHooksEnabled(root, loadCatalog(root), targets, false);
     expect(verifiedHooks()).toBe(1);
-    expect(readIn(root, 'mirrors.yaml')).toContain('check: tool==1.0.0');
+    expect(readIn(root, 'config/mirrors.yaml')).toContain('check: tool==1.0.0');
     setHooksEnabled(root, loadCatalog(root), targets, true);
     expect(verifiedHooks()).toBe(3);
 
@@ -230,12 +230,12 @@ mirrors:
       tagged-check: tool==1.0.0
 `;
   writeTree(root, {
-    'catalog.yaml': CONFIG,
-    'mirrors.yaml': manifest,
+    'config/catalog.yaml': CONFIG,
+    'config/mirrors.yaml': manifest,
     ...mirrorFiles(TAGGED_DIR, hooks, {reference: 'v1.0.0', commit: '1'.repeat(40)}),
   });
   rebuildOutputs(root);
-  git.headFiles.set('mirrors.yaml', manifest);
+  git.headFiles.set('config/mirrors.yaml', manifest);
   return loadCatalog(root);
 }
 
@@ -301,7 +301,7 @@ describe('committing', () => {
     const deferred = await addAndCommit(root, catalog, added, TODAY, git, remote);
     expect(deferred).toMatchObject({kind: 'deferred', branch: 'feat/20261201'});
 
-    git.changed = ['mirrors.yaml', `pre_commit_hooks/python/${slug}/sync.lock.yaml`];
+    git.changed = ['config/mirrors.yaml', `pre_commit_hooks/python/${slug}/sync.lock.yaml`];
     const pins = new Map([['new-hook', 'newtool==2.0.0']]);
     expect(await editMirrorAndCommit(root, loadCatalog(root), slug, {pins}, TODAY, git, remote)).toMatchObject({
       kind: 'committed',
@@ -313,7 +313,7 @@ describe('committing', () => {
     const root = tempDir();
     const git = new FakeGit('main');
     const catalog = buildable(root, git);
-    const before = readIn(root, 'mirrors.yaml');
+    const before = readIn(root, 'config/mirrors.yaml');
     const remote = remoteOf(serving({}), upstream());
     for (const [path, reason] of [
       ['pre_commit_hooks/rust/org/other/LICENSE', 'mirror:org/other'],
@@ -323,7 +323,7 @@ describe('committing', () => {
       await expect(editMirrorAndCommit(root, catalog, 'org/tagged', {license: 'MIT'}, TODAY, git, remote)).rejects
         .toThrow(reason);
     }
-    expect(readIn(root, 'mirrors.yaml')).toBe(before);
+    expect(readIn(root, 'config/mirrors.yaml')).toBe(before);
     expect(git.commits).toEqual([]);
   });
 
@@ -333,7 +333,7 @@ describe('committing', () => {
     const catalog = buildable(root, git);
     const targets = [{slug: 'org/tagged', hook: 'tagged-check'}];
     // `changedFiles` is canned, so the edit is announced before it happens.
-    git.changedFiles = async () => ['mirrors.yaml', 'docs/HOOKS.md'];
+    git.changedFiles = async () => ['config/mirrors.yaml', 'docs/HOOKS.md'];
     expect(await toggleHooksAndCommit(root, catalog, targets, false, TODAY, git)).toMatchObject({
       subject: 'fix(mirror): configure org/tagged (hooks)',
     });

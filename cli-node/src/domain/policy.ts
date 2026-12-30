@@ -89,7 +89,7 @@ function mirroredHookFindings(hook: Hook, subject: string): Finding[] {
         'repo_dependent_language',
         subject,
         `\`${hook.id}\` uses language \`${language}\`, which runs a file from the upstream repository and cannot be mirrored`,
-        `add \`${hook.id}\` to \`drop\` in mirrors.yaml`,
+        `add \`${hook.id}\` to \`drop\` in config/mirrors.yaml`,
       ),
     );
   }
@@ -101,7 +101,7 @@ function mirroredHookFindings(hook: Hook, subject: string): Finding[] {
         'hook_unpinned_dependency',
         subject,
         `\`${hook.id}\` has no pinned dependency to install its tool`,
-        `add \`${hook.id}: <tool>==<version>\` under this mirror's \`pins:\` in mirrors.yaml`,
+        `add \`${hook.id}: <tool>==<version>\` under this mirror's \`pins:\` in config/mirrors.yaml`,
       ),
     );
   }
@@ -165,7 +165,7 @@ export function licenseFindings(mirror: Mirror): Finding[] {
         'license_unidentified',
         mirror.slug,
         'no license known for this mirror',
-        `set \`license\` under \`${mirror.slug}\` in mirrors.yaml`,
+        `set \`license\` under \`${mirror.slug}\` in config/mirrors.yaml`,
       ),
     ];
   }

@@ -59,7 +59,7 @@ Before creating any catalog commit, the CLI and TUI MUST ensure HEAD is on a `fe
 
 #### Scenario: Bump fails to download or sync
 - **WHEN** a bump fails before the catalog is rebuilt
-- **THEN** the tool restores `mirrors.yaml` and the mirror's directory, leaving the working tree clean
+- **THEN** the tool restores `config/mirrors.yaml` and the mirror's directory, leaving the working tree clean
 
 #### Scenario: Continuing work on an existing feature branch
 - **WHEN** the user performs another catalog mutation while already on `feat/20261201`

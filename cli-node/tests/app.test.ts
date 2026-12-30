@@ -8,7 +8,8 @@ import {compareUpstream} from '../src/app/diff.ts';
 import {diagnose, fixBranches} from '../src/app/doctor.ts';
 import {type Change, planEdit} from '../src/app/edit.ts';
 import {licenseTexts, loadCatalog} from '../src/app/load.ts';
-import {PROFILES_FILE, profileFindings} from '../src/app/profiles.ts';
+import {checkRecommendations, RECOMMENDATIONS_FILE, recommendationsText} from '../src/app/recommendations.ts';
+import {HOOKS_CATALOG_FILE} from '../src/app/render/hooks_catalog.ts';
 import {banner, header, splice} from '../src/app/render/manifest.ts';
 import {renderNotices} from '../src/app/render/notices.ts';
 import {renderReadme} from '../src/app/render/readme.ts';
@@ -185,7 +186,7 @@ mirrors:
   });
 
   test('conflicts are refused', () => {
-    expect(() => planEdit(MANIFEST, [{kind: 'remove', slug: 'a/ghost'}])).toThrow('is not in mirrors.yaml');
+    expect(() => planEdit(MANIFEST, [{kind: 'remove', slug: 'a/ghost'}])).toThrow('is not in config/mirrors.yaml');
     expect(() => planEdit(MANIFEST, [{kind: 'set_ref', slug: 'a/ghost', reference: 'v1'}])).toThrow('is not in');
     expect(() => planEdit(MANIFEST, [{kind: 'add', slug, entry: newEntry('python')}])).toThrow('is already in');
   });
@@ -215,39 +216,106 @@ describe('text diffs', () => {
   });
 });
 
-describe('profiles', () => {
-  const messages = (text: string) => {
-    const dir = tempDir();
-    writeTree(dir, {[PROFILES_FILE]: text});
-    return profileFindings(dir, new Set(['ruff', 'task-run'])).map(finding => finding.message);
-  };
-
-  test('unknown and repeated hooks are errors', () => {
-    expect(
-      messages(`profiles:
+describe('recommendations', () => {
+  const PLAIN = `minimum_prek_version: "0.6.1"
+profiles:
   python:
-    detect: []
-    ask: []
-    light:
-      catalog:
-        - id: gone
-        - id: ruff
-          args: [x]
-        - id: ruff
-    default:
-      builtin:
-        - id: only-prek-knows
-    strict:
-      catalog:
-        - {id: task-run, alias: a}
-        - {id: task-run, alias: b}
-`),
-    ).toEqual(['python.light: the catalog exports no hook `gone`', 'python.light: `ruff` is listed twice']);
+    detect: [pyproject.toml]
+    ask: {strict: [Which minimum?]}
+    light: {catalog: [{id: check}]}
+    default: {catalog: [{id: task-run, alias: tests, args: [--, pytest]}]}
+    strict: {catalog: [{id: task-run, alias: tests, args: [--, pytest, --min=80]}]}
+`;
+  const HOOKS = `- id: check
+  description: Checks things
+- id: task-run
+  description: >
+    Runs
+    a command
+  stages: [pre-push, manual]
+`;
+  const repository = (text: string, hooks = HOOKS) => {
+    const root = tempDir();
+    writeTree(root, {
+      'config/catalog.yaml': CONFIG,
+      'config/mirrors.yaml': 'mirrors: {}\n',
+      [RECOMMENDATIONS_FILE]: text,
+      'pre_commit_hooks/python/originals/.pre-commit-hooks.yaml': hooks,
+    });
+    return root;
+  };
+  const messages = (text: string, hooks = HOOKS) =>
+    verify(repository(text, hooks), {skipGenerated: true}).findings.map(finding => finding.message);
+
+  test('sound recommendations have no findings', () => {
+    expect(messages(`${PLAIN}categories: {python: ["*.py"]}\nhooks: {tests: {stages: [pre-commit, pre-push]}}\n`)).toEqual([]);
   });
 
-  test('a misspelled key is an error and a missing file is not', () => {
-    expect(messages('profiles:\n  a:\n    lite: {}\n')).toHaveLength(1);
-    expect(profileFindings(tempDir(), new Set())).toEqual([]);
+  test.each([
+    ['a profile names an unknown hook', PLAIN.replace('{id: check}', '{id: gone}'), 'python.light: the catalog exports no hook `gone`'],
+    ['a hook is listed twice', PLAIN.replace('[{id: check}]', '[{id: check}, {id: check}]'), 'python.light: `check` is listed twice'],
+    ['a fact names an unknown hook', `${PLAIN}hooks: {ghost: {summary: x}}\n`, 'hooks: the catalog exports no hook `ghost`'],
+    ['a category does not exist', `${PLAIN}categories: {cobol: ["*.cbl"]}\n`, 'categories: the catalog has no category `cobol`'],
+    [
+      'the recommended stage is not approved',
+      `${PLAIN}hooks: {tests: {stages: [pre-commit]}}\n`,
+      '`tests` is recommended in `pre-push`, which is not one of its approved stages',
+    ],
+    ['a stage is misspelled', `${PLAIN}hooks: {tests: {stages: [push]}}\n`, 'unknown stage `push`'],
+    [
+      'a coverage argument matches nothing',
+      PLAIN.replace('    light:', '    coverage: {args: {tests: "--limit={}"}}\n    light:'),
+      'python: the coverage argument `--limit={}` does not match `tests`',
+    ],
+    ['the minimum prek version is missing', PLAIN.replace(/^.*\n/, ''), 'missing field `minimum_prek_version`'],
+    ['the minimum prek version is malformed', PLAIN.replace('0.6.1', 'new'), 'expected a version'],
+    ['a key is misspelled', PLAIN.replace('light:', 'lite:'), 'unknown field `lite`'],
+  ])('%s', (_name, text, message) => {
+    expect(messages(text)).toContainEqual(expect.stringContaining(message));
+  });
+
+  test('a hook without any description needs a summary', () => {
+    const hooks = `${HOOKS}- id: silent\n`;
+    expect(messages(PLAIN, hooks)).toEqual(['the hook `silent` has no description']);
+    expect(messages(`${PLAIN}hooks: {silent: {summary: Speaks}}\n`, hooks)).toEqual([]);
+  });
+
+  test('build publishes every hook with the recommendations and verify protects the file', () => {
+    const root = repository(
+      `${PLAIN.replace('    light:', '    coverage: {args: {tests: "--min={}"}}\n    light:')}hooks: {tests: {summary: Runs the tests, stages: [pre-push]}}\n`,
+      `${HOOKS}- id: extra\n  description: Nobody recommends it\n`,
+    );
+    const build = () => {
+      const catalog = loadCatalog(root);
+      return writeOutputs(root, generate(catalog, licenseTexts(root, catalog), recommendationsText(root)));
+    };
+    expect(build()).toContain(HOOKS_CATALOG_FILE);
+    expect(build()).toEqual([]);
+    const file = JSON.parse(readIn(root, HOOKS_CATALOG_FILE));
+    expect(file).toMatchObject({format: 1, minimum_prek_version: '0.6.1'});
+    expect(file.hooks.map((hook: {id: string}) => hook.id)).toEqual(['check', 'extra', 'task-run']);
+    expect(file.hooks[2]).toMatchObject({category: 'python', description: 'Runs a command', stages: ['pre-push', 'manual']});
+    expect(file.profiles[0]).toMatchObject({
+      ask: {light: [], default: [], strict: ['Which minimum?']},
+      coverage: {args: {tests: '--min={}'}, file: null},
+    });
+    expect(file.profiles[0].hooks[2]).toEqual({
+      level: 'strict',
+      source: 'catalog',
+      summary: 'Runs the tests',
+      approved_stages: ['pre-push'],
+      needs: [],
+      unless: [],
+      hook: {id: 'task-run', alias: 'tests', args: ['--', 'pytest', '--min=80']},
+    });
+
+    writeTree(root, {[HOOKS_CATALOG_FILE]: '{}\n'});
+    expect(verify(root).findings).toMatchObject([{code: 'generated_out_of_date', subject: HOOKS_CATALOG_FILE}]);
+  });
+
+  test('a repository without the file recommends nothing', () => {
+    const catalog = catalogFixture(tempDir());
+    expect(checkRecommendations(undefined, catalog, exportCatalog(catalog))).toEqual({findings: []});
   });
 });
 
@@ -258,8 +326,8 @@ describe('verify', () => {
   const repository = (drop = '    drop:\n      - id: docker\n') => {
     const root = tempDir();
     writeTree(root, {
-      'catalog.yaml': CONFIG,
-      'mirrors.yaml': `mirrors:\n  org/tool:\n    category: python\n    ref: v1.0.0\n    pins:\n      check: tool==1.0.0\n${drop}`,
+      'config/catalog.yaml': CONFIG,
+      'config/mirrors.yaml': `mirrors:\n  org/tool:\n    category: python\n    ref: v1.0.0\n    pins:\n      check: tool==1.0.0\n${drop}`,
       'pre_commit_hooks/python/originals/.pre-commit-hooks.yaml': '- id: mine\n  language: system\n',
       ...mirrorFiles(TOOL_DIR, HOOKS, lock),
     });
@@ -277,7 +345,7 @@ describe('verify', () => {
     const root = repository();
     expect(codes(root)).toEqual(Array(3).fill('generated_out_of_date'));
     const catalog = loadCatalog(root);
-    const generation = generate(catalog, licenseTexts(root, catalog));
+    const generation = generate(catalog, licenseTexts(root, catalog), recommendationsText(root));
     expect(writeOutputs(root, generation)).toHaveLength(3);
     expect(writeOutputs(root, generation)).toEqual([]);
     expect(verify(root)).toEqual({findings: [], mirrors: 1, hooks: 2, verifiedFiles: 2});

@@ -1,7 +1,7 @@
 # harness-tui
 
 The tooling for this repository. One Node program that owns the whole
-catalog workflow: the mirror catalog ([`mirrors.yaml`](../mirrors.yaml)),
+catalog workflow: the mirror catalog ([`config/mirrors.yaml`](../config/mirrors.yaml)),
 the per-mirror locks (`sync.lock.yaml`), the generated files, their
 verification, upstream update checks and an interactive interface.
 
@@ -73,20 +73,23 @@ Everything runs locally through `harness-tui`, `git`, `gh`, and `prek`:
 ## How the pieces fit
 
 ```
-mirrors.yaml          your decisions: which upstream, which ref, pins, drops
+config/mirrors.yaml   your decisions: which upstream, which ref, pins, drops
    │  sync             download through github_mirror_url, detect the license
    ▼
 sync.lock.yaml        what the decision resolved to: commit, sha256s, dates
    │  build           splice the mirrored files, apply pins/drops/overrides
    ▼
-.pre-commit-hooks.yaml, docs/HOOKS.md, THIRD_PARTY_NOTICES.md, README.md
+.pre-commit-hooks.yaml, config/generated/hooks-catalog.json, docs/HOOKS.md, ...
    │  verify          everything a pre-commit hook needs to trust the tree
    ▼
 green
 ```
 
-`mirrors.yaml` is the only file you edit by hand. Locks and generated
-files are tool-owned; `verify` refuses to pass when they are stale.
+You edit only `config/`: `mirrors.yaml` for the mirrors,
+[`recommendations.yaml`](../config/recommendations.yaml) for what consumers are
+advised to use, `catalog.yaml` for the identity of the repository. Locks and
+generated files, `config/generated/` included, are tool-owned; `verify` refuses
+to pass when they are stale.
 
 ---
 
@@ -107,7 +110,7 @@ harness-tui verify [--strict] [--skip-generated] [--json]
 
 Checks, all offline:
 
-- `mirrors.yaml` is valid (categories are directory names, dropped hooks
+- `config/mirrors.yaml` is valid (categories are directory names, dropped hooks
   are not pinned, ...);
 - every mirror has its directory, hooks file and lock, and the lock's `ref`
   matches the manifest (a stale lock is an error);
@@ -117,7 +120,9 @@ Checks, all offline:
   name hooks that exist, every hook that builds an environment installs
   exactly pinned dependencies, no `language: docker/script` mirrors, no
   strong-copyleft licenses;
-- `profiles.yaml` only names hooks the catalog exports;
+- `config/recommendations.yaml` only names hooks and categories the catalog
+  has, recommends each hook in a stage approved for it, and points the coverage
+  at arguments that exist; every exported hook has a description;
 - the generated files are current (`--skip-generated` skips this).
 
 `--strict` fails on warnings too. Exit `1` when anything errors; findings
@@ -155,11 +160,11 @@ harness-tui bump <SEL> [--to REF] [--dry-run] [--skip-pins] [--yes]
    `ruff==0.18.0`, `cli:typos-cli:1.52.2` → `cli:typos-cli:1.53.0`); pins
    that do not track the ref are left alone;
 3. prints the plan, the standardized commit subject, and a diff of
-   `mirrors.yaml` — `--dry-run` stops here;
+   `config/mirrors.yaml` — `--dry-run` stops here;
 4. ensures `feat/YYYYMMDD`, created from the current `origin/main` (refusing if
    the working tree is already dirty, and asking for a new review when `main`
    was behind),
-   edits `mirrors.yaml`, `sync`s at the new ref, `build`s, `verify`s, and
+   edits `config/mirrors.yaml`, `sync`s at the new ref, `build`s, `verify`s, and
    commits `feat(mirror): bump <slug> from <old> to <new>`.
 
 Every commit tracks a single mirror. To move several at once, use the bump
@@ -223,7 +228,7 @@ harness-tui remove <slug> [--yes]
 ```
 
 `add` resolves a missing `--ref` (or `--ref latest`) to the newest stable
-tag, declares the mirror in `mirrors.yaml`, syncs it and writes the lock
+tag, declares the mirror in `config/mirrors.yaml`, syncs it and writes the lock
 with the detected license. `remove` is the mirror image: entry out of the
 manifest, directory deleted, empty parent org directory deleted. Hand
 written hooks in `originals/` are never touched. `--license` overrides
@@ -261,7 +266,7 @@ harness-tui doctor [--fix] [--json]
 ```
 
 Everything `verify` checks, plus: empty directories (leftovers of removed
-mirrors), placeholder values in `catalog.yaml`, `gh` availability, and
+mirrors), placeholder values in `config/catalog.yaml`, `gh` availability, and
 mirrors last synced more than 90 days ago. `--fix` fills missing default
 branches through the API (the one fix that is safe on its own) — after it,
 run `build` so the regenerated READMEs pick up the new compare links.
@@ -310,7 +315,7 @@ a `feat/*` work branch, the live commit count ahead of `main` (`feat/20261202
   re-syncs; `ctrl-n` installs a mirror; `enter` edits ref, license and pins in
   place (then syncs, rebuilds and commits); `space` enables, or disables after confirmation; `ctrl-x`
   uninstalls after confirmation; `ctrl-o` opens the upstream URL; `ctrl-y`
-  copies the slug; `ctrl-e` opens `mirrors.yaml` in `$EDITOR`; `ctrl-g` builds.
+  copies the slug; `ctrl-e` opens `config/mirrors.yaml` in `$EDITOR`; `ctrl-g` builds.
 - **Hooks** — a tree that starts folded by category: category → source → hooks, with `←`/`→` (or `enter` on a
   group) folding and unfolding and type-to-filter over id, name, description and
   language. `space` toggles a hook or a single source group and commits on
@@ -342,7 +347,7 @@ actions wait.
 
 ## Configuration
 
-### `mirrors.yaml` (repository root, hand-edited)
+### `config/mirrors.yaml` (hand-edited)
 
 ```yaml
 # Where repositories are downloaded from; per-entry override possible.
@@ -450,15 +455,15 @@ renders one frame of the interface without a terminal, for layout checks.
 | `dependencies are missing` in a hook | run `npm ci --prefix cli-node` |
 | `check`/`update` fail with a `gh` error | run `gh auth login`; the tool inherits `gh`'s host and token |
 | `401/403` downloading an archive | the mirror needs credentials: `export HARNESS_MIRROR_TOKEN=...` |
-| `404` on an archive URL | the pinned `ref` does not exist upstream; fix `ref` in `mirrors.yaml` and `sync` |
-| `build` refuses with `X has no pinned dependency` | upstream added a hook; add it under `pins:` in `mirrors.yaml` (the doctor names it), then build |
-| `lock is stale` | `mirrors.yaml` changed but the mirror was not re-downloaded: run `harness-tui sync <slug>` |
+| `404` on an archive URL | the pinned `ref` does not exist upstream; fix `ref` in `config/mirrors.yaml` and `sync` |
+| `build` refuses with `X has no pinned dependency` | upstream added a hook; add it under `pins:` in `config/mirrors.yaml` (the doctor names it), then build |
+| `lock is stale` | `config/mirrors.yaml` changed but the mirror was not re-downloaded: run `harness-tui sync <slug>` |
 | generated files "out of date" | run `harness-tui build` and commit the result |
 | interface colors look wrong over SSH/tmux | try `--no-color`, or set `symbols = "ascii"` in the config |
 
 ## Relation to the legacy Python tool
 
 `runners/catalog.py` (`harness-catalog`) predates this tool. It does not
-understand `mirrors.yaml` + `sync.lock.yaml` and is no longer wired into
+understand `config/mirrors.yaml` + `sync.lock.yaml` and is no longer wired into
 any gate; the Python hook runners themselves are untouched and still
 tested by `uv run pytest`.

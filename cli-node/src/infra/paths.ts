@@ -4,7 +4,7 @@ import {dirname, isAbsolute, join, resolve} from 'node:path';
 import {CONFIG_FILE} from '../domain/catalog.ts';
 import {isFile, sha256} from './fs.ts';
 
-/** The directory holding `catalog.yaml`, starting from `start` and going up. */
+/** The directory holding `config/catalog.yaml`, starting from `start` and going up. */
 export function findRoot(start: string): string | undefined {
   for (let dir = start; ; dir = dirname(dir)) {
     if (isFile(join(dir, CONFIG_FILE))) return dir;

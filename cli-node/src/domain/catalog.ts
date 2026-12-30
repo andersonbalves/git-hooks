@@ -8,8 +8,10 @@ import {NOASSERTION} from './license.ts';
 import {type LockFile, lockLicenseFiles} from './lock.ts';
 import {effectiveRef, type MirrorEntry, type MirrorsFile, relativeDir} from './manifest.ts';
 
-export const MANIFEST_FILE = 'mirrors.yaml';
-export const CONFIG_FILE = 'catalog.yaml';
+export const MANIFEST_FILE = 'config/mirrors.yaml';
+export const CONFIG_FILE = 'config/catalog.yaml';
+/** Everything below it is written by `build`. */
+export const GENERATED_DIR = 'config/generated/';
 /** Name of the hooks file inside every source directory. */
 export const HOOKS_FILE = '.pre-commit-hooks.yaml';
 /** Name of the lock file inside every mirror directory. */
@@ -140,7 +142,7 @@ function sourceFindings(sources: Source[], declared: Set<Slug>): Finding[] {
         errorFinding(
           'orphan_mirror_directory',
           source.slug,
-          `${hooksFileOf(source)} is not declared in mirrors.yaml`,
+          `${hooksFileOf(source)} is not declared in config/mirrors.yaml`,
           `add an entry for \`${source.slug}\` under \`mirrors:\` or delete the directory`,
         ),
       );
@@ -158,7 +160,7 @@ function mirrorFindings(mirror: Mirror, invalidLock: boolean): Finding[] {
       errorFinding(
         'manifest_invalid',
         slug,
-        `mirror is disabled in mirrors.yaml but its local files are still under ${dir}`,
+        `mirror is disabled in config/mirrors.yaml but its local files are still under ${dir}`,
         `delete ${dir}/ or re-enable \`${slug}\``,
       ),
     ];
@@ -187,7 +189,7 @@ function mirrorFindings(mirror: Mirror, invalidLock: boolean): Finding[] {
       errorFinding(
         'lock_stale',
         slug,
-        `lock was synced at \`${lock.reference}\` but mirrors.yaml says \`${mirror.reference}\``,
+        `lock was synced at \`${lock.reference}\` but config/mirrors.yaml says \`${mirror.reference}\``,
         syncHint,
       ),
     );
@@ -214,7 +216,7 @@ function mirrorFindings(mirror: Mirror, invalidLock: boolean): Finding[] {
         'license_unidentified',
         slug,
         'the mirrored license files match no known license',
-        `set \`license\` under \`${slug}\` in mirrors.yaml`,
+        `set \`license\` under \`${slug}\` in config/mirrors.yaml`,
       ),
     );
   }
@@ -233,7 +235,7 @@ export function selectMirrors(catalog: Catalog, selectors: string[]): Mirror[] {
   if (selectors.length === 0) return catalog.mirrors;
   return selectors.map(selector => {
     const matches = catalog.mirrors.filter(mirror => matchesSelector(mirror.slug, selector));
-    if (matches.length === 0) throw new Error(`\`${selector}\` is not a mirror in mirrors.yaml`);
+    if (matches.length === 0) throw new Error(`\`${selector}\` is not a mirror in config/mirrors.yaml`);
     if (matches.length > 1) {
       const candidates = matches.map(mirror => mirror.slug).join(', ');
       throw new Error(`\`${selector}\` matches more than one mirror: ${candidates}`);

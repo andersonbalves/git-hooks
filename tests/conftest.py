@@ -40,7 +40,7 @@ def sha256(path: Path) -> str:
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    write(tmp_path / "catalog.yaml", CATALOG_CONFIG)
+    write(tmp_path / "config/catalog.yaml", CATALOG_CONFIG)
     return tmp_path
 
 

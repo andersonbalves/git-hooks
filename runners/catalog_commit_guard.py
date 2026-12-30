@@ -8,7 +8,8 @@ Runs in two pre-commit stages without ever invoking ``harness-tui``:
   - catalog source commits cannot mix unrelated repository tooling files;
   - generated catalog outputs cannot be edited directly unless accompanied by
     either a single catalog source unit or generator/config changes
-    (``cli-node/``, ``catalog.yaml`` or the global settings of ``mirrors.yaml``);
+    (``cli-node/``, or ``catalog.yaml``, ``recommendations.yaml`` or the global
+    settings of ``mirrors.yaml`` in ``config/``);
   - ``CHANGELOG.md`` must be committed on its own.
 * ``--stage commit-msg`` validates both the staged boundaries and the commit
   subject line against the canonical catalog and release templates.
@@ -37,6 +38,12 @@ DEFAULT_DERIVED_PATHS = frozenset(
     }
 )
 
+GENERATED_DIR = "config/generated/"
+CATALOG_CONFIG = "config/catalog.yaml"
+MANIFEST = "config/mirrors.yaml"
+# Where the manifest was before `config/` existed: a move is compared across both.
+MANIFEST_PATHS = (MANIFEST, "mirrors.yaml")
+
 RELEASE_COMMIT_RE = re.compile(r"^chore\(release\): v\d{4}\.\d{2}\.\d{2}\.[1-9]\d*$")
 CATALOG_SCOPE_SPOOF_RE = re.compile(
     r"^(?:feat|fix|chore|docs|refactor|perf|test|build|ci|style|revert)"
@@ -46,7 +53,7 @@ CATALOG_SCOPE_SPOOF_RE = re.compile(
 
 @dataclass(frozen=True)
 class MirrorsParsed:
-    """Subset of ``mirrors.yaml`` relevant to unit boundary classification."""
+    """Subset of ``config/mirrors.yaml`` relevant to unit boundary classification."""
 
     global_config: dict[str, str]
     disabled_hooks: frozenset[str]
@@ -131,7 +138,7 @@ def _parse_inline_list(text: str) -> list[str]:
 
 
 def parse_mirrors_yaml(text: str | None) -> MirrorsParsed:
-    """Indentation-aware parser for ``mirrors.yaml`` using pure stdlib."""
+    """Indentation-aware parser for ``config/mirrors.yaml`` using pure stdlib."""
     if not text:
         return MirrorsParsed(global_config={}, disabled_hooks=frozenset(), mirrors={})
 
@@ -191,9 +198,15 @@ def parse_mirrors_yaml(text: str | None) -> MirrorsParsed:
     )
 
 
+def _manifest_at(repo: Path, rev_prefix: str) -> MirrorsParsed:
+    """The mirror manifest of a revision, wherever that revision keeps it."""
+    blobs = (_blob_at(repo, rev_prefix, path) for path in MANIFEST_PATHS)
+    return parse_mirrors_yaml(next((blob for blob in blobs if blob is not None), None))
+
+
 def _derived_root_paths(repo: Path) -> set[str]:
     paths = set(DEFAULT_DERIVED_PATHS)
-    catalog_text = _effective_text(repo, "catalog.yaml")
+    catalog_text = _effective_text(repo, CATALOG_CONFIG)
     if not catalog_text:
         return paths
     for raw_line in catalog_text.splitlines():
@@ -360,20 +373,20 @@ def classify_staged(repo: Path, paths: list[str] | None = None) -> Classificatio
             changelog = True
             continue
 
-        if path in derived_roots:
+        if path in derived_roots or path.startswith(GENERATED_DIR):
             derived.add(path)
             continue
 
-        if path == "catalog.yaml" or path.startswith("cli-node/"):
+        if path in (CATALOG_CONFIG, "config/recommendations.yaml") or path.startswith("cli-node/"):
             generator.add(path)
             continue
 
-        if path == "mirrors.yaml":
-            before = parse_mirrors_yaml(_blob_at(repo, "HEAD:", "mirrors.yaml"))
-            after = parse_mirrors_yaml(_blob_at(repo, ":", "mirrors.yaml"))
+        if path in MANIFEST_PATHS:
+            before = _manifest_at(repo, "HEAD:")
+            after = _manifest_at(repo, ":")
 
             if before.global_config != after.global_config:
-                generator.add("mirrors.yaml#global")
+                generator.add(f"{MANIFEST}#global")
 
             changed_slugs = {
                 slug
@@ -389,15 +402,15 @@ def classify_staged(repo: Path, paths: list[str] | None = None) -> Classificatio
                 if cat:
                     units.add(("originals", cat))
                 else:
-                    other.add(f"mirrors.yaml#disabled_hooks:{hook_id}")
+                    other.add(f"{MANIFEST}#disabled_hooks:{hook_id}")
 
             if (
                 before.global_config == after.global_config
                 and not changed_slugs
                 and not toggled_originals
             ):
-                # Comment-only or formatting-only change to mirrors.yaml.
-                other.add("mirrors.yaml")
+                # Comment-only or formatting-only change, or a move without changes.
+                other.add(path)
             continue
 
         if path.startswith("pre_commit_hooks/"):
@@ -500,8 +513,8 @@ def validate_boundaries(cls: Classification) -> list[str]:
         sample = ", ".join(sorted(cls.derived)[:5])
         errors.append(
             f"generated catalog outputs ({sample}) cannot be modified directly without "
-            "a catalog source change or a generator/config (`cli-node/`, `catalog.yaml` or "
-            "`mirrors.yaml` global settings) change."
+            "a catalog source change or a generator/config (`cli-node/`, `config/catalog.yaml`, "
+            "`config/recommendations.yaml` or `config/mirrors.yaml` global settings) change."
         )
 
     return errors

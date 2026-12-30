@@ -136,7 +136,7 @@ async function repository(): Promise<{temp: string; work: string}> {
   const temp = tempDir();
   await git.git(temp, ['init', '-q', '--bare', '-b', 'main', 'origin.git']);
   const work = await clone(temp, 'work');
-  writeFileSync(join(work, 'mirrors.yaml'), 'mirrors: {}\n');
+  writeTree(work, {'config/mirrors.yaml': 'mirrors: {}\n'});
   await git.stageAndCommit(work, [], 'chore: initial');
   await git.pushBranch(work, 'main');
   return {temp, work};
@@ -160,14 +160,14 @@ async function commitFile(dir: string, name: string, subject: string): Promise<s
 test('git manages work branches, commits, pushes and undo', async () => {
   const {work} = await repository();
   expect(await git.isDirty(work)).toBe(false);
-  expect(await git.fileAtHead(work, 'mirrors.yaml')).toBe('mirrors: {}\n');
+  expect(await git.fileAtHead(work, 'config/mirrors.yaml')).toBe('mirrors: {}\n');
   expect(await git.fileAtHead(work, 'missing')).toBeUndefined();
   expect(await git.ensureWorkBranch(work, BRANCH)).toBe(BRANCH);
   // An active work branch is kept even on a new day.
   expect(await git.ensureWorkBranch(work, 'feat/20261203')).toBe(BRANCH);
 
-  writeFileSync(join(work, 'mirrors.yaml'), 'changed\n');
-  expect(await git.changedFiles(work)).toEqual(['mirrors.yaml']);
+  writeFileSync(join(work, 'config/mirrors.yaml'), 'changed\n');
+  expect(await git.changedFiles(work)).toEqual(['config/mirrors.yaml']);
   await git.stageAndCommit(work, [], 'one');
   expect(await git.isHeadPushed(work, BRANCH)).toBe(false);
   await git.pushBranch(work, BRANCH);
@@ -188,8 +188,8 @@ test('git manages work branches, commits, pushes and undo', async () => {
 test('a staged rename lists both of its paths', async () => {
   const {work} = await repository();
   await git.git(work, ['config', 'diff.renames', 'true']);
-  await git.git(work, ['mv', 'mirrors.yaml', 'moved.yaml']);
-  expect(await git.changedFiles(work)).toEqual(['mirrors.yaml', 'moved.yaml']);
+  await git.git(work, ['mv', 'config/mirrors.yaml', 'moved.yaml']);
+  expect(await git.changedFiles(work)).toEqual(['config/mirrors.yaml', 'moved.yaml']);
 });
 
 test('checking out a PR branch never discards unpushed commits', async () => {
@@ -245,15 +245,15 @@ test('restoring paths leaves the rest of the tree alone', async () => {
   writeTree(work, {'mirror/kept': 'old\n'});
   await git.stageAndCommit(work, [], 'mirror');
   rmSync(join(work, 'mirror/kept'));
-  writeTree(work, {'mirrors.yaml': 'changed\n', 'mirror/new': 'new\n', 'mine.txt': 'mine\n'});
-  await git.restorePaths(work, ['mirrors.yaml', 'mirror']);
+  writeTree(work, {'config/mirrors.yaml': 'changed\n', 'mirror/new': 'new\n', 'mine.txt': 'mine\n'});
+  await git.restorePaths(work, ['config/mirrors.yaml', 'mirror']);
   expect(await git.changedFiles(work)).toEqual(['mine.txt']);
 });
 
 test('undo refuses to overwrite edits made since the commit', async () => {
   const {work} = await repository();
-  await commitFile(work, 'mirrors.yaml', 'edit');
-  writeFileSync(join(work, 'mirrors.yaml'), 'in progress\n');
+  await commitFile(work, 'config/mirrors.yaml', 'edit');
+  writeFileSync(join(work, 'config/mirrors.yaml'), 'in progress\n');
   await expect(git.resetLastCommit(work)).rejects.toThrow('git reset');
-  expect(readIn(work, 'mirrors.yaml')).toBe('in progress\n');
+  expect(readIn(work, 'config/mirrors.yaml')).toBe('in progress\n');
 });

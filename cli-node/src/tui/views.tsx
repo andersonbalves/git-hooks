@@ -608,7 +608,7 @@ function PreviewView({overlay, size}: {overlay: Extract<Overlay, {kind: 'preview
       header={[
         [span('muted', 'commit  '), span('warning', subject)],
         [],
-        [span('help_group', 'pin bumps in mirrors.yaml')],
+        [span('help_group', 'pin bumps in config/mirrors.yaml')],
         ...(bumps.length === 0 ? [[span('muted', '  (no tracked pins changed)')]] : []),
       ]}
       lines={bumps.map(({hook, from, to, accepted}) => [

@@ -120,13 +120,13 @@ export function parseYaml<T>(text: string, decode: (root: YamlNode) => T): T {
   }
 }
 
-/** Parses `mirrors.yaml` and applies the manifest rules. */
+/** Parses `config/mirrors.yaml` and applies the manifest rules. */
 export function parseManifest(text: string): MirrorsFile {
   let file: MirrorsFile;
   try {
     file = parseYaml(text, manifestFile);
   } catch (error) {
-    throw new ManifestError([errorFinding('manifest_invalid', CATALOG, `mirrors.yaml: ${messageOf(error)}`)]);
+    throw new ManifestError([errorFinding('manifest_invalid', CATALOG, `config/mirrors.yaml: ${messageOf(error)}`)]);
   }
   validateManifest(file);
   return file;
@@ -202,7 +202,7 @@ function pinValue(node: YamlNode): PinValue {
   return node.fail(`a pin must be a string or a list of strings, found ${JSON.stringify(value)}`);
 }
 
-/** Parses `catalog.yaml`; keys this tool does not read are ignored. */
+/** Parses `config/catalog.yaml`; keys this tool does not read are ignored. */
 export function parseConfig(text: string): CatalogConfig {
   return parseYaml(text, root => {
     const fields = root.entries();

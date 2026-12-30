@@ -26,6 +26,7 @@ import {
 import {compareUpstream} from '../app/diff.ts';
 import {diagnose, fixBranches} from '../app/doctor.ts';
 import {licenseTexts} from '../app/load.ts';
+import {recommendationsText} from '../app/recommendations.ts';
 import {
   executePr,
   executeRelease,
@@ -399,7 +400,7 @@ export class Session {
     }
     this.#confirm(
       `disable ${slug}`,
-      [`deletes the local files in ${dir}/,`, 'keeps the mirrors.yaml entry, regenerates the catalog and commits.'],
+      [`deletes the local files in ${dir}/,`, 'keeps the config/mirrors.yaml entry, regenerates the catalog and commits.'],
       () =>
         this.#change(`disabling ${slug}`, (root, catalog) =>
           disableAndCommit(root, catalog, slug, today(), git).then(settle),
@@ -415,7 +416,7 @@ export class Session {
   #confirmUninstall({slug, dir}: Mirror): void {
     this.#confirm(
       `uninstall ${slug}`,
-      ['deletes the entry permanently from mirrors.yaml,', `deletes ${dir}/, regenerates the catalog and commits.`],
+      ['deletes the entry permanently from config/mirrors.yaml,', `deletes ${dir}/, regenerates the catalog and commits.`],
       () =>
         this.#change(`uninstalling ${slug}`, (root, catalog) =>
           removeAndCommit(root, catalog, slug, today(), this.#services.git).then(settle),
@@ -548,7 +549,7 @@ export class Session {
     const {git} = this.#services;
     await this.#change(`bumping ${slug}`, async (root, catalog) => {
       const mirror = this.state.mirror(slug);
-      if (!mirror) throw new Error(`\`${slug}\` is not in mirrors.yaml`);
+      if (!mirror) throw new Error(`\`${slug}\` is not in config/mirrors.yaml`);
       const pinsAfter = accepted && new Map([...mirror.entry.pins, ...accepted]);
       const plan = {...planUpdate(mirror, target), pinsAfter};
       return settle(await bumpAndCommit(root, catalog, plan, today(), git, this.#remote()));
@@ -612,8 +613,8 @@ export class Session {
     if (!this.openEditor || !(process.env.EDITOR || process.env.VISUAL)) {
       return state.notify('warning', 'set $EDITOR to use this');
     }
-    await this.openEditor(`${state.root}/mirrors.yaml`);
-    state.log = 'mirrors.yaml edited';
+    await this.openEditor(`${state.root}/config/mirrors.yaml`);
+    state.log = 'config/mirrors.yaml edited';
     await this.#refreshGit();
     state.reload();
   }
@@ -657,7 +658,7 @@ export class Session {
 
   async #build(): Promise<void> {
     await this.#change('building', async (root, catalog) => {
-      const generation = generate(catalog, licenseTexts(root, catalog));
+      const generation = generate(catalog, licenseTexts(root, catalog), recommendationsText(root));
       const errors = errorsOf(generation.findings);
       if (errors.length > 0) throw new Error(errors.map(findingLine).join('\n'));
       const written = writeOutputs(root, generation).length;

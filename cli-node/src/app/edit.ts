@@ -1,4 +1,4 @@
-// Changing `mirrors.yaml` safely. Planning applies the changes to the text,
+// Changing `config/mirrors.yaml` safely. Planning applies the changes to the text,
 // then proves the result: it must parse back into exactly the manifest the
 // same changes predict on the model. Otherwise nothing is ever written.
 import {join} from 'node:path';
@@ -56,7 +56,7 @@ export function applyChanges(manifest: MirrorsFile, changes: Change[]): MirrorsF
   const next = {...manifest, mirrors: new Map(manifest.mirrors)};
   const update = (slug: Slug, fields: Partial<MirrorEntry>) => {
     const entry = next.mirrors.get(slug);
-    if (!entry) throw new Error(`\`${slug}\` is not in mirrors.yaml`);
+    if (!entry) throw new Error(`\`${slug}\` is not in config/mirrors.yaml`);
     next.mirrors.set(slug, {...entry, ...fields});
   };
   for (const change of changes) {
@@ -80,11 +80,11 @@ export function applyChanges(manifest: MirrorsFile, changes: Change[]): MirrorsF
         next.disabledHooks = change.hooks;
         break;
       case 'add':
-        if (next.mirrors.has(change.slug)) throw new Error(`\`${change.slug}\` is already in mirrors.yaml`);
+        if (next.mirrors.has(change.slug)) throw new Error(`\`${change.slug}\` is already in config/mirrors.yaml`);
         next.mirrors.set(change.slug, change.entry);
         break;
       case 'remove':
-        if (!next.mirrors.delete(change.slug)) throw new Error(`\`${change.slug}\` is not in mirrors.yaml`);
+        if (!next.mirrors.delete(change.slug)) throw new Error(`\`${change.slug}\` is not in config/mirrors.yaml`);
         break;
     }
   }

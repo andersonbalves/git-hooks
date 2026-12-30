@@ -1,0 +1,4594 @@
+{
+  "format": 1,
+  "minimum_prek_version": "0.6.1",
+  "hooks": [
+    {
+      "id": "actionlint",
+      "category": "config",
+      "description": "Finds mistakes in GitHub workflows",
+      "language": "golang",
+      "stages": [],
+      "entry": "actionlint",
+      "args": [],
+      "additional_dependencies": [
+        "github.com/rhysd/actionlint/cmd/actionlint@v1.7.12"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "actionlint-docker",
+      "category": "config",
+      "description": "Runs actionlint Docker image to lint GitHub Actions workflow files",
+      "language": "docker_image",
+      "stages": [],
+      "entry": "docker.io/rhysd/actionlint:1.7.12",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "actionlint-system",
+      "category": "config",
+      "description": "Runs system-installed actionlint to lint GitHub Actions workflow files",
+      "language": "system",
+      "stages": [],
+      "entry": "actionlint",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "bandit",
+      "category": "python",
+      "description": "Bandit is a tool for finding common security issues in Python code",
+      "language": "python",
+      "stages": [],
+      "entry": "bandit",
+      "args": [],
+      "additional_dependencies": [
+        "bandit==1.9.4"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "betterleaks",
+      "category": "commons",
+      "description": "Detect hardcoded secrets using Betterleaks",
+      "language": "golang",
+      "stages": [],
+      "entry": "bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --redact \"$@\"' --",
+      "args": [],
+      "additional_dependencies": [
+        "github.com/betterleaks/betterleaks/v2@v2.0.3"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "betterleaks-docker",
+      "category": "commons",
+      "description": "Detect hardcoded secrets using Betterleaks",
+      "language": "docker_image",
+      "stages": [],
+      "entry": "--entrypoint=bash ghcr.io/betterleaks/betterleaks:v2.0.2 -o pipefail -c 'git -c safe.directory=/src diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --redact \"$@\"' --",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "betterleaks-system",
+      "category": "commons",
+      "description": "Detect hardcoded secrets using Betterleaks",
+      "language": "system",
+      "stages": [],
+      "entry": "bash -o pipefail -c 'git diff --cached --no-ext-diff --no-textconv --no-color --src-prefix=a/ --dst-prefix=b/ | betterleaks stdin --git-diff --redact \"$@\"' --",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "biome-check",
+      "category": "javascript",
+      "description": "Formats and lints JavaScript and TypeScript",
+      "language": "node",
+      "stages": [],
+      "entry": "biome check --write --files-ignore-unknown=true --no-errors-on-unmatched",
+      "args": [],
+      "additional_dependencies": [
+        "@biomejs/biome@2.6.12"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "biome-ci",
+      "category": "javascript",
+      "description": "Checks formatting and lint without changing files",
+      "language": "node",
+      "stages": [],
+      "entry": "biome ci --files-ignore-unknown=true --no-errors-on-unmatched",
+      "args": [],
+      "additional_dependencies": [
+        "@biomejs/biome@2.6.12"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "biome-format",
+      "category": "javascript",
+      "description": "Formats JavaScript and TypeScript",
+      "language": "node",
+      "stages": [],
+      "entry": "biome format --write --files-ignore-unknown=true --no-errors-on-unmatched",
+      "args": [],
+      "additional_dependencies": [
+        "@biomejs/biome@2.6.12"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": [
+        ".prettierrc*",
+        "prettier.config.*"
+      ]
+    },
+    {
+      "id": "biome-lint",
+      "category": "javascript",
+      "description": "Finds and fixes JavaScript and TypeScript problems",
+      "language": "node",
+      "stages": [],
+      "entry": "biome lint --write --files-ignore-unknown=true --no-errors-on-unmatched",
+      "args": [],
+      "additional_dependencies": [
+        "@biomejs/biome@2.6.12"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": [
+        ".eslintrc*",
+        "eslint.config.*"
+      ]
+    },
+    {
+      "id": "cargo-audit",
+      "category": "rust",
+      "description": "Audit Cargo.lock for crates with security advisories (RustSec). Needs access to the advisory database.",
+      "language": "rust",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "cargo audit",
+      "args": [],
+      "additional_dependencies": [
+        "cli:cargo-audit:0.23.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "cargo-check",
+      "category": "rust",
+      "description": "Type-check the crate without producing a binary, to catch what only the compiler sees.",
+      "language": "system",
+      "stages": [],
+      "entry": "cargo check",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "cargo-deny",
+      "category": "rust",
+      "description": "check Cargo dependencies",
+      "language": "rust",
+      "stages": [],
+      "entry": "cargo-deny",
+      "args": [
+        "--all-features",
+        "check"
+      ],
+      "additional_dependencies": [
+        "cli:cargo-deny:0.22.3"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "cargo-llvm-cov",
+      "category": "rust",
+      "description": "Run the test suite with coverage and write an LCOV report. Add `--fail-under-lines <percent>` to enforce a minimum (consumed by `diff-coverage`). Needs cargo-llvm-cov.",
+      "language": "system",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "cargo llvm-cov --lcov --output-path lcov.info",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "cargo-test",
+      "category": "rust",
+      "description": "Run the Rust test suite.",
+      "language": "system",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "cargo test",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-added-large-files",
+      "category": "commons",
+      "description": "Stops large files from being added",
+      "language": "python",
+      "stages": [
+        "pre-commit",
+        "pre-push",
+        "manual"
+      ],
+      "entry": "check-added-large-files",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [
+        "pre-commit"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-ast",
+      "category": "commons",
+      "description": "simply checks whether the files parse as valid python.",
+      "language": "python",
+      "stages": [],
+      "entry": "check-ast",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-azure-pipelines",
+      "category": "config",
+      "description": "Validate Azure Pipelines config against the schema provided by Microsoft",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.azure-pipelines --data-transform azure-pipelines --regex-variant nonunicode",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-bamboo-spec",
+      "category": "config",
+      "description": "Validate Bamboo Specs against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.bamboo-spec",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-bitbucket-pipelines",
+      "category": "config",
+      "description": "Validate Bitbucket Pipelines against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.bitbucket-pipelines",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-buildkite",
+      "category": "config",
+      "description": "Validate Buildkite Pipelines against the schema provided by Buildkite",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.buildkite",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-builtin-literals",
+      "category": "commons",
+      "description": "requires literal syntax when initializing empty or zero python builtin types.",
+      "language": "python",
+      "stages": [],
+      "entry": "check-builtin-literals",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-byte-order-marker",
+      "category": "commons",
+      "description": "(removed) use fix-byte-order-marker instead.",
+      "language": "python",
+      "stages": [],
+      "entry": "pre-commit-hooks-removed check-byte-order-marker fix-byte-order-marker https://github.com/pre-commit/pre-commit-hooks",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-case-conflict",
+      "category": "commons",
+      "description": "Finds names that differ only in upper and lower case",
+      "language": "python",
+      "stages": [],
+      "entry": "check-case-conflict",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-changie",
+      "category": "config",
+      "description": "Validate Changie configuration",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.changie",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-circle-ci",
+      "category": "config",
+      "description": "Validate CircleCI config against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.circle-ci",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-citation-file-format",
+      "category": "config",
+      "description": "Validate Citation File Format",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.citation-file-format",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-cloudbuild",
+      "category": "config",
+      "description": "Validate Google Cloud Build config against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.cloudbuild",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-codecov",
+      "category": "config",
+      "description": "Validate Codecov config against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.codecov",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-compose-spec",
+      "category": "config",
+      "description": "Validate Docker Compose files against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.compose-spec",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-dependabot",
+      "category": "config",
+      "description": "Validate Dependabot Config (v2) against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.dependabot",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-docstring-first",
+      "category": "commons",
+      "description": "checks a common error of defining a docstring after code.",
+      "language": "python",
+      "stages": [],
+      "entry": "check-docstring-first",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-drone-ci",
+      "category": "config",
+      "description": "Validate Drone-CI Config against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.drone-ci",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-executables-have-shebangs",
+      "category": "commons",
+      "description": "ensures that (non-binary) executables have a shebang.",
+      "language": "python",
+      "stages": [
+        "pre-commit",
+        "pre-push",
+        "manual"
+      ],
+      "entry": "check-executables-have-shebangs",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-github-actions",
+      "category": "config",
+      "description": "Validate GitHub Actions against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.github-actions",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-github-discussion",
+      "category": "config",
+      "description": "Validate GitHub discussion against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.github-discussion",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-github-funding",
+      "category": "config",
+      "description": "Validate GitHub Funding config against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.github-funding",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-github-issue-config",
+      "category": "config",
+      "description": "Validate GitHub issue config against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.github-issue-config",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-github-issue-forms",
+      "category": "config",
+      "description": "Validate GitHub issue forms against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.github-issue-forms",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-github-workflows",
+      "category": "config",
+      "description": "Checks GitHub workflows against their schema",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.github-workflows",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-github-workflows-require-timeout",
+      "category": "config",
+      "description": "Validate that all GitHub Workflow jobs set timeout-minutes",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema custom.github-workflows-require-timeout",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-gitlab-ci",
+      "category": "config",
+      "description": "Validate GitLab CI config against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.gitlab-ci --data-transform gitlab-ci --regex-variant nonunicode",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-illegal-windows-names",
+      "category": "commons",
+      "description": "Finds file names that Windows does not accept",
+      "language": "fail",
+      "stages": [],
+      "entry": "Illegal Windows filenames detected",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-json",
+      "category": "commons",
+      "description": "checks json files for parseable syntax.",
+      "language": "python",
+      "stages": [],
+      "entry": "check-json",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-jsonschema",
+      "category": "config",
+      "description": "Validate JSON or YAML files against a jsonschema on disk or fetched via HTTP(S)",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-meltano",
+      "category": "config",
+      "description": "Validate Meltano config against the schema provided by Meltano",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.meltano",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-merge-conflict",
+      "category": "commons",
+      "description": "Finds leftover merge conflict markers",
+      "language": "python",
+      "stages": [],
+      "entry": "check-merge-conflict",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [
+        "pre-commit"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-mergify",
+      "category": "config",
+      "description": "Validate Mergify config against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.mergify",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-metaschema",
+      "category": "config",
+      "description": "Validate JSON Schema files against their matching metaschema",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --check-metaschema",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-properties",
+      "category": "config",
+      "description": "Validate Java .properties files (malformed unicode escapes, duplicate keys). The properties counterpart of `check-yaml` and `check-json`.",
+      "language": "python",
+      "stages": [],
+      "entry": "harness-check-properties",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-readthedocs",
+      "category": "config",
+      "description": "Validate ReadTheDocs config against the schema provided by ReadTheDocs",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.readthedocs",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-renovate",
+      "category": "config",
+      "description": "Validate Renovate config against the schema provided by Renovate (does not support renovate config in package.json)",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.renovate --regex-variant nonunicode",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-shebang-scripts-are-executable",
+      "category": "commons",
+      "description": "ensures that (non-binary) files with a shebang are executable.",
+      "language": "python",
+      "stages": [
+        "pre-commit",
+        "pre-push",
+        "manual"
+      ],
+      "entry": "check-shebang-scripts-are-executable",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-snapcraft",
+      "category": "config",
+      "description": "Validate snapcraft files against the schema provided by Canonical",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.snapcraft",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-symlinks",
+      "category": "commons",
+      "description": "checks for symlinks which do not point to anything.",
+      "language": "python",
+      "stages": [],
+      "entry": "check-symlinks",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-taskfile",
+      "category": "config",
+      "description": "Validate Taskfile config against the schema provided by Task",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.taskfile",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-toml",
+      "category": "commons",
+      "description": "Checks TOML syntax",
+      "language": "python",
+      "stages": [],
+      "entry": "check-toml",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-travis",
+      "category": "config",
+      "description": "Validate Travis Config against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.travis",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-vcs-permalinks",
+      "category": "commons",
+      "description": "ensures that links to vcs websites are permalinks.",
+      "language": "python",
+      "stages": [],
+      "entry": "check-vcs-permalinks",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-woodpecker-ci",
+      "category": "config",
+      "description": "Validate Woodpecker Config against the schema provided by SchemaStore",
+      "language": "python",
+      "stages": [],
+      "entry": "check-jsonschema --builtin-schema vendor.woodpecker-ci",
+      "args": [],
+      "additional_dependencies": [
+        "check-jsonschema==0.40.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-xml",
+      "category": "commons",
+      "description": "checks xml files for parseable syntax.",
+      "language": "python",
+      "stages": [],
+      "entry": "check-xml",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "check-yaml",
+      "category": "commons",
+      "description": "Checks YAML syntax",
+      "language": "python",
+      "stages": [],
+      "entry": "check-yaml",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "checkov",
+      "category": "iac",
+      "description": "This hook runs checkov.",
+      "language": "python",
+      "stages": [],
+      "entry": "checkov -d .",
+      "args": [],
+      "additional_dependencies": [
+        "checkov==3.4.20"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "checkov_container",
+      "category": "iac",
+      "description": "This hook runs checkov.",
+      "language": "docker_image",
+      "stages": [],
+      "entry": "--tty bridgecrew/checkov:latest -d .",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "checkov_diff",
+      "category": "iac",
+      "description": "This hook runs checkov against all changed files.",
+      "language": "python",
+      "stages": [],
+      "entry": "checkov --enable-secret-scan-all-files",
+      "args": [
+        "-f"
+      ],
+      "additional_dependencies": [
+        "checkov==3.4.20"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "checkov_diff_container",
+      "category": "iac",
+      "description": "This hook runs checkov against all changed files.",
+      "language": "docker_image",
+      "stages": [],
+      "entry": "--tty bridgecrew/checkov:latest --enable-secret-scan-all-files",
+      "args": [
+        "-f"
+      ],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "checkov_secrets",
+      "category": "iac",
+      "description": "This hook looks for secrets with checkov.",
+      "language": "python",
+      "stages": [],
+      "entry": "checkov --framework secrets --enable-secret-scan-all-files",
+      "args": [
+        "-f"
+      ],
+      "additional_dependencies": [
+        "checkov==3.4.20"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "checkov_secrets_container",
+      "category": "iac",
+      "description": "This hook looks for secrets with checkov.",
+      "language": "docker_image",
+      "stages": [],
+      "entry": "--tty bridgecrew/checkov:latest --framework secrets --enable-secret-scan-all-files",
+      "args": [
+        "-f"
+      ],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "clippy",
+      "category": "rust",
+      "description": "Finds Rust problems",
+      "language": "system",
+      "stages": [],
+      "entry": "cargo clippy",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "codespell",
+      "category": "commons",
+      "description": "Checks for common misspellings in text files. Equivalent to the upstream `codespell` hook, authored here because that repository is GPL-2.0 licensed.",
+      "language": "python",
+      "stages": [],
+      "entry": "codespell",
+      "args": [],
+      "additional_dependencies": [
+        "codespell==2.4.3"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "commitizen",
+      "category": "commons",
+      "description": "Checks the commit message format",
+      "language": "python",
+      "stages": [
+        "commit-msg"
+      ],
+      "entry": "cz check",
+      "args": [
+        "--allow-abort",
+        "--commit-msg-file"
+      ],
+      "additional_dependencies": [
+        "commitizen==4.21.2"
+      ],
+      "approved_stages": [
+        "commit-msg"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "commitizen-branch",
+      "category": "commons",
+      "description": "Checks the messages of the commits being pushed",
+      "language": "python",
+      "stages": [
+        "pre-push"
+      ],
+      "entry": "cz check",
+      "args": [
+        "--rev-range",
+        "$PRE_COMMIT_FROM_REF..$PRE_COMMIT_TO_REF"
+      ],
+      "additional_dependencies": [
+        "commitizen==4.21.2"
+      ],
+      "approved_stages": [
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "commitlint",
+      "category": "commons",
+      "description": "Lint the commit message with commitlint. Rules come from the commitlint config of the repository (`@commitlint/config-conventional` is installed alongside); disable rules such as `header-max-length` there.",
+      "language": "node",
+      "stages": [
+        "commit-msg"
+      ],
+      "entry": "commitlint --edit",
+      "args": [],
+      "additional_dependencies": [
+        "@commitlint/cli@21.2.4",
+        "@commitlint/config-conventional@21.2.4"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "commitlint-range",
+      "category": "commons",
+      "description": "Lint every commit in the range being pushed with the commitlint config of the repository. Commitlint's default ignores skip merge commits, reverts and fixups. Counterpart of commitizen's `commitizen-branch`.",
+      "language": "node",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "harness-commitlint-range",
+      "args": [],
+      "additional_dependencies": [
+        "@commitlint/cli@21.2.4",
+        "@commitlint/config-conventional@21.2.4"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "conventional-pre-commit",
+      "category": "commons",
+      "description": "Checks commit message for Conventional Commits formatting",
+      "language": "python",
+      "stages": [
+        "commit-msg"
+      ],
+      "entry": "conventional-pre-commit",
+      "args": [],
+      "additional_dependencies": [
+        "conventional-pre-commit==4.5.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "cspell",
+      "category": "commons",
+      "description": "This hook runs CSpell spellchecker",
+      "language": "node",
+      "stages": [],
+      "entry": "cspell-cli",
+      "args": [
+        "--no-must-find-files",
+        "--no-progress",
+        "--no-summary",
+        "--gitignore",
+        "--files"
+      ],
+      "additional_dependencies": [
+        "cspell-cli@10.7.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "debug-statements",
+      "category": "commons",
+      "description": "checks for debugger imports and py37+ `breakpoint()` calls in python source.",
+      "language": "python",
+      "stages": [],
+      "entry": "debug-statement-hook",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "destroyed-symlinks",
+      "category": "commons",
+      "description": "detects symlinks which are changed to regular files with a content of a path which that symlink was pointing to.",
+      "language": "python",
+      "stages": [
+        "pre-commit",
+        "pre-push",
+        "manual"
+      ],
+      "entry": "destroyed-symlinks",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "detect-aws-credentials",
+      "category": "commons",
+      "description": "detects *your* aws credentials from the aws cli credentials file.",
+      "language": "python",
+      "stages": [],
+      "entry": "detect-aws-credentials",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "detect-private-key",
+      "category": "commons",
+      "description": "detects the presence of private keys.",
+      "language": "python",
+      "stages": [],
+      "entry": "detect-private-key",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "detect-secrets",
+      "category": "commons",
+      "description": "Detects high entropy strings that are likely to be passwords.",
+      "language": "python",
+      "stages": [],
+      "entry": "detect-secrets-hook",
+      "args": [],
+      "additional_dependencies": [
+        "detect-secrets==1.5.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "diff-coverage",
+      "category": "commons",
+      "description": "Enforce a minimum coverage on changed lines with diff-cover. Arguments go to diff-cover (e.g. `coverage.xml --fail-under=80`); inside a push the diff is exactly the range being pushed.",
+      "language": "python",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "harness-diff-coverage",
+      "args": [],
+      "additional_dependencies": [
+        "diff-cover==11.0.5"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint",
+      "category": "html",
+      "description": "Lint HTML for formatting, structure and common mistakes.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-askama",
+      "category": "html",
+      "description": "Lint Askama templates.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --profile=askama",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-django",
+      "category": "html",
+      "description": "Lint Django templates.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --profile=django",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-golang",
+      "category": "html",
+      "description": "Lint Go html/template templates.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --profile=golang",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-handlebars",
+      "category": "html",
+      "description": "Lint Handlebars and Mustache templates.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --profile=handlebars",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-jinja",
+      "category": "html",
+      "description": "Lint Jinja templates.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --profile=jinja",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-liquid",
+      "category": "html",
+      "description": "Lint Liquid templates.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --profile=liquid",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-mako",
+      "category": "html",
+      "description": "Lint Mako templates.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --profile=mako",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-nunjucks",
+      "category": "html",
+      "description": "Lint Nunjucks templates.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --profile=nunjucks",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-reformat",
+      "category": "html",
+      "description": "Reformat HTML with djlint, rewriting files in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --reformat",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-reformat-askama",
+      "category": "html",
+      "description": "Reformat Askama templates in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --reformat --profile=askama",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-reformat-django",
+      "category": "html",
+      "description": "Reformat Django templates in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --reformat --profile=django",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-reformat-golang",
+      "category": "html",
+      "description": "Reformat Go html/template templates in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --reformat --profile=golang",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-reformat-handlebars",
+      "category": "html",
+      "description": "Reformat Handlebars and Mustache templates in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --reformat --profile=handlebars",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-reformat-jinja",
+      "category": "html",
+      "description": "Reformat Jinja templates in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --reformat --profile=jinja",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-reformat-liquid",
+      "category": "html",
+      "description": "Reformat Liquid templates in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --reformat --profile=liquid",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-reformat-mako",
+      "category": "html",
+      "description": "Reformat Mako templates in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --reformat --profile=mako",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-reformat-nunjucks",
+      "category": "html",
+      "description": "Reformat Nunjucks templates in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --reformat --profile=nunjucks",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-reformat-tera",
+      "category": "html",
+      "description": "Reformat Tera templates in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --reformat --profile=tera",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "djlint-tera",
+      "category": "html",
+      "description": "Lint Tera templates.",
+      "language": "python",
+      "stages": [],
+      "entry": "djlint --profile=tera",
+      "args": [],
+      "additional_dependencies": [
+        "djlint==1.54.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "double-quote-string-fixer",
+      "category": "commons",
+      "description": "replaces double quoted strings with single quoted strings.",
+      "language": "python",
+      "stages": [],
+      "entry": "double-quote-string-fixer",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "editorconfig-checker",
+      "category": "commons",
+      "description": "Verify that files follow the .editorconfig rules of the repository. Uses the npm distribution, whose platform binaries ship inside the package.",
+      "language": "node",
+      "stages": [],
+      "entry": "ec",
+      "args": [],
+      "additional_dependencies": [
+        "editorconfig-checker@7.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "end-of-file-fixer",
+      "category": "commons",
+      "description": "Ends every file with one line break",
+      "language": "python",
+      "stages": [
+        "pre-commit",
+        "pre-push",
+        "manual"
+      ],
+      "entry": "end-of-file-fixer",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "eslint",
+      "category": "javascript",
+      "description": "Finds JavaScript problems with ESLint",
+      "language": "node",
+      "stages": [],
+      "entry": "eslint",
+      "args": [],
+      "additional_dependencies": [
+        "eslint@10.17.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "file-contents-sorter",
+      "category": "commons",
+      "description": "sorts the lines in specified files (defaults to alphabetical). you must provide list of target files as input in your .pre-commit-config.yaml file.",
+      "language": "python",
+      "stages": [],
+      "entry": "file-contents-sorter",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "fix-byte-order-marker",
+      "category": "commons",
+      "description": "removes utf-8 byte order marker.",
+      "language": "python",
+      "stages": [],
+      "entry": "fix-byte-order-marker",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "fix-encoding-pragma",
+      "category": "commons",
+      "description": "(removed) use pyupgrade instead.",
+      "language": "python",
+      "stages": [],
+      "entry": "pre-commit-hooks-removed fix-encoding-pragma pyupgrade https://github.com/asottile/pyupgrade",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "fmt",
+      "category": "rust",
+      "description": "Formats Rust",
+      "language": "system",
+      "stages": [],
+      "entry": "cargo fmt",
+      "args": [
+        "--"
+      ],
+      "additional_dependencies": [],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "forbid-new-submodules",
+      "category": "commons",
+      "description": "prevents addition of new git submodules.",
+      "language": "python",
+      "stages": [],
+      "entry": "forbid-new-submodules",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "forbid-paths",
+      "category": "commons",
+      "description": "Fail when a changed file matches a path the repository forbids. Nothing is forbidden until the repository sets `files` (and optionally `exclude`) on this hook.",
+      "language": "fail",
+      "stages": [],
+      "entry": "matches a path forbidden by this repository; see the `files` pattern of this hook in .pre-commit-config.yaml",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "forbid-submodules",
+      "category": "commons",
+      "description": "forbids any submodules in the repository",
+      "language": "fail",
+      "stages": [],
+      "entry": "submodules are not allowed in this repository:",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "gitleaks",
+      "category": "commons",
+      "description": "Finds secrets in the code",
+      "language": "golang",
+      "stages": [],
+      "entry": "gitleaks git --pre-commit --redact --staged --verbose",
+      "args": [],
+      "additional_dependencies": [
+        "github.com/zricethezav/gitleaks/v8@v8.30.1"
+      ],
+      "approved_stages": [
+        "pre-commit"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "gitleaks-docker",
+      "category": "commons",
+      "description": "Detect hardcoded secrets using Gitleaks",
+      "language": "docker_image",
+      "stages": [],
+      "entry": "zricethezav/gitleaks git --pre-commit --redact --staged --verbose",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "gitleaks-system",
+      "category": "commons",
+      "description": "Detect hardcoded secrets using Gitleaks",
+      "language": "system",
+      "stages": [],
+      "entry": "gitleaks git --pre-commit --redact --staged --verbose",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "go-build",
+      "category": "golang",
+      "description": "Compile the Go packages without keeping the results, to catch what only the compiler sees.",
+      "language": "system",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "go build ./...",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "go-fmt",
+      "category": "golang",
+      "description": "Formats Go",
+      "language": "system",
+      "stages": [],
+      "entry": "gofmt -w",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "go-imports",
+      "category": "golang",
+      "description": "Format Go files and manage their imports with goimports, rewriting them in place. Needs golang.org/x/tools/cmd/goimports.",
+      "language": "system",
+      "stages": [],
+      "entry": "goimports -w",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "go-mod-tidy",
+      "category": "golang",
+      "description": "Keeps go.mod and go.sum tidy",
+      "language": "system",
+      "stages": [],
+      "entry": "go mod tidy -diff",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "go-test",
+      "category": "golang",
+      "description": "Run the Go test suite.",
+      "language": "system",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "go test ./...",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "go-test-coverage",
+      "category": "golang",
+      "description": "Requires the coverage set in .testcoverage.yml",
+      "language": "golang",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "go-test-coverage --config=.testcoverage.yml",
+      "args": [],
+      "additional_dependencies": [
+        "github.com/vladopajic/go-test-coverage/v2@v2.23.0"
+      ],
+      "approved_stages": [
+        "pre-push"
+      ],
+      "needs": [
+        ".testcoverage.yml"
+      ],
+      "unless": []
+    },
+    {
+      "id": "go-vet",
+      "category": "golang",
+      "description": "Report suspicious constructs in Go packages with `go vet`.",
+      "language": "system",
+      "stages": [],
+      "entry": "go vet ./...",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "golangci-lint",
+      "category": "golang",
+      "description": "Finds and fixes Go problems",
+      "language": "golang",
+      "stages": [],
+      "entry": "golangci-lint run --new-from-rev HEAD --fix",
+      "args": [],
+      "additional_dependencies": [
+        "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"
+      ],
+      "approved_stages": [
+        "pre-commit"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "golangci-lint-config-verify",
+      "category": "golang",
+      "description": "Verify that the golangci-lint configuration file is valid.",
+      "language": "golang",
+      "stages": [],
+      "entry": "golangci-lint config verify",
+      "args": [],
+      "additional_dependencies": [
+        "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "golangci-lint-fmt",
+      "category": "golang",
+      "description": "Format Go files with the formatters configured in golangci-lint.",
+      "language": "golang",
+      "stages": [],
+      "entry": "golangci-lint fmt",
+      "args": [],
+      "additional_dependencies": [
+        "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "golangci-lint-full",
+      "category": "golang",
+      "description": "Run the golangci-lint linters on the whole project, fixing what they can.",
+      "language": "golang",
+      "stages": [],
+      "entry": "golangci-lint run --fix",
+      "args": [],
+      "additional_dependencies": [
+        "github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "govulncheck",
+      "category": "golang",
+      "description": "Report vulnerabilities in Go dependencies that the code actually calls. Needs golang.org/x/vuln/cmd/govulncheck and access to the vulnerability database.",
+      "language": "system",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "govulncheck ./...",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "hadolint",
+      "category": "docker",
+      "description": "Lint Dockerfiles with hadolint.",
+      "language": "python",
+      "stages": [],
+      "entry": "hadolint",
+      "args": [],
+      "additional_dependencies": [
+        "hadolint-py==2.15.1.3"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "html-validate",
+      "category": "html",
+      "description": "Validate HTML (and Vue, Angular, Web Components) against the W3C rules and the rules of the repository's `.htmlvalidate.json`.",
+      "language": "node",
+      "stages": [],
+      "entry": "html-validate",
+      "args": [],
+      "additional_dependencies": [
+        "html-validate@11.23.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "htmlhint",
+      "category": "html",
+      "description": "Lint HTML against a static rule set, configurable through `.htmlhintrc`.",
+      "language": "node",
+      "stages": [],
+      "entry": "htmlhint",
+      "args": [],
+      "additional_dependencies": [
+        "htmlhint@1.9.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "knip",
+      "category": "javascript",
+      "description": "Finds unused files, dependencies and exports",
+      "language": "node",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "knip",
+      "args": [],
+      "additional_dependencies": [
+        "knip@6.49.0"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "lockfile-lint",
+      "category": "javascript",
+      "description": "Lint a package lockfile for errors and security policies (https registry URLs, integrity hashes). Checks package-lock.json by default; pass `-p <file>` and `-t <type>` for another lockfile.",
+      "language": "node",
+      "stages": [],
+      "entry": "lockfile-lint",
+      "args": [],
+      "additional_dependencies": [
+        "lockfile-lint@5.1.1"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "lychee-docker",
+      "category": "markdown",
+      "description": "Run 'lychee' docker image for fast, async, stream-based link checking (auto-installs)",
+      "language": "docker_image",
+      "stages": [],
+      "entry": "lycheeverse/lychee:0.25.0",
+      "args": [
+        "--no-progress"
+      ],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "lychee-system",
+      "category": "markdown",
+      "description": "Run 'lychee' using system installation (requires: cargo install lychee)",
+      "language": "system",
+      "stages": [],
+      "entry": "lychee",
+      "args": [
+        "--no-progress"
+      ],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "markdownlint-cli2",
+      "category": "markdown",
+      "description": "Checks the style of Markdown/CommonMark files.",
+      "language": "node",
+      "stages": [],
+      "entry": "markdownlint-cli2",
+      "args": [],
+      "additional_dependencies": [
+        "markdownlint-cli2@0.25.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "markdownlint-cli2-docker",
+      "category": "markdown",
+      "description": "Checks the style of Markdown/CommonMark files.",
+      "language": "docker_image",
+      "stages": [],
+      "entry": "davidanson/markdownlint-cli2:v0.25.0",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "markdownlint-cli2-rules-docker",
+      "category": "markdown",
+      "description": "Checks the style of Markdown/CommonMark files.",
+      "language": "docker_image",
+      "stages": [],
+      "entry": "davidanson/markdownlint-cli2-rules:v0.25.0",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "mdformat",
+      "category": "markdown",
+      "description": "CommonMark compliant Markdown formatter",
+      "language": "python",
+      "stages": [],
+      "entry": "mdformat",
+      "args": [],
+      "additional_dependencies": [
+        "mdformat==1.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "mixed-line-ending",
+      "category": "commons",
+      "description": "replaces or checks mixed line ending.",
+      "language": "python",
+      "stages": [],
+      "entry": "mixed-line-ending",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "mypy",
+      "category": "python",
+      "description": "Checks Python types with mypy",
+      "language": "python",
+      "stages": [],
+      "entry": "mypy",
+      "args": [
+        "--ignore-missing-imports",
+        "--scripts-are-modules"
+      ],
+      "additional_dependencies": [
+        "mypy==2.5.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "name-tests-test",
+      "category": "commons",
+      "description": "verifies that test files are named correctly.",
+      "language": "python",
+      "stages": [],
+      "entry": "name-tests-test",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa",
+      "category": "notebooks",
+      "description": "Run any standard Python code quality tool on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-autopep8",
+      "category": "notebooks",
+      "description": "Run 'autopep8' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa autopep8 -i",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "autopep8==2.3.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-black",
+      "category": "notebooks",
+      "description": "Run 'black' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa black",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "black==26.10.1"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-check-ast",
+      "category": "notebooks",
+      "description": "Run 'check-ast' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa pre_commit_hooks.check_ast",
+      "args": [
+        "--nbqa-dont-skip-bad-cells"
+      ],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-flake8",
+      "category": "notebooks",
+      "description": "Run 'flake8' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa flake8",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "flake8==7.5.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-isort",
+      "category": "notebooks",
+      "description": "Run 'isort' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa isort",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "isort==9.0.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-mypy",
+      "category": "notebooks",
+      "description": "Run 'mypy' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa mypy",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "mypy==2.4.1"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-pydocstyle",
+      "category": "notebooks",
+      "description": "Run 'pydocstyle' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa pydocstyle",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "pydocstyle==6.3.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-pylint",
+      "category": "notebooks",
+      "description": "Run 'pylint' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa pylint",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "pylint==4.1.4"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-pyupgrade",
+      "category": "notebooks",
+      "description": "Run 'pyupgrade' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa pyupgrade",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "pyupgrade==3.22.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-ruff",
+      "category": "notebooks",
+      "description": "Run 'ruff check' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa \"ruff check\"",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "ruff==0.17.6"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-ruff-check",
+      "category": "notebooks",
+      "description": "Run 'ruff check' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa \"ruff check\"",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "ruff==0.17.6"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-ruff-format",
+      "category": "notebooks",
+      "description": "Run 'ruff format' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa \"ruff format\"",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "ruff==0.17.6"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbqa-yapf",
+      "category": "notebooks",
+      "description": "Run 'yapf' on a Jupyter Notebook",
+      "language": "python",
+      "stages": [],
+      "entry": "nbqa yapf --in-place",
+      "args": [],
+      "additional_dependencies": [
+        "nbqa==1.10.0",
+        "yapf==0.43.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "nbstripout",
+      "category": "notebooks",
+      "description": "nbstripout: strip output from Jupyter and IPython notebooks",
+      "language": "python",
+      "stages": [],
+      "entry": "nbstripout",
+      "args": [],
+      "additional_dependencies": [
+        "nbstripout==0.9.2"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "no-commit-to-branch",
+      "category": "commons",
+      "description": "Blocks commits to protected branches",
+      "language": "python",
+      "stages": [],
+      "entry": "no-commit-to-branch",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "no-push-to-branch",
+      "category": "commons",
+      "description": "Blocks direct pushes to protected branches",
+      "language": "python",
+      "stages": [
+        "pre-push"
+      ],
+      "entry": "harness-no-push-to-branch",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "osv-scanner",
+      "category": "commons",
+      "description": "Finds vulnerable dependencies",
+      "language": "golang",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "osv-scanner",
+      "args": [
+        "scan",
+        "source",
+        "--format=vertical",
+        "--recursive",
+        "--verbosity=error",
+        "."
+      ],
+      "additional_dependencies": [
+        "github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "osv-scanner-docker",
+      "category": "commons",
+      "description": "Scan the current working directory for vulnerable dependencies",
+      "language": "docker_image",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "--workdir=/src ghcr.io/google/osv-scanner:v2.8.1",
+      "args": [
+        "scan",
+        "source",
+        "--format=vertical",
+        "--recursive",
+        "--verbosity=info",
+        "."
+      ],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "oxlint",
+      "category": "javascript",
+      "description": "Lint JavaScript and TypeScript with oxlint. Equivalent to the `oxlint` hook of oxc-project/mirrors-oxlint, authored here because that repository declares no license.",
+      "language": "node",
+      "stages": [],
+      "entry": "oxlint",
+      "args": [],
+      "additional_dependencies": [
+        "oxlint@1.95.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "pip-audit",
+      "category": "python",
+      "description": "Audits Python environments and dependency trees for known vulnerabilities",
+      "language": "python",
+      "stages": [],
+      "entry": "pip-audit",
+      "args": [],
+      "additional_dependencies": [
+        "pip-audit==2.10.1"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "pip-compile",
+      "category": "python",
+      "description": "Automatically run 'uv pip compile' on your requirements",
+      "language": "python",
+      "stages": [],
+      "entry": "uv pip compile",
+      "args": [],
+      "additional_dependencies": [
+        "uv==0.14.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "prettier",
+      "category": "javascript",
+      "description": "Formats files with Prettier",
+      "language": "node",
+      "stages": [],
+      "entry": "prettier --write --ignore-unknown",
+      "args": [],
+      "additional_dependencies": [
+        "prettier@3.10.3"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "pretty-format-json",
+      "category": "commons",
+      "description": "sets a standard for formatting json files.",
+      "language": "python",
+      "stages": [],
+      "entry": "pretty-format-json",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "proselint",
+      "category": "markdown",
+      "description": "This hook checks language usage and style in text files.",
+      "language": "python",
+      "stages": [],
+      "entry": "proselint",
+      "args": [],
+      "additional_dependencies": [
+        "proselint==0.16.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "python-check-blanket-noqa",
+      "category": "commons",
+      "description": "Enforce that `noqa` annotations always occur with specific codes. Sample annotations: `# noqa: F401`, `# noqa: F401,W203`",
+      "language": "pygrep",
+      "stages": [],
+      "entry": "(?i)# noqa(?!: )",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "python-check-blanket-type-ignore",
+      "category": "commons",
+      "description": "Enforce that `# type: ignore` annotations always occur with specific codes. Sample annotations: `# type: ignore[attr-defined]`, `# type: ignore[attr-defined, name-defined]`",
+      "language": "pygrep",
+      "stages": [],
+      "entry": "# type:? *ignore(?!\\[|\\w)",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "python-check-mock-methods",
+      "category": "commons",
+      "description": "Prevent common mistakes of `assert mck.not_called()`, `assert mck.called_once_with(...)` and `mck.assert_called`.",
+      "language": "pygrep",
+      "stages": [],
+      "entry": "(?x)(\n    assert .*\\.(\n        not_called|\n        called_\n    )|\n    # ''.join(rf'(?<!\\b{s})' for s in dir(mock) if s.endswith('Mock')))\n    (?<!\\bAsyncMock)(?<!\\bMagicMock)(?<!\\bMock)(?<!\\bNonCallableMagicMock)(?<!\\bNonCallableMock)(?<!\\bPropertyMock)\n    \\.assert_(\n        any_call|\n        called|\n        called_once|\n        called_once_with|\n        called_with|\n        has_calls|\n        not_called\n    )($|[^(\\w])\n)\n",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "python-no-eval",
+      "category": "commons",
+      "description": "A quick check for the `eval()` built-in function",
+      "language": "pygrep",
+      "stages": [],
+      "entry": "\\beval\\(",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "python-no-log-warn",
+      "category": "commons",
+      "description": "A quick check for the deprecated `.warn()` method of python loggers",
+      "language": "pygrep",
+      "stages": [],
+      "entry": "(?<!warnings)\\.warn\\(",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "python-use-type-annotations",
+      "category": "commons",
+      "description": "Enforce that python3.6+ type annotations are used instead of type comments",
+      "language": "pygrep",
+      "stages": [],
+      "entry": "# type(?!: *ignore([^a-zA-Z0-9]|$))",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "requirements-txt-fixer",
+      "category": "commons",
+      "description": "sorts entries in requirements.txt.",
+      "language": "python",
+      "stages": [],
+      "entry": "requirements-txt-fixer",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "rst-backticks",
+      "category": "commons",
+      "description": "Detect common mistake of using single backticks when writing rst",
+      "language": "pygrep",
+      "stages": [],
+      "entry": "^(?!    ).*(^| )`[^`]+`([^_]|$)",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "rst-directive-colons",
+      "category": "commons",
+      "description": "Detect mistake of rst directive not ending with double colon or space before the double colon",
+      "language": "pygrep",
+      "stages": [],
+      "entry": "^\\s*\\.\\. [a-z]+(| | :):$",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "rst-inline-touching-normal",
+      "category": "commons",
+      "description": "Detect mistake of inline code touching normal text in rst",
+      "language": "pygrep",
+      "stages": [],
+      "entry": "\\w``\\w",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "ruff",
+      "category": "python",
+      "description": "Run 'ruff check' for extremely fast Python linting",
+      "language": "python",
+      "stages": [],
+      "entry": "ruff check --force-exclude",
+      "args": [],
+      "additional_dependencies": [
+        "ruff==0.17.8"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "ruff-check",
+      "category": "python",
+      "description": "Finds and fixes Python problems",
+      "language": "python",
+      "stages": [],
+      "entry": "ruff check --force-exclude",
+      "args": [],
+      "additional_dependencies": [
+        "ruff==0.17.8"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "ruff-format",
+      "category": "python",
+      "description": "Formats Python",
+      "language": "python",
+      "stages": [],
+      "entry": "ruff format --force-exclude",
+      "args": [],
+      "additional_dependencies": [
+        "ruff==0.17.8"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "shellcheck",
+      "category": "shell",
+      "description": "Test shell scripts with shellcheck",
+      "language": "python",
+      "stages": [],
+      "entry": "shellcheck",
+      "args": [],
+      "additional_dependencies": [
+        "shellcheck-py==0.12.0.1"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "shfmt-docker",
+      "category": "shell",
+      "description": "Shell source code formatter (Docker image)",
+      "language": "docker_image",
+      "stages": [
+        "pre-commit",
+        "pre-merge-commit",
+        "pre-push",
+        "manual"
+      ],
+      "entry": "--net none mvdan/shfmt:v3.15.0@sha256:4c931dbe323812524e4ca7bd8d845eca0733067ad89123d518d2a4aa5c886a25",
+      "args": [
+        "--write"
+      ],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "shfmt-src",
+      "category": "shell",
+      "description": "Shell source code formatter (build from source)",
+      "language": "golang",
+      "stages": [
+        "pre-commit",
+        "pre-merge-commit",
+        "pre-push",
+        "manual"
+      ],
+      "entry": "shfmt",
+      "args": [
+        "--write"
+      ],
+      "additional_dependencies": [
+        "mvdan.cc/sh/v3/cmd/shfmt@v3.15.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "sort-package-json",
+      "category": "javascript",
+      "description": "Sort the keys of package.json files, rewriting them in place.",
+      "language": "node",
+      "stages": [],
+      "entry": "sort-package-json",
+      "args": [],
+      "additional_dependencies": [
+        "sort-package-json@4.1.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "sort-simple-yaml",
+      "category": "commons",
+      "description": "sorts simple yaml files which consist only of top-level keys, preserving comments and blocks.",
+      "language": "python",
+      "stages": [],
+      "entry": "sort-simple-yaml",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "sqlfluff-fix",
+      "category": "sql",
+      "description": "Fixes sql lint errors with `SQLFluff`",
+      "language": "python",
+      "stages": [],
+      "entry": "sqlfluff fix --show-lint-violations --processes 0 --disable-progress-bar",
+      "args": [],
+      "additional_dependencies": [
+        "sqlfluff==4.6.1"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "sqlfluff-lint",
+      "category": "sql",
+      "description": "Lints sql files with `SQLFluff`",
+      "language": "python",
+      "stages": [],
+      "entry": "sqlfluff lint --processes 0 --disable-progress-bar",
+      "args": [],
+      "additional_dependencies": [
+        "sqlfluff==4.6.1"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "sqlfmt",
+      "category": "sql",
+      "description": "Formats SQL",
+      "language": "python",
+      "stages": [],
+      "entry": "sqlfmt",
+      "args": [],
+      "additional_dependencies": [
+        "shandy-sqlfmt==0.32.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "taplo-format",
+      "category": "config",
+      "description": "Format TOML files with Taplo, rewriting them in place.",
+      "language": "python",
+      "stages": [],
+      "entry": "taplo format",
+      "args": [],
+      "additional_dependencies": [
+        "taplo==0.9.3"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "taplo-lint",
+      "category": "config",
+      "description": "Lint TOML files against the JSON Schemas of SchemaStore (`--default-schema-catalogs`, which downloads the catalog).",
+      "language": "python",
+      "stages": [],
+      "entry": "taplo lint",
+      "args": [
+        "--default-schema-catalogs"
+      ],
+      "additional_dependencies": [
+        "taplo==0.9.3"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "task-run",
+      "category": "commons",
+      "description": "Run a command of the repository (tests, coverage, build) and fail on its exit code. Pass the command after `--`; use `--cwd <dir>` for each project of a monorepo and list the hook once per project with a different `alias`.",
+      "language": "python",
+      "stages": [
+        "pre-push",
+        "manual"
+      ],
+      "entry": "harness-run",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "terraform-fmt",
+      "category": "iac",
+      "description": "Reformat Terraform (and OpenTofu) files with `terraform fmt -recursive`, rewriting them in place.",
+      "language": "system",
+      "stages": [],
+      "entry": "terraform fmt -recursive",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "terraform-validate",
+      "category": "iac",
+      "description": "Validate the Terraform (and OpenTofu) modules whose files changed, running `terraform init -backend=false` first when providers or modules are missing.",
+      "language": "python",
+      "stages": [],
+      "entry": "harness-terraform-validate",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "text-unicode-replacement-char",
+      "category": "commons",
+      "description": "Forbid files which have a UTF-8 Unicode replacement character",
+      "language": "pygrep",
+      "stages": [],
+      "entry": "�",
+      "args": [],
+      "additional_dependencies": [],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "trailing-whitespace",
+      "category": "commons",
+      "description": "Removes spaces at the end of lines",
+      "language": "python",
+      "stages": [
+        "pre-commit",
+        "pre-push",
+        "manual"
+      ],
+      "entry": "trailing-whitespace-fixer",
+      "args": [],
+      "additional_dependencies": [
+        "pre-commit-hooks==6.0.0"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "ty",
+      "category": "python",
+      "description": "Checks Python types",
+      "language": "python",
+      "stages": [],
+      "entry": "uv check --quiet --preview-features=check-command --ty-version=1.5.0",
+      "args": [],
+      "additional_dependencies": [
+        "uv==0.13.17"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [
+        "uv.lock"
+      ],
+      "unless": []
+    },
+    {
+      "id": "typescript",
+      "category": "javascript",
+      "description": "Checks TypeScript types",
+      "language": "node",
+      "stages": [],
+      "entry": "tsc --noEmit",
+      "args": [],
+      "additional_dependencies": [
+        "typescript@7.0.2"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [
+        "tsconfig.json"
+      ],
+      "unless": []
+    },
+    {
+      "id": "typos",
+      "category": "commons",
+      "description": "Fixes spelling mistakes",
+      "language": "python",
+      "stages": [
+        "pre-commit",
+        "pre-merge-commit",
+        "pre-push",
+        "manual"
+      ],
+      "entry": "typos",
+      "args": [
+        "--write-changes",
+        "--force-exclude"
+      ],
+      "additional_dependencies": [
+        "typos==1.53.0"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "typos-src",
+      "category": "commons",
+      "description": "Source code spell checker, source install",
+      "language": "rust",
+      "stages": [
+        "pre-commit",
+        "pre-merge-commit",
+        "pre-push",
+        "manual"
+      ],
+      "entry": "typos",
+      "args": [
+        "--write-changes",
+        "--force-exclude"
+      ],
+      "additional_dependencies": [
+        "cli:typos-cli:1.53.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "uv-audit",
+      "category": "python",
+      "description": "Automatically run 'uv audit' on your project dependencies",
+      "language": "python",
+      "stages": [],
+      "entry": "uv audit",
+      "args": [],
+      "additional_dependencies": [
+        "uv==0.14.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "uv-export",
+      "category": "python",
+      "description": "Automatically run 'uv export' on your project dependencies",
+      "language": "python",
+      "stages": [],
+      "entry": "uv export",
+      "args": [
+        "--frozen",
+        "--output-file=requirements.txt",
+        "--quiet"
+      ],
+      "additional_dependencies": [
+        "uv==0.14.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "uv-lock",
+      "category": "python",
+      "description": "Keeps uv.lock in sync",
+      "language": "python",
+      "stages": [],
+      "entry": "uv lock",
+      "args": [],
+      "additional_dependencies": [
+        "uv==0.14.0"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [
+        "uv.lock"
+      ],
+      "unless": []
+    },
+    {
+      "id": "uv-sync",
+      "category": "python",
+      "description": "Automatically run 'uv sync' on your repository after a checkout, pull or rebase",
+      "language": "python",
+      "stages": [
+        "post-checkout",
+        "post-merge",
+        "post-rewrite"
+      ],
+      "entry": "uv sync --no-active",
+      "args": [
+        "--locked"
+      ],
+      "additional_dependencies": [
+        "uv==0.14.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "validate-pyproject",
+      "category": "python",
+      "description": "Validate pyproject.toml against the JSON Schemas of its build backends and tools. Equivalent to the upstream `validate-pyproject` hook, authored here because that repository is MPL-2.0 licensed.",
+      "language": "python",
+      "stages": [],
+      "entry": "validate-pyproject",
+      "args": [],
+      "additional_dependencies": [
+        "validate-pyproject[all]==0.27"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "vulture",
+      "category": "python",
+      "description": "Find unused Python code.",
+      "language": "python",
+      "stages": [],
+      "entry": "vulture",
+      "args": [],
+      "additional_dependencies": [
+        "vulture==2.16"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "yamlfmt",
+      "category": "config",
+      "description": "This hook uses github.com/google/yamlfmt to format yaml files. Requires Go >1.18 to be installed.",
+      "language": "golang",
+      "stages": [],
+      "entry": "yamlfmt",
+      "args": [],
+      "additional_dependencies": [
+        "github.com/google/yamlfmt/cmd/yamlfmt@v0.21.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "yamllint",
+      "category": "config",
+      "description": "Checks YAML files for syntax validity, duplicate keys and questionable practices. Equivalent to the upstream `yamllint` hook, authored here because that repository is GPL-3.0 licensed.",
+      "language": "python",
+      "stages": [],
+      "entry": "yamllint",
+      "args": [],
+      "additional_dependencies": [
+        "yamllint==1.38.0"
+      ],
+      "approved_stages": [],
+      "needs": [],
+      "unless": []
+    },
+    {
+      "id": "zizmor",
+      "category": "commons",
+      "description": "Finds security problems in GitHub workflows",
+      "language": "python",
+      "stages": [],
+      "entry": "zizmor",
+      "args": [],
+      "additional_dependencies": [
+        "zizmor==1.33.1"
+      ],
+      "approved_stages": [
+        "pre-commit",
+        "pre-push"
+      ],
+      "needs": [],
+      "unless": []
+    }
+  ],
+  "categories": {
+    "docker": [
+      "Dockerfile",
+      "Dockerfile.*",
+      "*.dockerfile",
+      "Containerfile"
+    ],
+    "html": [
+      "*.html",
+      "*.htm"
+    ],
+    "iac": [
+      "*.tf"
+    ],
+    "notebooks": [
+      "*.ipynb"
+    ],
+    "shell": [
+      "*.sh",
+      "*.bash"
+    ],
+    "sql": [
+      "*.sql"
+    ]
+  },
+  "profiles": [
+    {
+      "name": "base",
+      "detect": [],
+      "ask": {
+        "light": [],
+        "default": [],
+        "strict": [
+          "Which branches are protected from direct pushes? The default is main and master.",
+          "Can the machines reach api.osv.dev? If not, leave osv-scanner out."
+        ]
+      },
+      "coverage": null,
+      "hooks": [
+        {
+          "level": "light",
+          "source": "builtin",
+          "summary": "Removes spaces at the end of lines",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "trailing-whitespace"
+          }
+        },
+        {
+          "level": "light",
+          "source": "builtin",
+          "summary": "Ends every file with one line break",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "end-of-file-fixer"
+          }
+        },
+        {
+          "level": "light",
+          "source": "builtin",
+          "summary": "Finds leftover merge conflict markers",
+          "approved_stages": [
+            "pre-commit"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "check-merge-conflict"
+          }
+        },
+        {
+          "level": "light",
+          "source": "builtin",
+          "summary": "Finds names that differ only in upper and lower case",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "check-case-conflict"
+          }
+        },
+        {
+          "level": "light",
+          "source": "builtin",
+          "summary": "Stops large files from being added",
+          "approved_stages": [
+            "pre-commit"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "check-added-large-files"
+          }
+        },
+        {
+          "level": "light",
+          "source": "builtin",
+          "summary": "Checks TOML syntax",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "check-toml"
+          }
+        },
+        {
+          "level": "light",
+          "source": "builtin",
+          "summary": "Checks YAML syntax",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "check-yaml",
+            "args": [
+              "--allow-multiple-documents"
+            ]
+          }
+        },
+        {
+          "level": "light",
+          "source": "catalog",
+          "summary": "Finds secrets in the code",
+          "approved_stages": [
+            "pre-commit"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "gitleaks"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Checks GitHub workflows against their schema",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "check-github-workflows"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Checks the commit message format",
+          "approved_stages": [
+            "commit-msg"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "commitizen"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Checks the messages of the commits being pushed",
+          "approved_stages": [
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "commitizen-branch"
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Fixes spelling mistakes",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "typos"
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Finds mistakes in GitHub workflows",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "actionlint"
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Finds security problems in GitHub workflows",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "zizmor"
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Blocks direct pushes to protected branches",
+          "approved_stages": [
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "no-push-to-branch"
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Finds vulnerable dependencies",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "osv-scanner",
+            "args": [
+              "scan",
+              "source",
+              "--no-resolve",
+              "--format=vertical",
+              "--recursive",
+              "--verbosity=error",
+              "."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "python",
+      "detect": [
+        "pyproject.toml",
+        "setup.py",
+        "setup.cfg",
+        "requirements.txt"
+      ],
+      "ask": {
+        "light": [],
+        "default": [
+          "Is the project managed with uv? If not, drop uv-lock and replace `uv run` in the tests."
+        ],
+        "strict": [
+          "Without uv, use mypy instead of ty, which creates .venv and uv.lock.",
+          "Is pytest-cov in the project? The tests need it to measure coverage.",
+          "Which coverage percentage is the minimum? 80 is only a starting point."
+        ]
+      },
+      "coverage": {
+        "args": {
+          "tests-python": "--cov-fail-under={}",
+          "diff-coverage-python": "--fail-under={}"
+        },
+        "file": null
+      },
+      "hooks": [
+        {
+          "level": "light",
+          "source": "catalog",
+          "summary": "Formats Python",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "ruff-format"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Finds and fixes Python problems",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "ruff-check",
+            "args": [
+              "--fix",
+              "--exit-non-zero-on-fix"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Keeps uv.lock in sync",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [
+            "uv.lock"
+          ],
+          "unless": [],
+          "hook": {
+            "id": "uv-lock"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Runs the project's tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-python",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "uv",
+              "run",
+              "pytest"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Checks Python types",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [
+            "uv.lock"
+          ],
+          "unless": [],
+          "hook": {
+            "id": "ty"
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Runs the project's tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-python",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "uv",
+              "run",
+              "pytest",
+              "--cov",
+              "--cov-branch",
+              "--cov-report=xml:coverage.xml",
+              "--cov-fail-under=80"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Requires tests for the changed lines",
+          "approved_stages": [
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "diff-coverage",
+            "alias": "diff-coverage-python",
+            "args": [
+              "coverage.xml",
+              "--fail-under=80"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "node",
+      "detect": [
+        "package.json"
+      ],
+      "ask": {
+        "light": [
+          "Does the project already use Prettier or ESLint? If so, use prettier and eslint instead of the biome hooks."
+        ],
+        "default": [],
+        "strict": [
+          "Is the test runner Vitest, with @vitest/coverage-v8? If not, adapt the test command.",
+          "Which coverage percentage is the minimum? 80 is only a starting point."
+        ]
+      },
+      "coverage": {
+        "args": {
+          "tests-node": "--coverage.thresholds.lines={}",
+          "diff-coverage-node": "--fail-under={}"
+        },
+        "file": null
+      },
+      "hooks": [
+        {
+          "level": "light",
+          "source": "catalog",
+          "summary": "Formats JavaScript and TypeScript",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [
+            ".prettierrc*",
+            "prettier.config.*"
+          ],
+          "hook": {
+            "id": "biome-format"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Finds and fixes JavaScript and TypeScript problems",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [
+            ".eslintrc*",
+            "eslint.config.*"
+          ],
+          "hook": {
+            "id": "biome-lint"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Runs the project's tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-node",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "npm",
+              "test"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Checks TypeScript types",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [
+            "tsconfig.json"
+          ],
+          "unless": [],
+          "hook": {
+            "id": "typescript"
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Finds unused files, dependencies and exports",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "knip"
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Runs the project's tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-node",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "npx",
+              "vitest",
+              "run",
+              "--coverage.enabled",
+              "--coverage.reporter=lcov",
+              "--coverage.thresholds.lines=80"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Requires tests for the changed lines",
+          "approved_stages": [
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "diff-coverage",
+            "alias": "diff-coverage-node",
+            "args": [
+              "coverage/lcov.info",
+              "--fail-under=80"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "go",
+      "detect": [
+        "go.mod"
+      ],
+      "ask": {
+        "light": [],
+        "default": [],
+        "strict": [
+          "Which coverage percentage is the minimum? It lives in .testcoverage.yml, which go-test-coverage needs."
+        ]
+      },
+      "coverage": {
+        "args": {},
+        "file": ".testcoverage.yml"
+      },
+      "hooks": [
+        {
+          "level": "light",
+          "source": "catalog",
+          "summary": "Formats Go",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "go-fmt"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Keeps go.mod and go.sum tidy",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "go-mod-tidy"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Finds and fixes Go problems",
+          "approved_stages": [
+            "pre-commit"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "golangci-lint"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Runs the project's tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-go",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "go",
+              "test",
+              "./..."
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Runs the project's tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-go",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "go",
+              "test",
+              "./...",
+              "-coverprofile=coverage.out",
+              "-covermode=atomic",
+              "-count=1"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Requires the coverage set in .testcoverage.yml",
+          "approved_stages": [
+            "pre-push"
+          ],
+          "needs": [
+            ".testcoverage.yml"
+          ],
+          "unless": [],
+          "hook": {
+            "id": "go-test-coverage",
+            "files": "\\.go$"
+          }
+        }
+      ]
+    },
+    {
+      "name": "rust",
+      "detect": [
+        "Cargo.toml"
+      ],
+      "ask": {
+        "light": [],
+        "default": [],
+        "strict": [
+          "Is cargo-llvm-cov on every machine? The tests need it to measure coverage.",
+          "Which coverage percentage is the minimum? 80 is only a starting point."
+        ]
+      },
+      "coverage": {
+        "args": {
+          "tests-rust": "--fail-under-lines={}",
+          "diff-coverage-rust": "--fail-under={}"
+        },
+        "file": null
+      },
+      "hooks": [
+        {
+          "level": "light",
+          "source": "catalog",
+          "summary": "Formats Rust",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "fmt"
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Finds Rust problems",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "clippy",
+            "args": [
+              "--all-targets",
+              "--",
+              "-D",
+              "warnings"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Runs the project's tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-rust",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "cargo",
+              "test",
+              "--quiet"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Runs the project's tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-rust",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "cargo",
+              "llvm-cov",
+              "--lcov",
+              "--output-path",
+              "lcov.info",
+              "--fail-under-lines=80"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Requires tests for the changed lines",
+          "approved_stages": [
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "diff-coverage",
+            "alias": "diff-coverage-rust",
+            "args": [
+              "lcov.info",
+              "--fail-under=80"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "maven",
+      "detect": [
+        "pom.xml"
+      ],
+      "ask": {
+        "light": [
+          "Does the build declare spotless-maven-plugin (google-java-format or ktlint)? If not, add it or drop format-maven."
+        ],
+        "default": [
+          "Are the linters (PMD, detekt, SpotBugs) bound to the verify phase? Only then does tests-maven run them."
+        ],
+        "strict": [
+          "Are JaCoCo's report and check goals in the build? The total minimum coverage lives there.",
+          "Is it multi-module? If so, point diff-coverage at the aggregated report and list each module in --src-roots."
+        ]
+      },
+      "coverage": {
+        "args": {
+          "diff-coverage-maven": "--fail-under={}"
+        },
+        "file": "pom.xml"
+      },
+      "hooks": [
+        {
+          "level": "light",
+          "source": "catalog",
+          "summary": "Checks the formatting with Spotless",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "format-maven",
+            "files": "\\.(java|kt)$",
+            "stages": [
+              "pre-commit"
+            ],
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "./mvnw",
+              "-B",
+              "-ntp",
+              "-q",
+              "spotless:check"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Runs the project's build and tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-maven",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "./mvnw",
+              "-B",
+              "-ntp",
+              "-q",
+              "verify"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Requires tests for the changed lines",
+          "approved_stages": [
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "diff-coverage",
+            "alias": "diff-coverage-maven",
+            "args": [
+              "target/site/jacoco/jacoco.xml",
+              "--fail-under=80",
+              "--src-roots",
+              "src/main/java",
+              "src/main/kotlin"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "gradle",
+      "detect": [
+        "build.gradle",
+        "build.gradle.kts",
+        "settings.gradle",
+        "settings.gradle.kts"
+      ],
+      "ask": {
+        "light": [
+          "Does the build apply the Spotless plugin (google-java-format or ktlint)? If not, add it or drop format-gradle."
+        ],
+        "default": [
+          "Which linters does the build apply (PMD, SpotBugs, detekt for Kotlin)? `check` runs the ones it finds."
+        ],
+        "strict": [
+          "Does it use JaCoCo with the XML report enabled? With Kover, adapt the tasks and the report path. The total minimum coverage lives in the build.",
+          "Is it multi-module? If so, point diff-coverage at the aggregated report and list each module in --src-roots.",
+          "Is dependency locking on? Without gradle.lockfile or gradle/verification-metadata.xml, osv-scanner sees no dependencies."
+        ]
+      },
+      "coverage": {
+        "args": {
+          "diff-coverage-gradle": "--fail-under={}"
+        },
+        "file": "build.gradle(.kts)"
+      },
+      "hooks": [
+        {
+          "level": "light",
+          "source": "catalog",
+          "summary": "Checks the formatting with Spotless",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "format-gradle",
+            "files": "\\.(java|kts?)$",
+            "stages": [
+              "pre-commit"
+            ],
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "./gradlew",
+              "--console=plain",
+              "-q",
+              "spotlessCheck"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Runs the project's checks and tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-gradle",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "./gradlew",
+              "--console=plain",
+              "-q",
+              "check"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Runs the project's checks and tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-gradle",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "./gradlew",
+              "--console=plain",
+              "-q",
+              "check",
+              "jacocoTestReport",
+              "jacocoTestCoverageVerification"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Requires tests for the changed lines",
+          "approved_stages": [
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "diff-coverage",
+            "alias": "diff-coverage-gradle",
+            "args": [
+              "build/reports/jacoco/test/jacocoTestReport.xml",
+              "--fail-under=80",
+              "--src-roots",
+              "src/main/java",
+              "src/main/kotlin"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "dotnet",
+      "detect": [
+        "*.sln",
+        "*.slnx",
+        "*.csproj"
+      ],
+      "ask": {
+        "light": [
+          "Is CSharpier in the tool manifest, and did every machine run `dotnet tool restore`? If not, set it up or drop format-dotnet."
+        ],
+        "default": [
+          "Is there exactly one solution or project in the folder? If not, name it in each command.",
+          "Does .editorconfig raise the style and analyzer rules that matter to warning? `dotnet format` ignores the ones below that."
+        ],
+        "strict": [
+          "Where is the test project? List the coverage.cobertura.xml of each one in diff-coverage.",
+          "Is coverlet.msbuild in the test projects? The tests need it to measure coverage.",
+          "Which coverage percentage is the minimum? 80 is only a starting point.",
+          "Can the machines reach NuGet's vulnerability data? If not, leave audit-dotnet out."
+        ]
+      },
+      "coverage": {
+        "args": {
+          "tests-dotnet": "/p:Threshold={}",
+          "diff-coverage-dotnet": "--fail-under={}"
+        },
+        "file": null
+      },
+      "hooks": [
+        {
+          "level": "light",
+          "source": "catalog",
+          "summary": "Checks the formatting with CSharpier",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "format-dotnet",
+            "files": "\\.cs$",
+            "stages": [
+              "pre-commit"
+            ],
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "dotnet",
+              "csharpier",
+              "check",
+              "."
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Checks the .editorconfig style rules",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "lint-dotnet-style",
+            "files": "\\.cs$",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "dotnet",
+              "format",
+              "style",
+              "--verify-no-changes"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Runs the project's analyzers",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "lint-dotnet-analyzers",
+            "files": "\\.cs$",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "dotnet",
+              "format",
+              "analyzers",
+              "--verify-no-changes"
+            ]
+          }
+        },
+        {
+          "level": "default",
+          "source": "catalog",
+          "summary": "Runs the project's tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-dotnet",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "dotnet",
+              "test",
+              "--nologo"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Runs the project's tests",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "tests-dotnet",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "dotnet",
+              "test",
+              "--nologo",
+              "/p:CollectCoverage=true",
+              "/p:CoverletOutputFormat=cobertura",
+              "/p:Threshold=80",
+              "/p:ThresholdType=line",
+              "/p:ThresholdStat=total"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Requires tests for the changed lines",
+          "approved_stages": [
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "diff-coverage",
+            "alias": "diff-coverage-dotnet",
+            "args": [
+              "tests/Tests/coverage.cobertura.xml",
+              "--fail-under=80"
+            ]
+          }
+        },
+        {
+          "level": "strict",
+          "source": "catalog",
+          "summary": "Finds vulnerable NuGet packages",
+          "approved_stages": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "needs": [],
+          "unless": [],
+          "hook": {
+            "id": "task-run",
+            "alias": "audit-dotnet",
+            "args": [
+              "--cwd",
+              ".",
+              "--",
+              "dotnet",
+              "restore",
+              "-warnaserror:NU1901;NU1902;NU1903;NU1904"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
