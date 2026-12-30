@@ -57,7 +57,7 @@ This repository is proprietary to **<Your Company Name>**, except for third-part
 | [betterleaks/betterleaks](https://github.com/betterleaks/betterleaks) | `pre_commit_hooks/commons/betterleaks/betterleaks/` | `v2.0.3` (`bc75d2b1c15a`) | `MIT` |
 | [biomejs/pre-commit](https://github.com/biomejs/pre-commit) | `pre_commit_hooks/javascript/biomejs/pre-commit/` | `v2.6.12` (`99de4085d81a`) | `Apache-2.0 OR MIT` |
 | [bridgecrewio/checkov](https://github.com/bridgecrewio/checkov) | `pre_commit_hooks/iac/bridgecrewio/checkov/` | `3.4.20` (`3def99d2922c`) | `Apache-2.0` |
-| [commitizen-tools/commitizen](https://github.com/commitizen-tools/commitizen) | `pre_commit_hooks/commons/commitizen-tools/commitizen/` | `v4.20.6` (`d404e5f8df91`) | `MIT` |
+| [commitizen-tools/commitizen](https://github.com/commitizen-tools/commitizen) | `pre_commit_hooks/commons/commitizen-tools/commitizen/` | `v4.21.2` (`592d19e7655e`) | `MIT` |
 | [compilerla/conventional-pre-commit](https://github.com/compilerla/conventional-pre-commit) | `pre_commit_hooks/commons/compilerla/conventional-pre-commit/` | `v4.5.0` (`33b50eb042be`) | `Apache-2.0` |
 | [crate-ci/typos](https://github.com/crate-ci/typos) | `pre_commit_hooks/commons/crate-ci/typos/` | `v1.53.0` (`530a344fe896`) | `Apache-2.0 OR MIT` |
 | [DavidAnson/markdownlint-cli2](https://github.com/DavidAnson/markdownlint-cli2) | `pre_commit_hooks/markdown/DavidAnson/markdownlint-cli2/` | `v0.25.0` (`f9ea9a3fc0aa`) | `MIT` |

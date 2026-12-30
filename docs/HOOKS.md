@@ -55,7 +55,7 @@ Upstream https://github.com/betterleaks/betterleaks · ref `v2.0.3` · commit `b
 
 ### commitizen-tools/commitizen (mirror)
 
-Upstream https://github.com/commitizen-tools/commitizen · ref `v4.20.6` · commit `d404e5f8df91` · license `MIT` · directory `pre_commit_hooks/commons/commitizen-tools/commitizen/`.
+Upstream https://github.com/commitizen-tools/commitizen · ref `v4.21.2` · commit `592d19e7655e` · license `MIT` · directory `pre_commit_hooks/commons/commitizen-tools/commitizen/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |

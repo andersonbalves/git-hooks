@@ -19,11 +19,11 @@ mirrors:
   # commitizen-tools/commitizen
   commitizen-tools/commitizen:
     category: commons
-    ref: v4.20.6
+    ref: v4.21.2
     license: MIT
     pins:
-      commitizen: commitizen==4.20.6
-      commitizen-branch: commitizen==4.20.6
+      commitizen: commitizen==4.21.2
+      commitizen-branch: commitizen==4.21.2
   # compilerla/conventional-pre-commit
   compilerla/conventional-pre-commit:
     category: commons
