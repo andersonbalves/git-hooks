@@ -88,7 +88,7 @@ against the corporate proxies: cached/air-gapped database modes
 
 ## Maintenance automation
 
-- Done by `harness-tui` (cli/): `update` bumps `ref` + pins together,
+- Done by `harness-tui` (cli-node/): `update` bumps `ref` + pins together,
   `sync` fills the default branch, per-mirror READMEs are generated with
   license links.
 - Auto-generate the per-mirror README license links from the API when

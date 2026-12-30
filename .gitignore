@@ -17,5 +17,5 @@ build/
 # Rust build output of the placeholder crate
 /target/
 
-# Rust build output of the CLI crate
-/cli/target/
+# Installed packages of the Node CLI
+/cli-node/node_modules/

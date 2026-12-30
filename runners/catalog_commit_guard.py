@@ -8,7 +8,7 @@ Runs in two pre-commit stages without ever invoking ``harness-tui``:
   - catalog source commits cannot mix unrelated repository tooling files;
   - generated catalog outputs cannot be edited directly unless accompanied by
     either a single catalog source unit or generator/config changes
-    (``cli/`` or ``catalog.yaml``);
+    (``cli-node/`` or ``catalog.yaml``);
   - ``CHANGELOG.md`` must be committed on its own.
 * ``--stage commit-msg`` validates both the staged boundaries and the commit
   subject line against the canonical catalog and release templates.
@@ -363,7 +363,7 @@ def classify_staged(repo: Path, paths: list[str] | None = None) -> Classificatio
             derived.add(path)
             continue
 
-        if path == "catalog.yaml" or path.startswith("cli/"):
+        if path == "catalog.yaml" or path.startswith("cli-node/"):
             generator.add(path)
             continue
 
@@ -499,7 +499,8 @@ def validate_boundaries(cls: Classification) -> list[str]:
         sample = ", ".join(sorted(cls.derived)[:5])
         errors.append(
             f"generated catalog outputs ({sample}) cannot be modified directly without "
-            "a catalog source change or a generator/config (`cli/` or `catalog.yaml`) change."
+            "a catalog source change or a generator/config (`cli-node/` or `catalog.yaml`) "
+            "change."
         )
 
     return errors
