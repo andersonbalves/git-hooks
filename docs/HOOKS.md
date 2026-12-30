@@ -338,7 +338,7 @@ Directory `pre_commit_hooks/iac/originals/`.
 
 ### biomejs/pre-commit (mirror)
 
-Upstream https://github.com/biomejs/pre-commit · ref `v2.6.11` · commit `c5af139375d6` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/javascript/biomejs/pre-commit/`.
+Upstream https://github.com/biomejs/pre-commit · ref `v2.6.12` · commit `99de4085d81a` · license `Apache-2.0 OR MIT` · directory `pre_commit_hooks/javascript/biomejs/pre-commit/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |

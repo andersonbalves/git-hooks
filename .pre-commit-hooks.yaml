@@ -1546,7 +1546,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/javascript/biomejs/pre-commit
 # Upstream:  https://github.com/biomejs/pre-commit
-# Ref:       v2.6.11 (c5af139375d6)
+# Ref:       v2.6.12 (99de4085d81a)
 # License:   Apache-2.0 OR MIT
 # -----------------------------------------------------------------------------
 -   id: biome-ci
@@ -1556,7 +1556,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.11"]
+    additional_dependencies: ["@biomejs/biome@2.6.12"]
 -   id: biome-check
     name: biome check
     entry: biome check --write --files-ignore-unknown=true --no-errors-on-unmatched
@@ -1564,7 +1564,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.11"]
+    additional_dependencies: ["@biomejs/biome@2.6.12"]
 -   id: biome-format
     name: biome format
     entry: biome format --write --files-ignore-unknown=true --no-errors-on-unmatched
@@ -1572,7 +1572,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.11"]
+    additional_dependencies: ["@biomejs/biome@2.6.12"]
 -   id: biome-lint
     name: biome lint
     entry: biome lint --write --files-ignore-unknown=true --no-errors-on-unmatched
@@ -1580,7 +1580,7 @@
     types: [text]
     files: "\\.(jsx?|tsx?|c(js|ts)|m(js|ts)|d\\.(ts|cts|mts)|jsonc?|css|svelte|vue|astro|graphql|gql|md|yml|yaml)$"
     require_serial: true
-    additional_dependencies: ["@biomejs/biome@2.6.11"]
+    additional_dependencies: ["@biomejs/biome@2.6.12"]
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/javascript/originals (original, proprietary)
 # -----------------------------------------------------------------------------
