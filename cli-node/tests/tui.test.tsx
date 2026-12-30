@@ -22,6 +22,7 @@ import {
   FakeGitHub,
   MIT,
   mirrorFiles,
+  pullRequest,
   readIn,
   serving,
   tempDir,
@@ -236,7 +237,13 @@ describe('a session', () => {
       repos: {'org/tagged': {defaultBranch: 'main'}},
     });
     const archive = {'x/.pre-commit-hooks.yaml': CHECK_HOOK, 'x/LICENSE': MIT};
-    const downloader = serving({[archiveUrlOf('org/tagged', 'v1.1.0')]: archive});
+    const downloader = serving({
+      [archiveUrlOf('org/tagged', 'v1.1.0')]: archive,
+      [archiveUrlOf('org/branchy', 'main')]: {
+        'x/.pre-commit-hooks.yaml': '- id: branchy-check\n  language: python\n',
+        'x/LICENSE': MIT,
+      },
+    });
     session = new Session(root, plainTheme(), 'unicode', {git, github, downloader});
     await session.start();
   });
@@ -306,6 +313,30 @@ describe('a session', () => {
     await press('esc', 'enter');
     expect(git.commits).toHaveLength(1);
     expect(session.state.notice?.text).toBe('1 mirrors bumped, one commit each');
+  });
+
+  test('esc stops a running queue after the current mirror', async () => {
+    github.commits['org/branchy:main'] = '3'.repeat(40);
+    const commit = git.stageAndCommit.bind(git);
+    git.stageAndCommit = async (...args) => {
+      await press('esc');
+      return commit(...args);
+    };
+    await press('ctrl-a');
+    expect(topAs('queue').items.map(item => item.plan.slug)).toEqual(['org/branchy', 'org/tagged']);
+    await press('enter');
+    expect(git.commits.map(({subject}) => subject)).toEqual(['fix(mirror): configure org/branchy (sync)']);
+    expect(session.state.notice?.text).toBe('queue stopped: 1 bumped, 1 left');
+    expect(session.state.mirror('org/tagged')?.reference).toBe('v1.0.0');
+  });
+
+  test('the title bar counts the commits of the batch and names its PR', async () => {
+    git.branch = 'feat/20261202';
+    for (const name of ['a', 'b', 'c']) await git.stageAndCommit(root, [], `feat(mirror): remove org/${name}`);
+    github.prs = [pullRequest(10)];
+    await session.start();
+    await session.findOpenPr();
+    expect(screen()).toContain('feat/20261202 (+3 commits) · PR #10');
   });
 
   test('the add dialog validates before anything runs', async () => {

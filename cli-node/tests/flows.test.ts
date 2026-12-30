@@ -1,6 +1,6 @@
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
-import {describe, expect, test} from 'vitest';
+import {describe, expect, test, vi} from 'vitest';
 import {
   addMirror,
   disableMirror,
@@ -309,6 +309,24 @@ describe('committing', () => {
     });
   });
 
+  test('an edit is refused while another unit is pending', async () => {
+    const root = tempDir();
+    const git = new FakeGit('main');
+    const catalog = buildable(root, git);
+    const before = readIn(root, 'mirrors.yaml');
+    const remote = remoteOf(serving({}), upstream());
+    for (const [path, reason] of [
+      ['pre_commit_hooks/rust/org/other/LICENSE', 'mirror:org/other'],
+      ['docs/notes.md', 'no catalog mirror or originals'],
+    ]) {
+      git.changed = [path];
+      await expect(editMirrorAndCommit(root, catalog, 'org/tagged', {license: 'MIT'}, TODAY, git, remote)).rejects
+        .toThrow(reason);
+    }
+    expect(readIn(root, 'mirrors.yaml')).toBe(before);
+    expect(git.commits).toEqual([]);
+  });
+
   test('toggling hooks commits a single unit', async () => {
     const root = tempDir();
     const git = new FakeGit('main');
@@ -402,6 +420,26 @@ describe('releasing', () => {
     const github = new FakeGitHub({prs: [pullRequest(22, {mergeable: 'conflicting'})]});
     await expect(planRelease(root, 22, TODAY, new FakeGit('main'), github)).rejects.toThrow('merge conflicts');
     expect(existsSync(join(root, 'CHANGELOG.md'))).toBe(false);
+  });
+
+  test('a release waits for GitHub to rule out conflicts', async () => {
+    vi.useFakeTimers({toFake: ['setTimeout']});
+    try {
+      const root = tempDir();
+      const github = new FakeGitHub({prs: [pullRequest(22, {mergeable: 'unknown'})]});
+      const refused = expect(planRelease(root, 22, TODAY, new FakeGit('main'), github)).rejects.toThrow('not confirmed');
+      await vi.runAllTimersAsync();
+      await refused;
+
+      let asked = 0;
+      github.prDetails = async () => pullRequest(22, {mergeable: asked++ === 0 ? 'unknown' : 'mergeable'});
+      const plan = planRelease(root, 22, TODAY, new FakeGit('main'), github);
+      await vi.runAllTimersAsync();
+      expect((await plan).pr.mergeable).toBe('mergeable');
+      expect(asked).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('a release numbers itself, merges, tags main and skips self-approval', async () => {

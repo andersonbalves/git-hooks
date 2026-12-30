@@ -196,7 +196,8 @@ merges with `--merge --delete-branch --match-head-commit`, creates the tag and
 GitHub Release on `main`, and returns the local checkout to `main`.
 
 `release` refuses to run when the local PR branch has commits that are not on
-`origin`. If a step fails, run it again: the version and changelog commit
+`origin`, or when GitHub still has not said, after a few retries, whether the PR
+conflicts. If a step fails, run it again: the version and changelog commit
 already on the branch are reused, and a PR that was merged but never tagged is
 offered first, publishing only the missing tag and GitHub Release.
 

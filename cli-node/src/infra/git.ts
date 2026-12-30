@@ -85,9 +85,11 @@ export class GitCli implements GitOps {
   }
 
   async changedFiles(root: string): Promise<string[]> {
+    // A detected rename would list only its destination and hide the unit it left.
+    const names = ['diff', '--name-only', '--no-renames'];
     const outputs = [
-      (await this.#refExists(root, 'HEAD')) ? await this.git(root, ['diff', '--name-only', 'HEAD']) : '',
-      await this.git(root, ['diff', '--cached', '--name-only']),
+      (await this.#refExists(root, 'HEAD')) ? await this.git(root, [...names, 'HEAD']) : '',
+      await this.git(root, [...names, '--cached']),
       await this.git(root, ['ls-files', '--others', '--exclude-standard']),
     ];
     return [...new Set(outputs.flatMap(trimmedLines))].sort(compareText);

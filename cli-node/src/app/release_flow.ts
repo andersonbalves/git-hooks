@@ -23,6 +23,9 @@ import type {GitHubApi, PullRequest} from '../infra/github.ts';
 
 const CHANGELOG = 'CHANGELOG.md';
 
+const MERGEABLE_RETRIES = 5;
+const MERGEABLE_WAIT_MS = 2000;
+
 type Progress = (message: string) => void;
 
 /** What `pr` would push and open. */
@@ -241,6 +244,16 @@ export async function planUnfinishedRelease(
   return undefined;
 }
 
+/** The PR once GitHub knows whether it conflicts, which it works out after each push. */
+async function settledPr(root: string, prNumber: number, github: GitHubApi): Promise<PullRequest> {
+  let pr = await github.prDetails(root, prNumber);
+  for (let retry = 0; pr.mergeable === 'unknown' && retry < MERGEABLE_RETRIES; retry++) {
+    await new Promise(resolve => setTimeout(resolve, MERGEABLE_WAIT_MS));
+    pr = await github.prDetails(root, prNumber);
+  }
+  return pr;
+}
+
 /** Validates an open PR and prepares its version, changelog and notes. */
 export async function planRelease(
   root: string,
@@ -260,12 +273,15 @@ export async function planRelease(
       `release ${calVerText(unfinished.version)} was merged but never published; finish it first with \`harness-tui release --pr ${unfinished.pr.number}\``,
     );
   }
-  const pr = await github.prDetails(root, prNumber);
+  const pr = await settledPr(root, prNumber, github);
   if (pr.baseRef !== 'main') throw new Error(`PR #${prNumber} targets \`${pr.baseRef}\` instead of \`main\``);
   if (pr.mergeable === 'conflicting') {
     throw new Error(
       `PR #${prNumber} (\`${pr.headRef}\`) has merge conflicts with \`main\`; resolve conflicts first`,
     );
+  }
+  if (pr.mergeable === 'unknown') {
+    throw new Error(`GitHub has not confirmed that PR #${prNumber} (\`${pr.headRef}\`) can be merged; try again shortly`);
   }
   const subjects = pr.commitSubjects.length > 0 ? pr.commitSubjects : await git.commitSubjectsSince(root, 'main');
   return releasePlan(pr, releaseVersion(subjects, await git.tags(root), today), subjects);

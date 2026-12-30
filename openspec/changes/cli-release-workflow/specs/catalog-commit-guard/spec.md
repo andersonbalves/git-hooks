@@ -7,7 +7,7 @@ Enforces repository commit hygiene independently of the catalog CLI by validatin
 ## ADDED Requirements
 
 ### Requirement: Single catalog source unit per commit
-The commit guard MUST reject any commit whose staged diff modifies more than one catalog source unit, where a unit is either one mirror (`<category>/<org>/<repo>` in `pre_commit_hooks/` plus its entry in `mirrors.yaml`) or one originals category (`pre_commit_hooks/<category>/originals/` plus its `disabled_hooks` in `mirrors.yaml` and associated runner scripts).
+The commit guard MUST reject any commit whose staged diff modifies more than one catalog source unit, where a unit is either one mirror (`<category>/<org>/<repo>` in `pre_commit_hooks/` plus its entry in `mirrors.yaml`) or one originals category (`pre_commit_hooks/<category>/originals/` plus its `disabled_hooks` in `mirrors.yaml` and associated runner scripts). A renamed or moved file MUST count as a change to both its old and its new path.
 
 #### Scenario: Commit modifies a single mirror
 - **WHEN** a commit stages changes only for `astral-sh/ruff-pre-commit` in `mirrors.yaml`, its `pre_commit_hooks/python/astral-sh/ruff-pre-commit/` files, and regenerated catalog outputs
@@ -17,26 +17,34 @@ The commit guard MUST reject any commit whose staged diff modifies more than one
 - **WHEN** a commit stages source changes for both `astral-sh/ruff-pre-commit` and `gitleaks/gitleaks`
 - **THEN** the pre-commit guard fails with an error naming the multiple catalog units detected
 
+#### Scenario: File moved from one mirror to another
+- **WHEN** a commit stages a file renamed from the `gitleaks/gitleaks` directory to the `astral-sh/ruff-pre-commit` directory
+- **THEN** the pre-commit guard fails with an error naming both catalog units
+
 #### Scenario: Commit mixes mirror and originals changes
 - **WHEN** a commit stages changes to a mirror entry and to `pre_commit_hooks/commons/originals/.pre-commit-hooks.yaml`
 - **THEN** the pre-commit guard fails and instructs committing each unit separately
 
 ### Requirement: Catalog source commits isolated from non-catalog files
-When a commit modifies any catalog source unit, the commit guard MUST reject the commit if unrelated non-catalog paths (such as `cli/`, `openspec/`, or repository root configs unrelated to the unit) are staged in the same commit.
+When a commit modifies any catalog source unit, the commit guard MUST reject the commit if unrelated non-catalog paths (such as `cli-node/`, `openspec/`, or repository root configs unrelated to the unit) are staged in the same commit.
 
 #### Scenario: Catalog change mixed with CLI source edit
-- **WHEN** a commit stages both a mirror update in `mirrors.yaml` and a Rust file under `cli/src/`
+- **WHEN** a commit stages both a mirror update in `mirrors.yaml` and a TypeScript file under `cli-node/src/`
 - **THEN** the pre-commit guard rejects the commit due to mixed catalog and tooling changes
 
 ### Requirement: Generated catalog outputs protected from ad-hoc edits
-When generated catalog outputs (`.pre-commit-hooks.yaml`, `docs/HOOKS.md`, `.agents/skills/pre-commit-harness/references/catalog.md`, `THIRD_PARTY_NOTICES.md`, or per-mirror `README.md` files) are staged without any catalog source unit change, the commit guard MUST allow the commit only if generator or global configuration files (`cli/` or `catalog.yaml`) are also staged.
+When generated catalog outputs (`.pre-commit-hooks.yaml`, `docs/HOOKS.md`, `THIRD_PARTY_NOTICES.md`, the optional `skill_catalog_output` of `catalog.yaml`, or per-mirror `README.md` files) are staged without any catalog source unit change, the commit guard MUST allow the commit only if the generator or global configuration (`cli-node/`, `catalog.yaml`, or the global settings of `mirrors.yaml`) is also changed in the staged diff.
 
 #### Scenario: Generator change rebuilds all per-mirror READMEs
-- **WHEN** a commit modifies `cli/` rendering logic and stages regenerated `pre_commit_hooks/*/*/*/README.md` and `THIRD_PARTY_NOTICES.md` without changing `mirrors.yaml` or `sync.lock.yaml`
+- **WHEN** a commit modifies `cli-node/` rendering logic and stages regenerated `pre_commit_hooks/*/*/*/README.md` and `THIRD_PARTY_NOTICES.md` without changing `mirrors.yaml` or `sync.lock.yaml`
 - **THEN** the pre-commit guard permits the commit without flagging multiple mirror folders
 
+#### Scenario: Global mirror settings rebuild the outputs
+- **WHEN** a commit changes only the global settings of `mirrors.yaml` (such as `default_ref`) and stages the regenerated outputs
+- **THEN** the pre-commit guard permits the commit
+
 #### Scenario: Manual edit to generated manifest alone
-- **WHEN** a commit stages `.pre-commit-hooks.yaml` or `THIRD_PARTY_NOTICES.md` with neither a catalog source unit change nor a `cli/` or `catalog.yaml` change
+- **WHEN** a commit stages `.pre-commit-hooks.yaml` or `THIRD_PARTY_NOTICES.md` with neither a catalog source unit change nor a `cli-node/`, `catalog.yaml` or `mirrors.yaml` global settings change
 - **THEN** the pre-commit guard rejects the commit as an unauthorized edit to generated outputs
 
 ### Requirement: Standardized commit message grammar for catalog and release commits
@@ -51,7 +59,7 @@ During the `commit-msg` stage, the commit guard MUST require catalog source comm
 - **THEN** the `commit-msg` guard rejects the commit and prints the expected message pattern for that unit
 
 #### Scenario: Non-catalog commit uses standard Conventional Commits
-- **WHEN** a commit modifies only `cli/` or `tests/` with message `feat(cli): add release preview scroll`
+- **WHEN** a commit modifies only `cli-node/` or `tests/` with message `feat(cli): add release preview scroll`
 - **THEN** the `commit-msg` guard allows the commit without enforcing mirror or originals templates
 
 #### Scenario: Release changelog commit matches CalVer format

@@ -1,5 +1,12 @@
 # Design
 
+> **Update (Node port).** This change was first built in Rust under `cli/`. Commit
+> `027878c` replaced that tool with the Node version in `cli-node/`, which keeps the
+> same layers and behavior. The Rust paths and `cargo` commands below are historical:
+> read `cli/src/<layer>/<file>.rs` as the matching module in `cli-node/src/<layer>/`,
+> `cli/` in the guard rules as `cli-node/`, and `cargo test` as `task test`.
+> The specs describe the current behavior.
+
 ## Context
 
 `harness-tui` (`cli/`) already owns the catalog manifest (`mirrors.yaml`), per-mirror locks (`sync.lock.yaml`), generated outputs (`.pre-commit-hooks.yaml`, `docs/HOOKS.md`, `THIRD_PARTY_NOTICES.md`, skill catalog copy, and per-mirror `README.md`), verification, and TUI state. Its architecture strictly separates pure logic (`domain/`), side-effect traits (`infra/`), testable use cases (`app/`), and front ends (`headless/`, `tui/`). Meanwhile, `runners/` hosts pure-stdlib Python scripts (`dependencies = []` in `pyproject.toml`), and `.pre-commit-config.yaml` dogfoods `catalog-build-check` (`harness-tui verify`) alongside `commitizen` (`cz check`). See `proposal.md` for motivation and scope.
@@ -37,11 +44,12 @@
     - Mirror unit `mirror:<org>/<repo>`: changes inside a mirror block `<org>/<repo>:` of `mirrors.yaml` (detected by comparing `HEAD:mirrors.yaml` and staged `:mirrors.yaml` via an indentation-aware block splitter) and non-generated files under `pre_commit_hooks/<cat>/<org>/<repo>/` (everything except `README.md`).
     - Originals unit `originals:<cat>`: `pre_commit_hooks/<cat>/originals/.pre-commit-hooks.yaml`, top-level `disabled_hooks` in `mirrors.yaml` (mapped to their `<cat>/originals` owner by reading the staged `.pre-commit-hooks.yaml` files), and associated scripts under `runners/` (excluding `catalog.py` and `catalog_commit_guard.py`).
   - *Derived Outputs*: `.pre-commit-hooks.yaml`, `docs/HOOKS.md`, `.agents/skills/pre-commit-harness/references/catalog.md`, `THIRD_PARTY_NOTICES.md`, and `pre_commit_hooks/*/*/*/README.md`.
-  - *Generator / Global Config*: `cli/**` and `catalog.yaml`.
+  - *Generator / Global Config*: `cli/**`, `catalog.yaml` and the global settings of `mirrors.yaml`.
+  - Renames count as a deletion plus an addition (`git diff --no-renames`), so a move cannot hide the unit it left.
   - *Release File*: `CHANGELOG.md`.
 - **Enforcement rules**:
   1. If `>= 1` Catalog Source Unit is staged: must be **exact count == 1**, only Derived Outputs may accompany it, and `commit-msg` must match the unit's `feat|fix(mirror|originals): ...` pattern.
-  2. If `0` Catalog Source Units are staged and Derived Outputs are staged: `cli/**` or `catalog.yaml` must also be staged (legitimate generator rebuild); otherwise fail.
+  2. If `0` Catalog Source Units are staged and Derived Outputs are staged: a *Generator / Global Config* change must also be staged (legitimate generator rebuild); otherwise fail.
   3. If `CHANGELOG.md` is staged alone: `commit-msg` must match `^chore\(release\): v\d{4}\.\d{2}\.\d{2}\.[1-9]\d*$`.
 - **Rationale**: Keeps `pyproject.toml` runtime dependencies empty and never calls `harness-tui`, satisfying defense-in-depth while allowing `cli/` template improvements that touch all 30+ mirror `README.md` files at once.
 
@@ -84,6 +92,7 @@
 
 - **[GitHub forbids approving one's own PR]** → `Generate Release` checks `viewer_login()` against the PR author and calls `approve_pr` only when they differ, proceeding directly to `gh pr merge` when self-releasing.
 - **[Branch protection with "Dismiss stale pull request approvals when new commits are pushed"]** → Because Mode 4B pushes `chore(release): vYYYY.MM.DD.N` immediately before `gh pr merge`, repositories requiring a *separate* human approval with dismiss-on-push enabled would invalidate prior approval. Mitigation: document recommended branch protection settings in `cli/README.md` (or run `Generate Release` as the approving reviewer so approval happens *after* step 4's push, which our step order already does: push changelog commit → approve if `author != viewer` → merge!).
+- **[GitHub computes mergeability asynchronously, so a just-pushed PR reports `UNKNOWN`]** → `release` asks again a few times and refuses while it is still unknown, before the changelog commit is pushed.
 - **[Upstream mirror adds a new unpinned hook during `add` or `bump`]** → `verify` fails before commit. Mitigation: `add`/`bump` switches to `feat/YYYYMMDD` first, writes the synced files, leaves them uncommitted with a clear diagnostic, and lets the user set `pins` and finish with `harness-tui commit` (or palette `Commit catalog change`).
 - **[Dirty working tree before one-shot TUI action]** → Pre-flight check refuses one-shot mutations when `git status --porcelain` is non-empty, preventing accidental inclusion of unrelated edits.
 
