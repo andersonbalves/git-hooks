@@ -12,7 +12,7 @@ export async function compareUpstream(
   to?: string,
 ): Promise<Comparison> {
   const mirror = findMirror(catalog, slug);
-  if (!mirror) throw new Error(`\`${slug}\` is not in mirrors.yaml`);
+  if (!mirror) throw new Error(`\`${slug}\` is not in config/mirrors.yaml`);
   const owner = ownerOf(slug);
   const repo = repoOf(slug);
   if (to === undefined) {

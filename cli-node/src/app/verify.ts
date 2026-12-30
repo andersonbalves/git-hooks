@@ -10,7 +10,7 @@ import {exportCatalog, licenseFindings} from '../domain/policy.ts';
 import {isMissing, sha256} from '../infra/fs.ts';
 import {generate, stalePaths} from './build.ts';
 import {licenseTexts, loadCatalog, unmanagedFiles} from './load.ts';
-import {profileFindings} from './profiles.ts';
+import {checkRecommendations, recommendationsText} from './recommendations.ts';
 
 export interface VerifyOptions {
   /** Warnings fail too. */
@@ -84,11 +84,14 @@ export function verifyCatalog(root: string, catalog: Catalog, options: VerifyOpt
 
   const exported = exportCatalog(catalog);
   const hooks = exported.hooks.flat();
-  findings.push(...profileFindings(root, new Set(hooks.map(hook => hook.id))), ...exported.findings);
+  findings.push(
+    ...checkRecommendations(recommendationsText(root), catalog, exported).findings,
+    ...exported.findings,
+  );
 
   // Generated files are only meaningful once the catalog itself is sound.
   if (!options.skipGenerated && errorsOf(findings).length === 0) {
-    const generation = generate(catalog, licenseTexts(root, catalog));
+    const generation = generate(catalog, licenseTexts(root, catalog), recommendationsText(root));
     if (errorsOf(generation.findings).length > 0) findings.push(...generation.findings);
     for (const path of stalePaths(root, generation)) {
       findings.push(

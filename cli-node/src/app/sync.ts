@@ -79,7 +79,7 @@ export async function syncMirror(
   if (entry.license === undefined) {
     notes.push(
       detected === NOASSERTION
-        ? `no license could be detected; set \`license\` under \`${slug}\` in mirrors.yaml`
+        ? `no license could be detected; set \`license\` under \`${slug}\` in config/mirrors.yaml`
         : `license detected: ${detected}`,
     );
   }

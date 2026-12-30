@@ -91,6 +91,20 @@ repos:
         pass_filenames: false
         stages: [pre-push]
         files: ^cli-node/
+      - id: cli-setup-typecheck
+        name: typecheck (cli-setup)
+        entry: npm --prefix cli-setup run typecheck
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+        files: ^(cli-setup/|config/generated/hooks-catalog\.json$)
+      - id: cli-setup-test
+        name: vitest (cli-setup)
+        entry: npm --prefix cli-setup test
+        language: system
+        pass_filenames: false
+        stages: [pre-push]
+        files: ^(cli-setup/|config/generated/hooks-catalog\.json$)
 
       # REPO: replace with the catalog's `yamllint`.
       # `.pre-commit-hooks.yaml` is excluded: it is generated and mirrors long

@@ -20,6 +20,7 @@ import {compareUpstream} from './app/diff.ts';
 import {diagnose, fixBranches} from './app/doctor.ts';
 import {planEdit} from './app/edit.ts';
 import {licenseTexts, loadCatalog, manifestText} from './app/load.ts';
+import {recommendationsText} from './app/recommendations.ts';
 import {executePr, executeRelease, planPr, planRelease, planUnfinishedRelease} from './app/release_flow.ts';
 import {type Remote, syncMirror} from './app/sync.ts';
 import {isNoop, planUpdate, planUpdates, updateChanges, type UpdatePlan} from './app/update.ts';
@@ -97,7 +98,7 @@ function define(program: Command, execute: Execute): void {
   program
     .description('Administer the git-hooks catalog')
     .version('harness-tui 0.1.0', '-V, --version', 'Print version')
-    .option('--root <ROOT>', 'Repository root (default: search upwards for catalog.yaml)')
+    .option('--root <ROOT>', 'Repository root (default: search upwards for config/catalog.yaml)')
     .option('--dump-frame <FILE>', 'Render one frame of the interface into a file and exit (development)')
     .option('--dump-tab <TAB>', 'Which tab --dump-frame renders (mirrors, hooks, doctor or release)')
     .option('--theme <THEME>', 'Theme name or theme file (default: from the user config, else dark)')
@@ -302,7 +303,7 @@ function define(program: Command, execute: Execute): void {
     .option('--yes')
     .action(
       mirrorCommand(
-        ({slug, dir}) => `disabling ${slug}: keeps mirrors.yaml entry, removes ${dir}/ and regenerates outputs`,
+        ({slug, dir}) => `disabling ${slug}: keeps config/mirrors.yaml entry, removes ${dir}/ and regenerates outputs`,
         ({root, git}, catalog, {slug}) => disableAndCommit(root, catalog, slug, today(), git),
       ),
     );
@@ -361,7 +362,7 @@ async function openInterface(globals: Globals): Promise<number> {
 function findSelected(catalog: Catalog, selector: string): Mirror {
   const mirror = findMirror(catalog, selector);
   if (mirror) return mirror;
-  if (/^[^/]+\/[^/]+$/.test(selector)) throw new Error(`\`${parseSlug(selector)}\` is not in mirrors.yaml`);
+  if (/^[^/]+\/[^/]+$/.test(selector)) throw new Error(`\`${parseSlug(selector)}\` is not in config/mirrors.yaml`);
   return selectMirrors(catalog, [selector])[0];
 }
 
@@ -381,7 +382,7 @@ function runVerify({root, ui}: Context, options: {strict?: true; skipGenerated?:
 
 function runBuild({root, ui}: Context, {check}: {check?: true}): number {
   const catalog = loadCatalog(root);
-  const generation = generate(catalog, licenseTexts(root, catalog));
+  const generation = generate(catalog, licenseTexts(root, catalog), recommendationsText(root));
   if (errorsOf(generation.findings).length > 0) {
     ui.findings(generation.findings);
     return 1;
@@ -426,7 +427,7 @@ async function runBump(
   const mirror = findSelected(catalog, selector);
   const {slug, reference, entry} = mirror;
   if (!entry.enabled) {
-    throw new Error(`\`${slug}\` is disabled in mirrors.yaml; run \`harness-tui enable ${slug}\` first`);
+    throw new Error(`\`${slug}\` is disabled in config/mirrors.yaml; run \`harness-tui enable ${slug}\` first`);
   }
   let plan: UpdatePlan;
   if (options.to === undefined) {
@@ -544,7 +545,7 @@ async function runSync(
   if (selectors.length === 0) mirrors = mirrors.filter(mirror => mirror.entry.enabled);
   const disabled = mirrors.find(mirror => !mirror.entry.enabled)?.slug;
   if (disabled !== undefined) {
-    throw new Error(`\`${disabled}\` is disabled in mirrors.yaml; run \`harness-tui enable ${disabled}\` first`);
+    throw new Error(`\`${disabled}\` is disabled in config/mirrors.yaml; run \`harness-tui enable ${disabled}\` first`);
   }
   const overrides = {
     commit: parsePairs(options.commit),

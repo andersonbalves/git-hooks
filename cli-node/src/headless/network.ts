@@ -56,7 +56,7 @@ export function printPlan(ui: Ui, {slug, from, to, targetDate, pinBumps}: Update
 const DIFF_ROLES: Record<DiffMarker, Role> = {'+': 'diff_add', '-': 'diff_remove', ' ': 'muted'};
 
 export function printManifestDiff(ui: Ui, {before, after}: ManifestEdit): void {
-  ui.out(ui.paint('diff_meta', '--- mirrors.yaml (diff) ---'));
+  ui.out(ui.paint('diff_meta', '--- config/mirrors.yaml (diff) ---'));
   for (const {marker, text} of diffLines(before, after)) ui.out(ui.paint(DIFF_ROLES[marker], marker + text));
 }
 

@@ -2,14 +2,15 @@
 
 Catalog of Git hooks that other repositories import, plus `harness-tui`, the
 Node tool that maintains it. Layout and policies: `README.md`. Every command
-and the layers of the tool: `cli-node/README.md`.
+and the layers of the tool: `cli-node/README.md`. `cli-setup/` is `git-hooks`,
+the CLI that configures other repositories: `cli-setup/README.md`.
 
 ## Commands
 
 ```bash
-uv sync --extra dev && npm ci --prefix cli-node   # setup (Node 24+)
+uv sync --extra dev && npm ci --prefix cli-node && npm ci --prefix cli-setup   # setup (Node 24+)
 uv run pytest                      # runners/ and catalog tests
-task test                          # typecheck + vitest of cli-node/
+task test                          # typecheck + vitest of cli-node/ and cli-setup/
 task verify                        # catalog gate, offline
 task build                         # regenerate the outputs
 task bump -- <org>/<repo> --yes    # any harness-tui command; arguments after `--`
@@ -21,13 +22,16 @@ mutate need `--yes` when there is no terminal; preview with `--dry-run`.
 
 ## Never edit by hand
 
-- Generated: `.pre-commit-hooks.yaml`, `docs/HOOKS.md`,
+- Generated: `config/generated/`, `.pre-commit-hooks.yaml`, `docs/HOOKS.md`,
   `THIRD_PARTY_NOTICES.md`, mirror `README.md`s. Change the source, then `build`.
 - `pre_commit_hooks/<category>/<org>/<repo>/`: verbatim and checksummed. Adapt
-  a mirror with `pins`/`drop`/`overrides` in `mirrors.yaml`.
+  a mirror with `pins`/`drop`/`overrides` in `config/mirrors.yaml`.
 - `sync.lock.yaml`: written by `sync`.
 
 Hooks authored here live in `pre_commit_hooks/<category>/originals/`.
+
+`cli-setup/` reads only `config/generated/hooks-catalog.json`, at a revision of the
+catalog. It imports nothing from `cli-node/`.
 
 ## Commits
 

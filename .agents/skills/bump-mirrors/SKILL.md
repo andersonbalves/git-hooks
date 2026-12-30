@@ -5,7 +5,7 @@ description: Update the mirrored hooks of this git-hooks catalog to newer upstre
 
 # Bump mirrors
 
-`harness-tui bump` does the mechanical work: it edits `mirrors.yaml`,
+`harness-tui bump` does the mechanical work: it edits `config/mirrors.yaml`,
 downloads, rebuilds, verifies and commits. Your part is choosing what to bump,
 reading the preview for what the tool cannot judge, opening the PR and telling
 the user how to approve it.
@@ -44,7 +44,7 @@ H bump <org>/<repo> --dry-run     # add --to <ref> for a specific version
 H bump <org>/<repo> --yes
 ```
 
-The preview prints the whole `mirrors.yaml`; only the lines starting with `+`
+The preview prints the whole `config/mirrors.yaml`; only the lines starting with `+`
 or `-` matter. Before applying, look for:
 
 - **Pins that stayed behind.** Only pins containing the old version move. Pins
@@ -65,7 +65,7 @@ and the generated files. If one fails, resolve it before the next, because a
 deferred bump leaves the tree dirty and blocks the others.
 
 **Manual route**, when the pins need more than a version swap: be on the
-`feat/*` branch, edit that mirror's `ref` and `pins` in `mirrors.yaml`, then
+`feat/*` branch, edit that mirror's `ref` and `pins` in `config/mirrors.yaml`, then
 `H sync <org>/<repo>` and `H commit --yes`. It produces the same bump commit.
 
 ## 4. When a bump stops

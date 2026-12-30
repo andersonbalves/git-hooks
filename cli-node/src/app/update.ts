@@ -50,12 +50,12 @@ export function planUpdates(catalog: Catalog, checks: MirrorCheck[]): UpdatePlan
   });
 }
 
-/** Edits `mirrors.yaml`, then syncs the mirror at its new ref. */
+/** Edits `config/mirrors.yaml`, then syncs the mirror at its new ref. */
 export async function applyUpdate(root: string, catalog: Catalog, plan: UpdatePlan, remote: Remote): Promise<Synced> {
   const mirror = findMirror(catalog, plan.slug);
   if (!mirror) throw new Error(`${plan.slug}: not in the catalog`);
   editManifest(root, updateChanges(plan));
-  remote.progress('mirrors.yaml updated');
+  remote.progress('config/mirrors.yaml updated');
   try {
     return await syncMirror(root, catalog.manifest, {...mirror, reference: plan.to}, remote);
   } catch (error) {

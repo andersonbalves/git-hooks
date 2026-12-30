@@ -6,8 +6,10 @@ import {messageOf} from '../domain/ids.ts';
 import {exportCatalog, licenseFindings} from '../domain/policy.ts';
 import {readIfExists, writeAtomic} from '../infra/fs.ts';
 import type {LicenseTexts} from './load.ts';
+import {checkRecommendations} from './recommendations.ts';
 import {renderCatalogDoc} from './render/catalog_doc.ts';
 import {hookGroups} from './render/common.ts';
+import {HOOKS_CATALOG_FILE, renderHooksCatalog} from './render/hooks_catalog.ts';
 import {renderManifest} from './render/manifest.ts';
 import {renderNotices} from './render/notices.ts';
 import {renderReadme} from './render/readme.ts';
@@ -26,12 +28,14 @@ export interface Generation {
 }
 
 /** Renders every generated file; the result depends only on the arguments. */
-export function generate(catalog: Catalog, texts: LicenseTexts): Generation {
+export function generate(catalog: Catalog, texts: LicenseTexts, recommended?: string): Generation {
   const {config, mirrors} = catalog;
   const exported = exportCatalog(catalog);
+  const checked = checkRecommendations(recommended, catalog, exported);
   const findings = sortFindings([
     ...catalog.findings,
     ...exported.findings,
+    ...checked.findings,
     ...mirrors.filter(mirror => mirror.entry.enabled).flatMap(licenseFindings),
   ]);
   if (errorsOf(findings).length > 0) return {outputs: [], findings};
@@ -47,6 +51,9 @@ export function generate(catalog: Catalog, texts: LicenseTexts): Generation {
     {path: config.output, content: manifest},
     {path: config.docsOutput, content: docs},
   ];
+  if (checked.recommendations) {
+    outputs.push({path: HOOKS_CATALOG_FILE, content: renderHooksCatalog(catalog, exported, checked.recommendations)});
+  }
   if (config.skillCatalogOutput !== undefined) outputs.push({path: config.skillCatalogOutput, content: docs});
 
   // A mirror is documented only once it is active and both halves are known.

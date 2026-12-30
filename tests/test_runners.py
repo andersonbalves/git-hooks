@@ -218,6 +218,27 @@ def test_diff_coverage_checks_exactly_the_range_being_pushed(
     assert "x = 3" not in diffs[0]
 
 
+def test_diff_coverage_in_a_project_names_files_from_the_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_diff_cover: Path
+) -> None:
+    """In a monorepo it runs in `api/`; diff-cover needs root paths to leave `web/` out."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    base, _ = _repo_with_a_change(repo)
+    for name in ("api", "web"):
+        (repo / name).mkdir()
+        (repo / name / "m.py").write_text("x = 1\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "projects")
+    monkeypatch.chdir(repo / "api")
+    monkeypatch.setenv("PRE_COMMIT_FROM_REF", base)
+    monkeypatch.setenv("PRE_COMMIT_TO_REF", _git(repo, "rev-parse", "HEAD"))
+
+    assert diff_coverage.main(["coverage.xml"]) == 7
+    _, diffs = json.loads(fake_diff_cover.read_text())
+    assert "+++ b/api/m.py" in diffs[0] and "+++ b/web/m.py" in diffs[0]
+
+
 def test_diff_coverage_compares_with_a_branch_outside_a_push(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fake_diff_cover: Path
 ) -> None:

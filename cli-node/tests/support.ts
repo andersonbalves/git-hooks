@@ -56,8 +56,8 @@ export const TAGGED_DIR = 'pre_commit_hooks/python/org/tagged';
 /** One tag-pinned mirror and one branch follower, ready for the use cases. */
 export function catalogFixture(root: string): Catalog {
   writeTree(root, {
-    'catalog.yaml': CONFIG,
-    'mirrors.yaml': `github_mirror_url: https://mirror.example.com
+    'config/catalog.yaml': CONFIG,
+    'config/mirrors.yaml': `github_mirror_url: https://mirror.example.com
 default_ref: main
 mirrors:
   org/tagged:
@@ -265,8 +265,8 @@ export class FakeGit implements GitOps {
   }
 
   async isDirty(root: string): Promise<boolean> {
-    const manifest = this.headFiles.get('mirrors.yaml');
-    const edited = manifest !== undefined && readIfExists(join(root, 'mirrors.yaml')) !== manifest;
+    const manifest = this.headFiles.get('config/mirrors.yaml');
+    const edited = manifest !== undefined && readIfExists(join(root, 'config/mirrors.yaml')) !== manifest;
     return this.dirty || this.changed.length > 0 || edited;
   }
 
@@ -285,8 +285,8 @@ export class FakeGit implements GitOps {
 
   async stageAndCommit(root: string, _paths: string[], message: string): Promise<string> {
     const sha = String(this.#sequence++).padStart(40, '0');
-    const manifest = readIfExists(join(root, 'mirrors.yaml'));
-    if (manifest !== undefined) this.headFiles.set('mirrors.yaml', manifest);
+    const manifest = readIfExists(join(root, 'config/mirrors.yaml'));
+    if (manifest !== undefined) this.headFiles.set('config/mirrors.yaml', manifest);
     this.commits.push({sha, subject: message});
     this.dirty = false;
     this.changed = [];

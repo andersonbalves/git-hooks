@@ -1,4 +1,4 @@
-// Emitting the YAML this tool owns: new blocks in `mirrors.yaml` and whole
+// Emitting the YAML this tool owns: new blocks in `config/mirrors.yaml` and whole
 // lock files, always in the shape the editor in `edit.ts` expects.
 import {isObject, type Json, sortedEntries, stringOf} from '../../domain/hook.ts';
 import type {LockFile} from '../../domain/lock.ts';
@@ -102,7 +102,7 @@ function jsonScalar(value: string | number | boolean | null): string {
 export function lockText(lock: LockFile): string {
   const lines = [
     '# Managed by `harness-tui sync`. Do not edit by hand: change `ref` in',
-    '# mirrors.yaml, then run `harness-tui sync` again.',
+    '# config/mirrors.yaml, then run `harness-tui sync` again.',
     `ref: ${scalar(lock.reference)}`,
     `commit: ${lock.commit ?? 'null'}`,
   ];

@@ -24,7 +24,7 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/lycheeve
 - `LICENSE-APACHE` — verbatim copy from upstream `lychee-v0.25.0`.
 - `LICENSE-MIT` — verbatim copy from upstream `lychee-v0.25.0`.
 - `sync.lock.yaml` — the commit, checksums and license that `harness-tui sync` recorded; do not edit by hand.
-- `README.md` — generated from `mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
+- `README.md` — generated from `config/mirrors.yaml` and `sync.lock.yaml` by `harness-tui build`; do not edit by hand.
 
 ### Dropped hooks
 
@@ -33,6 +33,6 @@ Upstream pre-commit hook definitions mirrored from [`https://github.com/lycheeve
 ## How to Update
 
 1. Open the **Diff since last sync** link above and inspect changes to `.pre-commit-hooks.yaml` (and license files).
-2. Run `harness-tui update lycheeverse/lychee` to move to a newer version (it moves `ref` and the pins in `mirrors.yaml`, syncs and rebuilds).
+2. Run `harness-tui update lycheeverse/lychee` to move to a newer version (it moves `ref` and the pins in `config/mirrors.yaml`, syncs and rebuilds).
 3. Review the **Pins** above against the upstream change (tool versions may need a bump).
 4. Run `harness-tui build`.

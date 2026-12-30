@@ -1,8 +1,9 @@
-# Shortcuts for harness-tui, run with Task (https://taskfile.dev).
+# Shortcuts for harness-tui and for the setup CLI, run with Task (https://taskfile.dev).
 #
 #   task                              the interface
 #   task verify                       any command of the tool
 #   task bump -- ruff-pre-commit      arguments go after `--`
+#   task setup -- --help              the CLI that configures other repositories
 version: "3"
 
 silent: true
@@ -20,12 +21,27 @@ tasks:
     status:
       - test cli-node/node_modules/.package-lock.json -nt cli-node/package-lock.json
 
+  install-setup:
+    desc: Install the packages of cli-setup (runs by itself when they are outdated)
+    cmd: npm ci --prefix cli-setup
+    status:
+      - test cli-setup/node_modules/.package-lock.json -nt cli-setup/package-lock.json
+
+  setup:
+    desc: Run the setup CLI in the current folder, as in `task setup -- --help`
+    deps: [install-setup]
+    interactive: true
+    dir: "{{.USER_WORKING_DIR}}"
+    cmd: node "{{.TASKFILE_DIR}}/cli-setup/bin/git-hooks.mjs" {{.CLI_ARGS}}
+
   test:
-    desc: Typecheck and test cli-node
-    deps: [install]
+    desc: Typecheck and test cli-node and cli-setup
+    deps: [install, install-setup]
     cmds:
       - npm --prefix cli-node run typecheck
       - npm --prefix cli-node test
+      - npm --prefix cli-setup run typecheck
+      - npm --prefix cli-setup test
 
   "*":
     desc: Run a harness-tui command, as in `task list` or `task bump -- ruff-pre-commit`

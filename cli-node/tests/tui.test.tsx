@@ -34,7 +34,7 @@ const outdated = (target: string): Decision => ({decision: 'update_available', t
 /** A state over a small catalog written from path to text. */
 function stateOf(files: Record<string, string>): State {
   const root = tempDir();
-  writeTree(root, {'catalog.yaml': CONFIG, ...files});
+  writeTree(root, {'config/catalog.yaml': CONFIG, ...files});
   const state = new State(root, plainTheme());
   state.reload();
   return state;
@@ -45,7 +45,7 @@ const mirrorOf = (slug: string, category: string, extra = '') =>
 const lock = {reference: 'v1.0.0', commit: '1'.repeat(40)};
 
 describe('state', () => {
-  const two = () => stateOf({'mirrors.yaml': `mirrors:\n${mirrorOf('org/beta', 'rust')}${mirrorOf('org/alpha', 'python')}`});
+  const two = () => stateOf({'config/mirrors.yaml': `mirrors:\n${mirrorOf('org/beta', 'rust')}${mirrorOf('org/alpha', 'python')}`});
 
   test('the filter narrows the list and the cursor stays in range', () => {
     const state = two();
@@ -70,7 +70,7 @@ describe('state', () => {
 
   const hooks = () => {
     const state = stateOf({
-      'mirrors.yaml': `disabled_hooks: [orig-b]\nmirrors:\n${mirrorOf('zeta/rs', 'rust')}${mirrorOf('acme/py', 'python', '    pins:\n      hook-a: a==1.0.0\n    disabled_hooks: [hook-a]\n')}`,
+      'config/mirrors.yaml': `disabled_hooks: [orig-b]\nmirrors:\n${mirrorOf('zeta/rs', 'rust')}${mirrorOf('acme/py', 'python', '    pins:\n      hook-a: a==1.0.0\n    disabled_hooks: [hook-a]\n')}`,
       ...mirrorFiles('pre_commit_hooks/rust/zeta/rs', '- id: hook-r\n  language: python\n', lock),
       ...mirrorFiles('pre_commit_hooks/python/acme/py', '- id: hook-a\n  language: python\n', lock),
       'pre_commit_hooks/python/originals/.pre-commit-hooks.yaml': '- id: orig-a\n- id: orig-b\n',
@@ -168,7 +168,7 @@ describe('keys', () => {
 
 describe('the mirror editor', () => {
   const PINS = '    pins:\n      a: tool==1\n      b: [x==1, y==2]\n    license: MIT\n';
-  const mirror = () => stateOf({'mirrors.yaml': `mirrors:\n${mirrorOf('org/tool', 'python', PINS)}`}).catalog!.mirrors[0];
+  const mirror = () => stateOf({'config/mirrors.yaml': `mirrors:\n${mirrorOf('org/tool', 'python', PINS)}`}).catalog!.mirrors[0];
   const presses = (edit: ReturnType<typeof editOverlay>, ...keys: (string | Press)[]) => {
     for (const key of keys) editPress(edit, typeof key === 'string' ? {key} : key);
   };
@@ -222,7 +222,7 @@ describe('a session', () => {
     process.env.XDG_CONFIG_HOME = tempDir();
     catalogFixture(root);
     writeTree(root, {
-      'mirrors.yaml': readIn(root, 'mirrors.yaml').replace('check: tool==2.0.0', 'branchy-check: tool==2.0.0'),
+      'config/mirrors.yaml': readIn(root, 'config/mirrors.yaml').replace('check: tool==2.0.0', 'branchy-check: tool==2.0.0'),
       ...mirrorFiles('pre_commit_hooks/rust/org/branchy', '- id: branchy-check\n  language: python\n', {
         reference: 'main',
         commit: '2'.repeat(40),
@@ -230,7 +230,7 @@ describe('a session', () => {
     });
     rebuildOutputs(root);
     git = new FakeGit('main');
-    git.headFiles.set('mirrors.yaml', readIn(root, 'mirrors.yaml'));
+    git.headFiles.set('config/mirrors.yaml', readIn(root, 'config/mirrors.yaml'));
     github = new FakeGitHub({
       tagNames: {'org/tagged': ['v1.0.0', 'v1.1.0']},
       commits: {'org/branchy:main': '2'.repeat(40), 'v1.1.0': '9'.repeat(40)},

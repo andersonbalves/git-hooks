@@ -28,14 +28,15 @@ def sample_repo(tmp_path: Path) -> Path:
     repo.mkdir()
     subprocess.run(("git", "init", "-q", str(repo)), check=True)
 
-    (repo / "catalog.yaml").write_text(
+    (repo / "config").mkdir()
+    (repo / "config/catalog.yaml").write_text(
         "output: .pre-commit-hooks.yaml\n"
         "docs_output: docs/HOOKS.md\n"
         "notices_output: THIRD_PARTY_NOTICES.md\n"
         "skill_catalog_output: .agents/skills/pre-commit-harness/references/catalog.md\n",
         encoding="utf-8",
     )
-    (repo / "mirrors.yaml").write_text(
+    (repo / "config/mirrors.yaml").write_text(
         "mirrors:\n"
         "  astral-sh/ruff-pre-commit:\n"
         "    category: python\n"
@@ -105,8 +106,8 @@ def _msg_file(tmp_path: Path, content: str) -> str:
 def test_single_mirror_bump_passes_pre_commit_and_commit_msg(
     sample_repo: Path, tmp_path: Path
 ) -> None:
-    (sample_repo / "mirrors.yaml").write_text(
-        (sample_repo / "mirrors.yaml")
+    (sample_repo / "config/mirrors.yaml").write_text(
+        (sample_repo / "config/mirrors.yaml")
         .read_text()
         .replace("v0.17.6", "v0.18.0")
         .replace("0.17.6", "0.18.0"),
@@ -174,13 +175,13 @@ def test_two_mirrors_modified_in_mirrors_yaml_only_rejected(
     sample_repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     text = (
-        (sample_repo / "mirrors.yaml")
+        (sample_repo / "config/mirrors.yaml")
         .read_text()
         .replace("v0.17.6", "v0.18.0")
         .replace("v8.30.1", "v8.31.0")
     )
-    (sample_repo / "mirrors.yaml").write_text(text, encoding="utf-8")
-    _git(sample_repo, "add", "mirrors.yaml")
+    (sample_repo / "config/mirrors.yaml").write_text(text, encoding="utf-8")
+    _git(sample_repo, "add", "config/mirrors.yaml")
 
     assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 1
     assert "2 units are staged" in capsys.readouterr().err
@@ -257,12 +258,58 @@ def test_generator_change_rebuilding_all_mirror_readmes_allowed(
 
 
 def test_global_mirror_settings_allow_rebuilt_outputs(sample_repo: Path) -> None:
-    manifest = sample_repo / "mirrors.yaml"
+    manifest = sample_repo / "config/mirrors.yaml"
     manifest.write_text(f"default_ref: main\n{manifest.read_text()}", encoding="utf-8")
     (sample_repo / "docs/HOOKS.md").write_text("# rebuilt\n", encoding="utf-8")
     _git(sample_repo, "add", ".")
 
     assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 0
+
+
+def test_recommendations_allow_the_rebuilt_hooks_catalog(sample_repo: Path) -> None:
+    generated = sample_repo / "config/generated/hooks-catalog.json"
+    generated.parent.mkdir()
+    generated.write_text("{}\n", encoding="utf-8")
+    _git(sample_repo, "add", ".")
+    assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 1
+
+    (sample_repo / "config/recommendations.yaml").write_text("profiles: {}\n", encoding="utf-8")
+    _git(sample_repo, "add", ".")
+    assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 0
+
+
+def _with_the_manifest_at_the_root(repo: Path) -> None:
+    _git(repo, "mv", "config/mirrors.yaml", "mirrors.yaml")
+    _git(repo, "commit", "-q", "-m", "old layout")
+
+
+def test_moving_the_manifest_changes_no_mirror(sample_repo: Path) -> None:
+    _with_the_manifest_at_the_root(sample_repo)
+    _git(sample_repo, "mv", "mirrors.yaml", "config/mirrors.yaml")
+    (sample_repo / "cli-node/src/main.ts").write_text("/* new path */\n", encoding="utf-8")
+    (sample_repo / "docs/HOOKS.md").write_text("# rebuilt\n", encoding="utf-8")
+    _git(sample_repo, "add", ".")
+
+    assert guard.classify_staged(sample_repo).units == frozenset()
+    assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 0
+
+
+def test_mirrors_edited_while_moving_the_manifest_are_named(
+    sample_repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _with_the_manifest_at_the_root(sample_repo)
+    _git(sample_repo, "mv", "mirrors.yaml", "config/mirrors.yaml")
+    manifest = sample_repo / "config/mirrors.yaml"
+    manifest.write_text(
+        manifest.read_text().replace("v0.17.6", "v0.18.0").replace("v8.30.1", "v8.31.0"),
+        encoding="utf-8",
+    )
+    _git(sample_repo, "add", ".")
+
+    assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 1
+    err = capsys.readouterr().err
+    assert "mirror:astral-sh/ruff-pre-commit" in err
+    assert "mirror:gitleaks/gitleaks" in err
 
 
 def test_manual_edit_to_generated_output_without_source_or_cli_rejected(
@@ -310,11 +357,11 @@ def test_two_originals_runners_from_different_categories_rejected(sample_repo: P
 def test_toggling_originals_disabled_hooks_in_mirrors_yaml_maps_to_originals_unit(
     sample_repo: Path, tmp_path: Path
 ) -> None:
-    original = (sample_repo / "mirrors.yaml").read_text()
-    (sample_repo / "mirrors.yaml").write_text(
+    original = (sample_repo / "config/mirrors.yaml").read_text()
+    (sample_repo / "config/mirrors.yaml").write_text(
         f"disabled_hooks: [diff-coverage]\n{original}", encoding="utf-8"
     )
-    _git(sample_repo, "add", "mirrors.yaml")
+    _git(sample_repo, "add", "config/mirrors.yaml")
 
     assert guard.main(["--stage", "pre-commit", "--repo", str(sample_repo)]) == 0
     msg = _msg_file(tmp_path, "feat(originals): update commons/diff-coverage")

@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {basename, extname, join} from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
 import {parse as parseToml, type TomlTable} from 'smol-toml';
-import {type Catalog, findMirror, HOOKS_FILE, MANIFEST_FILE, ORIGINALS} from '../domain/catalog.ts';
+import {type Catalog, findMirror, GENERATED_DIR, HOOKS_FILE, MANIFEST_FILE, ORIGINALS} from '../domain/catalog.ts';
 import {errorsOf, findingLine} from '../domain/finding.ts';
 import {entryOf} from '../domain/hook.ts';
 import {
@@ -226,7 +226,7 @@ export async function detectSingleUnit(root: string, catalog: Catalog, git: GitO
   };
 
   for (const path of changed) {
-    if (derived.includes(path)) continue;
+    if (derived.includes(path) || path.startsWith(GENERATED_DIR)) continue;
     if (path === MANIFEST_FILE) {
       compareManifests();
     } else if (path.startsWith(`${config.sourceRoot}/`)) {
@@ -515,8 +515,8 @@ export async function syncAndCommit(
   remote: Remote,
 ): Promise<MutationOutcome> {
   const mirror = findMirror(catalog, slug);
-  if (!mirror) throw new Error(`\`${slug}\` is not in mirrors.yaml`);
-  if (!mirror.entry.enabled) throw new Error(`\`${slug}\` is disabled in mirrors.yaml; enable it first`);
+  if (!mirror) throw new Error(`\`${slug}\` is not in config/mirrors.yaml`);
+  if (!mirror.entry.enabled) throw new Error(`\`${slug}\` is disabled in config/mirrors.yaml; enable it first`);
   const branch = await ensureCleanAndBranch(root, today, git);
   const synced = await syncMirror(root, catalog.manifest, mirror, remote);
   const rebuilt = rebuildAndVerify(root);
@@ -592,7 +592,7 @@ export async function editMirrorAndCommit(
   if (pins) changes.push({kind: 'set_pins', slug, pins});
   if (changes.length === 0) return {kind: 'no_changes', branch, summary: 'nothing to change'};
   editManifest(root, changes);
-  remote.progress('mirrors.yaml updated');
+  remote.progress('config/mirrors.yaml updated');
 
   let done = `${slug}: updated`;
   if (refMoved && mirror.entry.enabled) {

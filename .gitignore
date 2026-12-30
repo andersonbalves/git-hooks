@@ -17,8 +17,9 @@ build/
 # Rust build output of the placeholder crate
 /target/
 
-# Installed packages of the Node CLI
+# Installed packages of the Node CLIs
 /cli-node/node_modules/
+/cli-setup/node_modules/
 
 # Local symlink to .agents/skills, for Claude Code
 /.claude/skills
