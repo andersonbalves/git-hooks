@@ -10,7 +10,7 @@ Decided on 2026-11-28: dev machines cannot install toolchains, so JVM and .NET
 get dedicated skills instead of `language: coursier`/`dotnet` hooks.
 
 Done on 2026-12-21: the `maven`, `gradle` and `dotnet` profiles in
-`profiles.yaml` call the project's own build through `task-run`. Spotless runs
+`config/recommendations.yaml` call the project's own build through `task-run`. Spotless runs
 google-java-format and ktlint (`ratchetFrom 'origin/main'` limits it to changed
 files). Still open: the skill that writes the build configuration, and the
 separate .NET hook repository, only if the profile proves not to be enough.
@@ -93,8 +93,8 @@ against the corporate proxies: cached/air-gapped database modes
   license links.
 - Auto-generate the per-mirror README license links from the API when
   reachable (currently only the branch compare link comes from the API).
-- `.pre-commit-config.yaml` renderer that emits the consumer config directly
-  from the catalog.
+- Done by `git-hooks` (cli-setup/): writes and updates the consumer's
+  configuration from the catalog.
 - TUI: batch update from the update wizard (currently `U` applies the
   default targets; per-mirror target choice is in the wizard already).
 

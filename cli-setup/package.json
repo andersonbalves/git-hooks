@@ -1,0 +1,32 @@
+{
+  "name": "git-hooks-setup",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Configures the hooks of the git-hooks catalog in a repository and keeps them current.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "git-hooks": "bin/git-hooks.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@decimalturn/toml-patch": "3.3.7",
+    "commander": "15.1.0",
+    "ink": "8.0.0",
+    "react": "19.3.1",
+    "tsx": "4.23.16",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}
