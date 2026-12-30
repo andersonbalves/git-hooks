@@ -104,7 +104,7 @@ Directory `pre_commit_hooks/commons/originals/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |
-| `task-run` | Run a command of the repository (tests, coverage, build) and fail on its exit code. Pass the command after `--`; use `--cwd <dir>` for each project of a monorepo and list the hook once per project with a different `alias`. | `python` | pre-push, manual | `harness-run` |
+| `task-run` | Run a command of the repository (tests, coverage, build) and fail on its exit code. Pass the command after `--`; use `--cwd <dir>` for each project of a monorepo and list the hook once per project with a different `alias`. For tools that take the changed files in one argument, enable `pass_filenames`, end the arguments with `--` and use `--files-as=<template>`, where `{}` becomes their paths and `{regex}` patterns that match them. | `python` | pre-push, manual | `harness-run` |
 | `diff-coverage` | Enforce a minimum coverage on changed lines with diff-cover. Arguments go to diff-cover (e.g. `coverage.xml --fail-under=80`); inside a push the diff is exactly the range being pushed. | `python` | pre-push, manual | `harness-diff-coverage` |
 | `commitlint` | Lint the commit message with commitlint. Rules come from the commitlint config of the repository (`@commitlint/config-conventional` is installed alongside); disable rules such as `header-max-length` there. | `node` | commit-msg | `commitlint --edit` |
 | `commitlint-range` | Lint every commit in the range being pushed with the commitlint config of the repository. Commitlint's default ignores skip merge commits, reverts and fixups. Counterpart of commitizen's `commitizen-branch`. | `node` | pre-push, manual | `harness-commitlint-range` |

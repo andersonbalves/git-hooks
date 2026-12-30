@@ -6,7 +6,7 @@
 
 - id: task-run
   name: task-run
-  description: Run a command of the repository (tests, coverage, build) and fail on its exit code. Pass the command after `--`; use `--cwd <dir>` for each project of a monorepo and list the hook once per project with a different `alias`.
+  description: Run a command of the repository (tests, coverage, build) and fail on its exit code. Pass the command after `--`; use `--cwd <dir>` for each project of a monorepo and list the hook once per project with a different `alias`. For tools that take the changed files in one argument, enable `pass_filenames`, end the arguments with `--` and use `--files-as=<template>`, where `{}` becomes their paths and `{regex}` patterns that match them.
   entry: harness-run
   language: python
   pass_filenames: false
