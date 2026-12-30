@@ -279,7 +279,7 @@ export class Wizard {
   }
 
   async #review(): Promise<void> {
-    const {changes, notes} = planSetup(this.setup);
+    const {changes, notes, setup} = planSetup(this.setup);
     const lines: Line[] = [];
     const list = (title: string, items: string[]) => {
       if (items.length > 0) lines.push({text: title, bold: true}, ...items.map(text => ({text: `  - ${text}`, wrap: true})), {text: ''});
@@ -293,7 +293,7 @@ export class Wizard {
     }
     if (changes.length > 0) {
       list('Notes about the update', this.#notes);
-      list('Missing on this machine', await missingTools(this.setup));
+      list('Missing on this machine', await missingTools(setup));
       list('To settle with the owner of the repository', openQuestions(this.setup));
     } else lines.push({text: 'Nothing to change.'});
     for (const change of changes) {

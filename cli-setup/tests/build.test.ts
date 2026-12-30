@@ -155,6 +155,9 @@ describe('a POM', () => {
     const {code, out} = await cli(root, catalogRepository(), 'init', '--level', 'light', '--yes');
     expect(code).toBe(0);
     expect(out).toContain('format-maven was left out');
+    expect(out).toContain('inside `<profiles>` in pom.xml');
+    expect(out).not.toContain('Spotless for format-maven');
+    expect(out).not.toMatch(/is missing:.*format-maven/);
     expect(out).toContain(why);
     expect(out).toContain('<artifactId>spotless-maven-plugin</artifactId>');
     expect(readIn(root, 'pom.xml')).toBe(pom);
@@ -243,6 +246,20 @@ describe('writing and checking', () => {
       expect(readIn(root, 'build.gradle')).toBe(ours);
       expect(existsSync(join(root, SCRIPT))).toBe(true);
     }
+  });
+
+  test('doctor finds an addition with damaged marks, and `add` restores it once they are gone', async () => {
+    const address = catalogRepository();
+    const root = repository({'pom.xml': POM});
+    await cli(root, address, 'init', '--level', 'light', '--yes');
+    const ours = readIn(root, 'pom.xml');
+    writeTree(root, {'pom.xml': ours.replace(/.*git-hooks: end.*\n/, '').replace(/ *<plugin>[\s\S]*<\/plugin>\n/, '')});
+    const {code, out} = await cli(root, address, 'doctor');
+    expect(code).toBe(1);
+    expect(out).toMatch(/format-maven may not find Spotless: .* are damaged/);
+    writeTree(root, {'pom.xml': POM});
+    expect((await cli(root, address, 'add', 'format-maven', '--yes')).code).toBe(0);
+    expect(readIn(root, 'pom.xml')).toBe(ours);
   });
 
   test("doctor accepts a tool of the project's own", async () => {

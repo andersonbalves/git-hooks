@@ -187,6 +187,8 @@ export interface Plan {
   changes: Change[];
   /** What the build did not allow, and what was kept in it. */
   notes: string[];
+  /** The setup without the hooks that the build left out. */
+  setup: Setup;
 }
 
 type ChoiceNeed = Need & {choice: Choice};
@@ -207,16 +209,18 @@ export const planChanges = (setup: Setup): Change[] => planSetup(setup).changes;
 export function planSetup(setup: Setup): Plan {
   const notes: string[] = [];
   const buildChanges: Change[] = [];
-  const included = setup.projects.filter(project => project.included).map(project => {
+  const projects = setup.projects.map(project => {
+    if (!project.included) return project;
     const {edits, blocked, notes: kept} = planBuildOf(project);
     const inProject = (path: string) => (project.dir ? `${project.dir}/${path}` : path);
     for (const [path, after] of edits) buildChanges.push({path: inProject(path), before: project.build.get(path), after});
     notes.push(...kept.map(note => (project.dir ? `${project.dir}: ${note}` : note)));
-    for (const [{choice}, why] of blocked) notes.push(`${labelOf(project, choice)} ${choice.at ? 'needs your help' : 'was left out'}: ${why}`);
+    for (const [{choice}, {why, fix}] of blocked) notes.push(`${labelOf(project, choice)} ${choice.at ? 'needs your help' : 'was left out'}: ${why}. ${fix}`);
     // One already configured stays: removing it is up to the user.
     const without = new Set([...blocked.keys()].map(({choice}) => choice).filter(({at}) => !at));
     return without.size === 0 ? project : {...project, choices: project.choices.map(choice => (without.has(choice) ? {...choice, selected: false} : choice))};
   });
+  const included = projects.filter(project => project.included);
   const types = new Set(included.flatMap(project => selectedOf(project).flatMap(({hook}) => neededTypes(project, hook))));
   const changes = included.flatMap((project): Change[] => {
     const next = nextConfig(setup, project, types);
@@ -228,7 +232,7 @@ export function planSetup(setup: Setup): Plan {
     const name = configName(setup.format);
     return [{path: dir ? `${dir}/${name}` : name, after: createConfig(setup.format, next)}];
   });
-  return {changes: [...changes, ...buildChanges], notes};
+  return {changes: [...changes, ...buildChanges], notes, setup: {...setup, projects}};
 }
 
 export const selectedOf = (project: Project): Choice[] => project.choices.filter(choice => choice.selected);

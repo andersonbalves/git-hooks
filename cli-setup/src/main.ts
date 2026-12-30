@@ -103,7 +103,7 @@ function define(program: Command, cwd: string, finish: (code: number) => void): 
       const skipped = setup.projects.filter(({included}) => included).flatMap(project =>
         project.choices.filter(({selected, reason}) => !selected && reason).map(choice => `${labelOf(project, choice)}: ${choice.reason}`),
       );
-      const added = setup.projects.filter(({included}) => included).flatMap(project =>
+      const added = planSetup(setup).setup.projects.filter(({included}) => included).flatMap(project =>
         project.choices.flatMap(choice => (choice.selected ? (needOf(project, choice.hook)?.setup.tool.concat(` for ${labelOf(project, choice)}`) ?? []) : [])),
       );
       printList('Added to the build, only for the hooks', added);
@@ -260,11 +260,11 @@ function fixTool(project: Project, choice: Choice, version: string): void {
 
 /** Shows what is missing and what changes, asks, and writes. */
 async function finishWriting(setup: Setup, {yes, dryRun}: WriteOptions): Promise<void> {
-  const {changes, notes} = planSetup(setup);
+  const {changes, notes, setup: planned} = planSetup(setup);
   for (const warning of setup.warnings) err(`warning: ${warning}`);
   printList('About the build', notes);
   if (changes.length === 0) return void out('nothing to change');
-  printList('Missing on this machine', await missingTools(setup));
+  printList('Missing on this machine', await missingTools(planned));
   printChanges(changes);
   if (dryRun) return;
   await confirm(yes);

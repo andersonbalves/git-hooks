@@ -75,14 +75,21 @@ export function checkTools(setup: Setup): Check[] {
   return [...needs].map(([what, {ok, hooks}]) => ({ok, text: ok ? what : `${what} is missing: ${hooks.join(', ')} ${hooks.length > 1 ? 'need' : 'needs'} it`}));
 }
 
-/** Hooks whose tool is neither in the build nor in what git-hooks adds to it. */
+/** Hooks whose tool is neither in the build nor in what git-hooks adds to it, or that is in a damaged addition. */
 export function checkBuilds(setup: Setup): Check[] {
-  return setup.projects.filter(project => isConfigured(setup, project)).flatMap(project =>
-    [...planBuildOf(project).absent].map(([{setup: {tool}, choice}, path]) => {
+  return setup.projects.filter(project => isConfigured(setup, project)).flatMap(project => {
+    const {absent, blocked} = planBuildOf(project);
+    const folder = project.dir ? `${project.dir}/` : '';
+    const gone = [...absent].map(([{setup: {tool}, choice}, path]) => {
       const label = labelOf(project, choice);
-      return {ok: false, text: `${tool} is no longer in ${project.dir ? `${project.dir}/` : ''}${path}, and ${label} needs it: restore it with \`git-hooks add ${label}\``};
-    }),
-  );
+      return {ok: false, text: `${tool} is no longer in ${folder}${path}, and ${label} needs it: restore it with \`git-hooks add ${label}\``};
+    });
+    const damaged = [...blocked].filter(([need]) => !absent.has(need)).map(([{setup: {tool}, choice}, {why}]) => {
+      const label = labelOf(project, choice);
+      return {ok: false, text: `${label} may not find ${tool}${project.dir ? ` in ${project.dir}` : ''}: ${why}, then run \`git-hooks add ${label}\``};
+    });
+    return [...gone, ...damaged];
+  });
 }
 
 /** Hooks in Git hook types that nobody installs: prek reads the list at the root. */

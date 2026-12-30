@@ -83,7 +83,8 @@ interface Mechanism {
   isActive(files: BuildFiles): boolean;
   /** The files with the text in place, or without any; `undefined` deletes one. */
   write(files: BuildFiles, text: string | undefined): BuildFiles | Map<string, string | undefined>;
-  /** What to paste by hand. */
+  /** Where to paste by hand, and what. */
+  place: string;
   snippet(text: string): string;
 }
 
@@ -116,6 +117,7 @@ const gradle: Mechanism = {
     const after = lines.join(eol);
     return new Map([[SCRIPT, undefined], [path, after === '' ? undefined : after]]);
   },
+  place: `to ${SCRIPT}`,
   snippet: text => text,
 };
 
@@ -142,6 +144,7 @@ const maven: Mechanism = {
     const own = marksOf(before) ? cutBlock(before) : before;
     return new Map([[POM, text === undefined ? own : insertBlock(own, text)]]);
   },
+  place: `inside \`<profiles>\` in ${POM}, or inside a new \`<profiles>\` before \`</project>\``,
   snippet: text => `${BEGIN}\n${plain(text)}\n${END}`,
 };
 
@@ -151,7 +154,7 @@ const MECHANISMS: Record<BuildTool, Mechanism> = {gradle, maven};
 function marksOf(text: string): boolean {
   const [begins, ends] = [BEGIN, END].map(mark => text.split(mark).length - 1);
   if (begins === 0 && ends === 0) return false;
-  if (begins !== 1 || ends !== 1 || text.indexOf(BEGIN) > text.indexOf(END)) throw new Refusal(`the \`git-hooks\` comments in ${POM} are damaged`);
+  if (begins !== 1 || ends !== 1 || text.indexOf(BEGIN) > text.indexOf(END)) throw new Refusal(`the \`git-hooks\` comments in ${POM} are damaged: delete them and what is left between them`);
   return true;
 }
 
@@ -220,8 +223,8 @@ export interface Need {
 export interface BuildPlan<T> {
   /** New text by path; `undefined` deletes the file. */
   edits: Map<string, string | undefined>;
-  /** The ones that cannot have their part: why, and what to paste. */
-  blocked: Map<T, string>;
+  /** The ones that cannot have their part: why, and what to do by hand. */
+  blocked: Map<T, {why: string; fix: string}>;
   /** The ones whose part is not in the build now. */
   absent: Map<T, string>;
   notes: string[];
@@ -236,7 +239,9 @@ export function planBuild<T extends Need>(files: BuildFiles, needs: Record<Build
     const source = target.builds[tool] ?? '';
     const text = wanted.length > 0 ? compose(source, wanted.map(({part}) => part)) : undefined;
     const block = (items: T[], why: string) => {
-      for (const item of items) plan.blocked.set(item, `${why}. Add this to ${path} and select the hook again:\n${mechanism.snippet(compose(source, [item.part]))}`);
+      for (const item of items) {
+        plan.blocked.set(item, {why, fix: `Add this ${mechanism.place}, and select the hook again:\n${mechanism.snippet(compose(source, [item.part]))}`});
+      }
     };
     try {
       const current = mechanism.read(files);
