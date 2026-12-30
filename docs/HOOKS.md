@@ -314,7 +314,7 @@ Directory `pre_commit_hooks/html/originals/`.
 
 ### bridgecrewio/checkov (mirror)
 
-Upstream https://github.com/bridgecrewio/checkov · ref `3.4.15` · commit `cff67cf32c09` · license `Apache-2.0` · directory `pre_commit_hooks/iac/bridgecrewio/checkov/`.
+Upstream https://github.com/bridgecrewio/checkov · ref `3.4.20` · commit `3def99d2922c` · license `Apache-2.0` · directory `pre_commit_hooks/iac/bridgecrewio/checkov/`.
 
 | id | description | language | stages | entry |
 | :--- | :--- | :--- | :--- | :--- |

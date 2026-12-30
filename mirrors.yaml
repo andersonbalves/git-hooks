@@ -152,12 +152,12 @@ mirrors:
   # bridgecrewio/checkov
   bridgecrewio/checkov:
     category: iac
-    ref: 3.4.15
+    ref: 3.4.20
     license: Apache-2.0
     pins:
-      checkov: [checkov==3.4.15]
-      checkov_diff: [checkov==3.4.15]
-      checkov_secrets: [checkov==3.4.15]
+      checkov: [checkov==3.4.20]
+      checkov_diff: [checkov==3.4.20]
+      checkov_secrets: [checkov==3.4.20]
   # biomejs/pre-commit
   biomejs/pre-commit:
     category: javascript

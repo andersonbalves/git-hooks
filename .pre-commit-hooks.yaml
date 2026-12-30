@@ -1455,7 +1455,7 @@
 # -----------------------------------------------------------------------------
 # Source:    pre_commit_hooks/iac/bridgecrewio/checkov
 # Upstream:  https://github.com/bridgecrewio/checkov
-# Ref:       3.4.15 (cff67cf32c09)
+# Ref:       3.4.20 (3def99d2922c)
 # License:   Apache-2.0
 # -----------------------------------------------------------------------------
 
@@ -1472,7 +1472,7 @@
     files: \.tf$
     exclude: \.+.terraform\/.*$
     require_serial: true
-    additional_dependencies: [checkov==3.4.15]
+    additional_dependencies: [checkov==3.4.20]
 
 -   id: checkov_container
     name: Checkov
@@ -1493,7 +1493,7 @@
     args: ["-f"] # required and must come last
     language: python
     require_serial: true
-    additional_dependencies: [checkov==3.4.15]
+    additional_dependencies: [checkov==3.4.20]
 
 -   id: checkov_diff_container
     name: Checkov Diff
@@ -1511,7 +1511,7 @@
     language: python
     always_run: true
     require_serial: true
-    additional_dependencies: [checkov==3.4.15]
+    additional_dependencies: [checkov==3.4.20]
 
 -   id: checkov_secrets_container
     name: Checkov Secrets
