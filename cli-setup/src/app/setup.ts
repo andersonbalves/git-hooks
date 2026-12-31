@@ -1,6 +1,7 @@
 // From a repository and a catalog to the projects to configure, and from those
 // to the files to write. The interface and the commands share all of it.
 import {dirname} from 'node:path/posix';
+import {type BuildPlan, fitCatalog, type Need, planBuild} from '../domain/build.ts';
 import {type HooksCatalog, keyOf, type Source, upTo} from '../domain/catalog.ts';
 import {UsageError} from '../domain/errors.ts';
 import {
@@ -9,16 +10,18 @@ import {
   type Config,
   fitted,
   type Format,
+  labelOf,
   levelOf,
   listRecommended,
   matches,
   nameOf,
+  needOf,
   neededTypes,
   type Project,
   type RepoEntry,
 } from '../domain/project.ts';
 import {configName, createConfig, editConfig} from '../infra/config_file.ts';
-import {CONFIG_NAMES, openRepository, readConfig, type Repository} from '../infra/repository.ts';
+import {CONFIG_NAMES, openRepository, readBuild, readConfig, type Repository} from '../infra/repository.ts';
 import {CatalogSource, resolveAddress, sameAddress} from '../infra/source.ts';
 import type {Change} from '../infra/write.ts';
 
@@ -42,7 +45,7 @@ export interface LoadOptions {
   forUpdate?: boolean;
 }
 
-const EMPTY: HooksCatalog = {minimumPrekVersion: '0.0.0', hooks: new Map(), categories: {}, profiles: []};
+const EMPTY: HooksCatalog = {minimumPrekVersion: '0.0.0', hooks: new Map(), categories: {}, builds: {}, profiles: []};
 /** A release from before the hooks catalog existed. */
 export const isUnknown = (catalog: HooksCatalog): boolean => catalog === EMPTY;
 
@@ -128,6 +131,7 @@ function openProject(setup: Setup, dir: string, rev: string, catalog: HooksCatal
   if (coveredBy === undefined && dir !== '') for (const name of profiles.keys()) if (parentWith(name) !== undefined) profiles.delete(name);
 
   const names = (dirs: string[]) => new Set(files.filter(path => dirs.includes(folderOf(path))).map(baseName));
+  const build = readBuild(setup.repository, dir);
   const project: Project = {
     dir,
     profiles,
@@ -136,10 +140,12 @@ function openProject(setup: Setup, dir: string, rev: string, catalog: HooksCatal
     included: true,
     level: 'default',
     rev,
-    catalog,
+    catalog: fitCatalog(catalog, build),
     choices: [],
     files: names([dir]),
     filesAbove: names([dir, ...parentsOf(dir)]),
+    build,
+    addedBy: [catalog],
   };
   file?.data.repos.forEach(({repo, hooks}, r) => {
     const source: Source | undefined = repo === 'builtin' ? 'builtin' : catalogRepos(setup.source, file.data).some(item => item === file.data.repos[r]) ? 'catalog' : undefined;
@@ -160,7 +166,7 @@ function openProject(setup: Setup, dir: string, rev: string, catalog: HooksCatal
 /** Moves a project to another release, keeping what was chosen. The original stays as it was, for who cancels. */
 export function reopen(setup: Setup, project: Project, rev: string, catalog: HooksCatalog): Project {
   const next = openProject({...setup, configured: true}, project.dir, rev, catalog, project.file);
-  return {...next, included: project.included, level: project.level, choices: selectedOf(project).map(choice => ({...choice}))};
+  return {...next, included: project.included, level: project.level, addedBy: [...project.addedBy, catalog], choices: selectedOf(project).map(choice => ({...choice}))};
 }
 
 export function findProject(setup: Setup, name: string): Project {
@@ -177,11 +183,46 @@ export function findProject(setup: Setup, name: string): Project {
 const TYPES = ['pre-commit', 'pre-merge-commit', 'prepare-commit-msg', 'commit-msg', 'post-commit', 'pre-push', 'pre-rebase', 'post-checkout', 'post-merge', 'post-rewrite'];
 const RUNTIMES = ['golang', 'node', 'python', 'rust'];
 
+export interface Plan {
+  changes: Change[];
+  /** What the build did not allow, and what was kept in it. */
+  notes: string[];
+  /** The setup without the hooks that the build left out. */
+  setup: Setup;
+}
+
+type ChoiceNeed = Need & {choice: Choice};
+
+/** What the selected hooks need from the build of their project. */
+export function planBuildOf(project: Project): BuildPlan<ChoiceNeed> {
+  const needs: Record<'gradle' | 'maven', ChoiceNeed[]> = {gradle: [], maven: []};
+  for (const choice of selectedOf(project)) {
+    const need = needOf(project, choice.hook);
+    if (need?.setup.adds) needs[need.setup.adds.build].push({...need, choice});
+  }
+  return planBuild(project.build, needs, project.catalog, project.addedBy);
+}
+
+export const planChanges = (setup: Setup): Change[] => planSetup(setup).changes;
+
 /** The files that would change; nothing is written. */
-export function planChanges(setup: Setup): Change[] {
-  const included = setup.projects.filter(project => project.included);
+export function planSetup(setup: Setup): Plan {
+  const notes: string[] = [];
+  const buildChanges: Change[] = [];
+  const projects = setup.projects.map(project => {
+    if (!project.included) return project;
+    const {edits, blocked, notes: kept} = planBuildOf(project);
+    const inProject = (path: string) => (project.dir ? `${project.dir}/${path}` : path);
+    for (const [path, after] of edits) buildChanges.push({path: inProject(path), before: project.build.get(path), after});
+    notes.push(...kept.map(note => (project.dir ? `${project.dir}: ${note}` : note)));
+    for (const [{choice}, {why, fix}] of blocked) notes.push(`${labelOf(project, choice)} ${choice.at ? 'needs your help' : 'was left out'}: ${why}. ${fix}`);
+    // One already configured stays: removing it is up to the user.
+    const without = new Set([...blocked.keys()].map(({choice}) => choice).filter(({at}) => !at));
+    return without.size === 0 ? project : {...project, choices: project.choices.map(choice => (without.has(choice) ? {...choice, selected: false} : choice))};
+  });
+  const included = projects.filter(project => project.included);
   const types = new Set(included.flatMap(project => selectedOf(project).flatMap(({hook}) => neededTypes(project, hook))));
-  return included.flatMap(project => {
+  const changes = included.flatMap((project): Change[] => {
     const next = nextConfig(setup, project, types);
     const {file, dir} = project;
     if (file) {
@@ -191,6 +232,7 @@ export function planChanges(setup: Setup): Change[] {
     const name = configName(setup.format);
     return [{path: dir ? `${dir}/${name}` : name, after: createConfig(setup.format, next)}];
   });
+  return {changes: [...changes, ...buildChanges], notes, setup: {...setup, projects}};
 }
 
 export const selectedOf = (project: Project): Choice[] => project.choices.filter(choice => choice.selected);

@@ -55,34 +55,25 @@ quiet by design (hooks run without a terminal).
 
 ## Java / Kotlin (Maven + JaCoCo)
 
-Thresholds are configured in the POM (BUNDLE rule per module):
-
-```xml
-<plugin>
-  <groupId>org.jacoco</groupId>
-  <artifactId>jacoco-maven-plugin</artifactId>
-  <executions>
-    <execution><goals><goal>prepare-agent</goal></goals></execution>
-    <execution><id>report</id><goals><goal>report</goal></goals></execution>
-    <execution><id>check</id><goals><goal>check</goal></goals>
-      <configuration><rules>
-        <rule><element>BUNDLE</element><limits><limit>
-          <counter>LINE</counter><value>COVEREDRATIO</value>
-          <minimum>0.80</minimum></limit></limits></rule>
-      </rules></configuration></execution>
-  </executions>
-</plugin>
-```
+The setup tool uses this when the POM has no JaCoCo. It needs no change there:
 
 ```yaml
 - id: task-run
-  alias: tests-java
-  args: [--cwd, java-service, --, ./mvnw, -B, -ntp, -q, verify]
+  alias: tests-maven
+  args: [--cwd, ., --, ./mvnw, -B, -ntp, -q,
+         "org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent", verify,
+         "org.jacoco:jacoco-maven-plugin:0.8.16:report"]
+- id: diff-coverage
+  alias: diff-coverage-maven
+  args: [target/site/jacoco/jacoco.xml, --fail-under=80, --src-roots, src/main/java]
 ```
 
-- XML lands in `target/site/jacoco/jacoco.xml` per module; aggregate with
-  `report-aggregate` on a dedicated module and point `diff-coverage` at it
-  (`--src-roots` for the module layout).
+- When the POM configures JaCoCo, call only `verify`: the agent must not be
+  added twice.
+- A total minimum belongs to the POM, in the `check` goal of
+  `jacoco-maven-plugin` (`BUNDLE` rule, `LINE` counter, `COVEREDRATIO`).
+- XML lands in `target/site/jacoco/jacoco.xml` per module; list each one in
+  `diff-coverage`, with the module folders in `--src-roots`.
 - Never use `-fn`; `-o` for offline when the mirror has everything cached.
 
 ## Java / Kotlin (Gradle + JaCoCo or Kover)
@@ -90,14 +81,16 @@ Thresholds are configured in the POM (BUNDLE rule per module):
 ```yaml
 - id: task-run
   alias: tests-gradle
-  args: [--cwd, ., --, ./gradlew, test, jacocoTestCoverageVerification,
-         --no-daemon, --offline, --console=plain]
+  args: [--cwd, ., --, ./gradlew, --console=plain, -q, -PgitHooks=jacoco,
+         check, jacocoTestReport]
 ```
 
-- JaCoCo: `reports.xml.required = true` (XML is off by default;
-  `build/reports/jacoco/test/jacocoTestReport.xml`) and
-  `jacocoTestCoverageVerification` with `counter = 'LINE'`,
-  `value = 'COVEREDRATIO'`, `minimum = 0.8`.
+- `-PgitHooks=jacoco` turns on the JaCoCo that the setup tool adds to a build
+  without it; elsewhere it does nothing.
+- JaCoCo of your own: `reports.xml.required = true` (XML is off by default;
+  `build/reports/jacoco/test/jacocoTestReport.xml`). A total minimum is the rule
+  of `jacocoTestCoverageVerification`, which **passes without one**; make `check`
+  depend on it.
 - Kover: `koverVerify` with `rule { minBound(80) }` (runs the tests itself).
 - Tasks can be up-to-date-skipped; add `--rerun` when the hook must measure.
 

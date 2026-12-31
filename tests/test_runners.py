@@ -4,6 +4,8 @@ no-push-to-branch and terraform-validate."""
 from __future__ import annotations
 
 import json
+import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -72,6 +74,63 @@ def test_run_env_overrides_and_unsets(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_run_env_rejects_malformed_overrides() -> None:
     with pytest.raises(ValueError, match="KEY=VALUE"):
         run.build_env(["NOEQUALS"])
+
+
+SHOW_ARGUMENTS = "import json, sys; print(json.dumps(sys.argv[1:]))"
+
+
+def files_as(template: str, *files: str) -> list[str]:
+    return [f"--files-as={template}", "--", *PYTHON, SHOW_ARGUMENTS, "apply", "--", *files]
+
+
+def test_run_passes_the_files_in_one_argument(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    assert run.main(files_as("-Pfiles={}", "src/A b.java", "B$C.java")) == 0
+
+    expected = f"-Pfiles={tmp_path}/src/A b.java,{tmp_path}/B$C.java"
+    assert json.loads(capfd.readouterr().out) == ["apply", expected.replace("/", os.sep)]
+
+
+def test_run_passes_the_files_as_patterns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture
+) -> None:
+    monkeypatch.chdir(tmp_path)
+
+    assert run.main(files_as("-Dfiles={regex}", "A+(b).java", "x,y.java")) == 0
+
+    argument = json.loads(capfd.readouterr().out)[1]
+    first, second = argument.removeprefix("-Dfiles=").split(",")
+    assert re.fullmatch(first, str(tmp_path / "A+(b).java"))
+    assert not re.fullmatch(first, str(tmp_path / "AA(b)xjava"))
+    assert re.fullmatch(second, str(tmp_path / "x,y.java"))
+
+
+def test_run_escapes_windows_paths(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(run.os.path, "abspath", lambda name: "C:\\repo\\" + name)
+
+    assert run.files_argument("{}", ["A.java"]) == "C:\\repo\\A.java"
+    assert run.files_argument("{regex}", ["A.java"]) == r"C:\\repo\\A\.java"
+
+
+def test_run_does_nothing_without_files() -> None:
+    assert run.main(["--files-as", "{}", "--", "harness-run-no-such-binary", "--"]) == 0
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        files_as("no-placeholder", "A.java"),
+        files_as("{}", "x,y.java"),
+        ["--files-as", "{}", "--", "true"],
+    ],
+)
+def test_run_rejects_files_it_cannot_pass(argv: list[str]) -> None:
+    with pytest.raises(SystemExit) as error:
+        run.main(argv)
+    assert error.value.code == 2
 
 
 def test_run_kills_a_command_that_times_out(capsys: pytest.CaptureFixture) -> None:

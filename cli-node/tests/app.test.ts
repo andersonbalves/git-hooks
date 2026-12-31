@@ -280,6 +280,37 @@ profiles:
     expect(messages(`${PLAIN}hooks: {silent: {summary: Speaks}}\n`, hooks)).toEqual([]);
   });
 
+  describe('what a hook adds to a build', () => {
+    const withSetup = (setup: string, builds = '{gradle: "//@ lint\\nx\\n//@ end\\n"}') => `${PLAIN}builds: ${builds}\nhooks: {tests: {setup: {${setup}}}}\n`;
+
+    test('is published with the recommendation', () => {
+      const root = repository(withSetup('tool: Lint, detect: [org.lint], drop: [pytest], build: gradle, part: lint, arg: --min=80'));
+      expect(verify(root, {skipGenerated: true}).findings).toEqual([]);
+      const catalog = loadCatalog(root);
+      writeOutputs(root, generate(catalog, licenseTexts(root, catalog), recommendationsText(root)));
+      const file = JSON.parse(readIn(root, HOOKS_CATALOG_FILE));
+      expect(file.builds).toEqual({gradle: '//@ lint\nx\n//@ end\n'});
+      expect(file.profiles[0].hooks[2].setup).toEqual({
+        tool: 'Lint',
+        detect: ['org.lint'],
+        optional: false,
+        drop: ['pytest'],
+        adds: {build: 'gradle', part: 'lint', arg: '--min=80'},
+      });
+    });
+
+    test.each([
+      ['tool: Lint', 'hooks.tests.setup: missing field `detect`'],
+      ['tool: Lint, detect: []', 'hooks.tests.setup: `detect` is empty'],
+      ['tool: Lint, detect: [x], build: ant, part: lint, arg: pytest', 'hooks.tests.setup: unknown build tool `ant`'],
+      ['tool: Lint, detect: [x], build: gradle, part: other, arg: pytest', '`tests` adds `other`'],
+      ['tool: Lint, detect: [x], build: gradle, part: lint, arg: -P', 'no recommendation of `tests` has the argument `-P`'],
+      ['tool: Lint, detect: [x], drop: [gone]', 'no recommendation of `tests` has the argument `gone`'],
+    ])('%s is refused, naming the hook', (setup, message) => {
+      expect(messages(withSetup(setup)).join()).toContain(message);
+    });
+  });
+
   test('build publishes every hook with the recommendations and verify protects the file', () => {
     const root = repository(
       `${PLAIN.replace('    light:', '    coverage: {args: {tests: "--min={}"}}\n    light:')}hooks: {tests: {summary: Runs the tests, stages: [pre-push]}}\n`,
@@ -292,7 +323,7 @@ profiles:
     expect(build()).toContain(HOOKS_CATALOG_FILE);
     expect(build()).toEqual([]);
     const file = JSON.parse(readIn(root, HOOKS_CATALOG_FILE));
-    expect(file).toMatchObject({format: 1, minimum_prek_version: '0.6.1'});
+    expect(file).toMatchObject({format: 2, minimum_prek_version: '0.6.1'});
     expect(file.hooks.map((hook: {id: string}) => hook.id)).toEqual(['check', 'extra', 'task-run']);
     expect(file.hooks[2]).toMatchObject({category: 'python', description: 'Runs a command', stages: ['pre-push', 'manual']});
     expect(file.profiles[0]).toMatchObject({
@@ -306,6 +337,7 @@ profiles:
       approved_stages: ['pre-push'],
       needs: [],
       unless: [],
+      setup: null,
       hook: {id: 'task-run', alias: 'tests', args: ['--', 'pytest', '--min=80']},
     });
 

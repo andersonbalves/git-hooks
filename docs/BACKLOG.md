@@ -10,16 +10,15 @@ Decided on 2026-11-28: dev machines cannot install toolchains, so JVM and .NET
 get dedicated skills instead of `language: coursier`/`dotnet` hooks.
 
 Done on 2026-12-21: the `maven`, `gradle` and `dotnet` profiles in
-`config/recommendations.yaml` call the project's own build through `task-run`. Spotless runs
-google-java-format and ktlint (`ratchetFrom 'origin/main'` limits it to changed
-files). Still open: the skill that writes the build configuration, and the
-separate .NET hook repository, only if the profile proves not to be enough.
+`config/recommendations.yaml` call the project's own build through `task-run`.
+
+Done on 2026-12-30: `git-hooks` adds Spotless, JaCoCo, PMD, SpotBugs and detekt
+to a Gradle or Maven build that lacks them, active only in the hooks.
 
 ### Java / Kotlin
 
-- Skill generates Maven/Gradle config + `repo: local` hooks calling
-  `./mvnw` / `./gradlew` (`language: system`), so tools resolve from the
-  project's own build, through the Maven mirror.
+- Nothing updates the tool versions in `builds` and in the Maven goals of
+  `config/recommendations.yaml`.
 - Verified upstream facts (no `.pre-commit-hooks.yaml` exists for any of
   them; ids below would be ours):
   - ktlint `com.pinterest.ktlint:ktlint-cli:1.8.0` (MIT; `.editorconfig`
@@ -41,6 +40,15 @@ separate .NET hook repository, only if the profile proves not to be enough.
 
 ### .NET
 
+- Adding the tools to a project was tried with SDK 10 and set aside by the owner:
+  - CSharpier in the tool manifest works, and formats only the files it gets. The
+    manifest is `dotnet-tools.json` in SDK 10, `.config/dotnet-tools.json` before.
+  - `coverlet.msbuild` under a condition does not work. With `IsTestProject`,
+    unset during `restore`, it passes without a report; with the test SDK as the
+    condition, it changes `packages.lock.json` and breaks `restore --locked-mode`.
+  - `dotnet-coverage` in the manifest works: one report for all test projects,
+    nothing changed in them. It is proprietary, mentions data collection, and has
+    no minimum of its own.
 - Separate hook repository (a `language: dotnet` hook repository must itself
   be a packable .NET tool).
 - Verified facts: CSharpier `1.4.2` (MIT; `check` subcommand exits 1; config

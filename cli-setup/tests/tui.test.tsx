@@ -82,10 +82,22 @@ describe('a repository without a configuration', () => {
     expect(shown(wizard)).toMatch(/> \[x\] tests-python/);
   });
 
+  test('says what goes to the build, and what to paste when it cannot', async () => {
+    const wizard = await open({'build.gradle': '', 'pom.xml': '<project/>'});
+    await press(wizard, 'enter');
+    expect(shown(wizard, 120)).toMatch(/\[x\] format-gradle +\(adds Spotless\)/);
+    expect(shown(wizard, 120)).toMatch(/\[ \] lint-pmd-gradle +\(adds PMD to the build\)/);
+    await press(wizard, 'enter');
+    const review = shown(wizard, 120);
+    expect(review).toContain('format-maven was left out');
+    expect(review).toContain('            <artifactId>spotless-maven-plugin</artifactId>');
+    expect(review).toContain('New file: gradle/git-hooks.gradle');
+  });
+
   test('questions are never cut', async () => {
-    const wizard = await open({'pom.xml': ''});
+    const wizard = await open({'pom.xml': '<project>\n</project>\n'});
     await press(wizard, 'down', 'enter', 'enter');
-    expect(shown(wizard, 120).replace(/\s+/g, ' ')).toContain('point diff-coverage at the aggregated report and list each module in --src-roots.');
+    expect(shown(wizard, 120).replace(/\s+/g, ' ')).toContain('list the jacoco.xml of each module in diff-coverage and its folders in --src-roots.');
   });
 
   test('NO_COLOR leaves no escape, and the text still tells the state', async () => {

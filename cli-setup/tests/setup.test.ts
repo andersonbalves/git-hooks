@@ -39,7 +39,7 @@ describe('the catalog', () => {
   });
 
   test('an unknown format asks for an update of the tool', () => {
-    expect(() => parseCatalog('{"format": 2}')).toThrow('update git-hooks');
+    expect(() => parseCatalog('{"format": 3}')).toThrow('update git-hooks');
   });
 
   test('releases are ordered by their numbers', () => {
@@ -184,9 +184,9 @@ describe('the suggested selection', () => {
       expect(found.projects).toHaveLength(CATALOG.profiles.length);
       for (const level of LEVELS) {
         for (const project of found.projects) changeLevel(project, level);
-        const changes = planChanges(found);
+        const changes = planChanges(found).filter(({path}) => /prek\.toml$|\.yaml$/.test(path));
         const dir = tempDir();
-        writeTree(dir, Object.fromEntries(changes.map(({path, after}) => [path, after])));
+        writeTree(dir, Object.fromEntries(changes.map(({path, after = ''}) => [path, after])));
         execFileSync('prek', ['validate-config', ...changes.map(({path}) => join(dir, path))], {stdio: 'pipe'});
       }
     }

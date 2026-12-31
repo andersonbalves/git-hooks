@@ -3,6 +3,7 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {basename, join} from 'node:path';
 import {run} from '../infra/process.ts';
+import {CONFIG_NAMES} from '../infra/repository.ts';
 import {type Change, writeAll} from '../infra/write.ts';
 import {checkPrek} from './environment.ts';
 import type {Setup} from './setup.ts';
@@ -12,6 +13,7 @@ async function validate(root: string, changes: Change[]): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'git-hooks-'));
   try {
     for (const {path, after} of changes) {
+      if (after === undefined || !CONFIG_NAMES.includes(basename(path))) continue;
       const file = join(dir, basename(path));
       writeFileSync(file, after);
       const {ok, stderr} = await run(root, 'prek', ['validate-config', file]);
@@ -28,7 +30,7 @@ export async function applyChanges(setup: Setup, changes: Change[]): Promise<str
   const prek = await checkPrek(setup);
   if (prek.ok) await validate(root, changes);
   writeAll(root, changes);
-  const done = changes.map(({path, before}) => `${before === undefined ? 'created' : 'updated'} ${path}`);
+  const done = changes.map(({path, before, after}) => `${before === undefined ? 'created' : after === undefined ? 'removed' : 'updated'} ${path}`);
   if (!prek.ok) return [...done, `the Git hooks were not installed: ${prek.text}`];
   const {ok, stdout, stderr} = await run(root, 'prek', ['install']);
   if (!ok) throw new Error(`${done.join(', ')}, but \`prek install\` failed: ${stderr.trim() || stdout.trim()}`);

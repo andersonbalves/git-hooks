@@ -66,6 +66,18 @@ The CLI SHALL preselect the hooks of the detected profiles up to the chosen leve
 - **WHEN** the configuration has a hook with the same id from another repository
 - **THEN** the suggestion is listed but not selected, with the reason
 
+#### Scenario: Formatting or coverage tool not in the build
+- **WHEN** the level recommends a formatting or coverage hook whose tool was not found in the build
+- **THEN** the hook is selected and the list says what will be added
+
+#### Scenario: Linter not in the build
+- **WHEN** a linter hook needs a tool that was not found in the build
+- **THEN** the hook is listed but not selected, saying what it would add
+
+#### Scenario: Linter already in the build
+- **WHEN** the build already declares the linter and the level includes its hook
+- **THEN** the hook is selected
+
 ### Requirement: Guided interface
 Without a subcommand in a terminal, the CLI SHALL open a guided flow with one decision per screen, no tabs, and the same keys on every screen: arrows move, space selects, enter continues, escape goes back. Every screen SHALL show its keys.
 
@@ -108,7 +120,7 @@ The CLI SHALL point out the categories of unselected catalog hooks that match fi
 - **THEN** it lists their hooks as available without adding them
 
 ### Requirement: Review before writing
-The CLI SHALL show the environment check, the open questions of the chosen profiles and level, and the exact difference in the file, and SHALL write only after one confirmation.
+The CLI SHALL show the environment check, the open questions of the chosen profiles and level, and the exact difference in every file, build files included, and SHALL write only after one confirmation.
 
 #### Scenario: User cancels
 - **WHEN** the user leaves at the review
@@ -117,6 +129,14 @@ The CLI SHALL show the environment check, the open questions of the chosen profi
 #### Scenario: Confirmed with prek available
 - **WHEN** the user confirms and `prek` meets the minimum version
 - **THEN** the CLI writes the configuration and installs the Git hooks
+
+#### Scenario: Build file in the review
+- **WHEN** a selected hook adds a tool to the build
+- **THEN** the review shows the difference of each build file, and the same confirmation covers it
+
+#### Scenario: Failure while writing
+- **WHEN** one of the files cannot be written
+- **THEN** the configuration and the build files all stay as they were
 
 ### Requirement: Configuration format
 The CLI SHALL create `prek.toml` in a repository without a configuration, or YAML when asked, and SHALL keep the format of an existing configuration. A project's new configuration SHALL use the format of the root.

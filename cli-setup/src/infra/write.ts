@@ -1,14 +1,15 @@
 // Writing several files as one: all of them, or none.
 import {randomUUID} from 'node:crypto';
-import {existsSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
-import {join} from 'node:path';
+import {existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {dirname, join} from 'node:path';
 import {messageOf} from '../domain/errors.ts';
 
 export interface Change {
   /** Relative to the root of the repository. */
   path: string;
   before?: string;
-  after: string;
+  /** Absent when the file goes away. */
+  after?: string;
 }
 
 /** Through a temporary file, so that a failure never leaves half a file. */
@@ -16,6 +17,7 @@ function replaceFile(path: string, text: string): void {
   // A symbolic link stays one: what changes is the file it points to.
   const target = existsSync(path) ? realpathSync(path) : path;
   const temporary = `${target}.${randomUUID().slice(0, 8)}.tmp`;
+  mkdirSync(dirname(target), {recursive: true});
   try {
     writeFileSync(temporary, text, existsSync(target) ? {mode: statSync(target).mode} : {});
     renameSync(temporary, target);
@@ -33,7 +35,8 @@ export function writeAll(root: string, changes: Change[]): void {
   const written: Change[] = [];
   try {
     for (const change of changes) {
-      replaceFile(join(root, change.path), change.after);
+      if (change.after === undefined) rmSync(join(root, change.path));
+      else replaceFile(join(root, change.path), change.after);
       written.push(change);
     }
   } catch (error) {

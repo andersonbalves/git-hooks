@@ -3,6 +3,7 @@
 Usage:
     harness-run [--cwd DIR] [--require-clean-tree] [--timeout SECONDS]
                 [--env KEY=VALUE]... -- <command> [argument...]
+    harness-run --files-as=TEMPLATE ... -- <command> [argument...] -- [file...]
 
 pre-commit starts hooks from the repository root without a terminal. This
 wrapper only makes the command behave like a build step: it runs in the given
@@ -10,12 +11,16 @@ directory (``--cwd``, for sub-projects of a monorepo), never reads stdin, is
 killed together with its children on timeout, and its exit code is the hook
 result. The command itself, including any coverage threshold, is chosen by the
 repository so that the native tool of each stack stays in charge.
+
+Build tools take the changed files in one argument instead of many. With
+``--files-as``, the names after the last ``--`` become that argument.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -39,6 +44,21 @@ def build_env(overrides: list[str]) -> dict[str, str]:
         else:  # `KEY=` unsets
             env.pop(key, None)
     return env
+
+
+def files_argument(template: str, files: list[str]) -> str:
+    """The template with the absolute paths, or patterns matching them, in it."""
+    paths = [os.path.abspath(file) for file in files]
+    if "{regex}" in template:
+        # A comma would split the pattern in two.
+        patterns = [re.escape(path).replace(",", r"\x2c") for path in paths]
+        return template.replace("{regex}", ",".join(patterns))
+    if "{}" not in template:
+        raise ValueError(f"--files-as expects {{}} or {{regex}} in {template!r}")
+    for path in paths:
+        if "," in path:
+            raise ValueError(f"--files-as cannot pass a name with a comma: {path}")
+    return template.replace("{}", ",".join(paths))
 
 
 def has_unstaged_changes() -> bool:
@@ -107,12 +127,31 @@ def main(argv: list[str] | None = None) -> int:
         metavar="KEY=VALUE",
         help="environment variable for the command; `KEY=` unsets it",
     )
+    parser.add_argument(
+        "--files-as",
+        metavar="TEMPLATE",
+        help=(
+            "pass the names after the last `--` as one argument of the command, with "
+            "`{}` as their absolute paths or `{regex}` as patterns, separated by commas"
+        ),
+    )
     parser.add_argument("command", nargs=argparse.REMAINDER, metavar="-- COMMAND")
     args = parser.parse_args(argv)
 
     command = args.command
     if command[:1] == ["--"]:
         command = command[1:]
+    if args.files_as is not None:
+        if "--" not in command:
+            parser.error("--files-as needs a `--` between the command and the files")
+        end = len(command) - 1 - command[::-1].index("--")
+        command, files = command[:end], command[end + 1 :]
+        if command and not files:
+            return 0  # nothing changed: without names the tool would take every file
+        try:
+            command.append(files_argument(args.files_as, files))
+        except ValueError as exc:
+            parser.error(str(exc))
     if not command:
         parser.error("pass the command to run after `--`")
     try:

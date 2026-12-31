@@ -39,11 +39,147 @@ categories:
   shell: ["*.sh", "*.bash"]
   sql: ["*.sql"]
 
+# What the hooks add to a build that lacks their tools. Each part goes from a
+# `@ <part>` comment to `@ end`; only the parts in use are written, without these
+# comments. Nothing here may run in a normal build. The versions are updated by
+# hand: try the change in a real project first.
+builds:
+  # A file of its own, applied by one line in the root build file. The tool's
+  # plugin is applied after the module is evaluated because Spotless needs it.
+  gradle: |
+    // Written by git-hooks. Its tools run only with -PgitHooks=<tool>, which the hooks
+    // pass, and never in a normal build.
+    buildscript {
+        def tools = gradle.rootProject.providers.gradleProperty('gitHooks').get().split(',') as List
+        def own = gradle.settings.pluginManagement.repositories
+        if (own.empty) repositories.gradlePluginPortal() else repositories.addAll(own)
+        dependencies {
+            //@ spotless
+            if ('spotless' in tools) classpath 'com.diffplug.spotless:spotless-plugin-gradle:8.12.0'
+            //@ end
+            //@ spotbugs
+            if ('spotbugs' in tools) classpath 'com.github.spotbugs.snom:spotbugs-gradle-plugin:6.5.15'
+            //@ end
+        }
+    }
+    def tools = providers.gradleProperty('gitHooks').get().split(',') as List
+    def loader = buildscript.classLoader
+    def add = { Project p, String tool, String id, String type, Closure setup ->
+        if (!(tool in tools) || p.plugins.hasPlugin(id)) return
+        p.plugins.apply(type.contains('.') ? loader.loadClass(type) : type)
+        setup(p)
+    }
+    allprojects { Project p ->
+        p.afterEvaluate {
+            def java = p.plugins.hasPlugin('java')
+            def kotlin = p.plugins.hasPlugin('org.jetbrains.kotlin.jvm')
+            if (!java) return
+            //@ spotless
+            add(p, 'spotless', 'com.diffplug.spotless', 'com.diffplug.gradle.spotless.SpotlessPlugin') {
+                p.extensions.configure('spotless') {
+                    it.java { target 'src/**/*.java'; googleJavaFormat() }
+                    if (kotlin) it.kotlin { target 'src/**/*.kt'; ktlint() }
+                }
+            }
+            //@ end
+            //@ pmd
+            add(p, 'pmd', 'pmd', 'pmd') {
+                p.extensions.configure('pmd') {
+                    it.toolVersion = '7.17.0'
+                    it.consoleOutput = true
+                    // The default rules of maven-pmd-plugin.
+                    it.ruleSets = [
+                        bestpractices: 'AvoidUsingHardCodedIP CheckResultSet PrimitiveWrapperInstantiation UnusedFormalParameter UnusedLocalVariable UnusedPrivateField UnusedPrivateMethod',
+                        codestyle: 'EmptyControlStatement ExtendsObject ForLoopShouldBeWhileLoop TooManyStaticImports UnnecessaryFullyQualifiedName UnnecessaryImport UnnecessaryModifier UnnecessaryReturn UnnecessarySemicolon UselessParentheses UselessQualifiedThis',
+                        design: 'CollapsibleIfStatements SimplifiedTernary UselessOverridingMethod',
+                        errorprone: 'AvoidBranchingStatementAsLastInLoop AvoidDecimalLiteralsInBigDecimalConstructor AvoidMultipleUnaryOperators AvoidUsingOctalValues BrokenNullCheck CheckSkipResult ClassCastExceptionWithToArray DontUseFloatTypeForLoopIndices EmptyCatchBlock JumbledIncrementer MisplacedNullCheck OverrideBothEqualsAndHashcode ReturnFromFinallyBlock UnconditionalIfStatement UnnecessaryConversionTemporary UnusedNullCheckInEquals UselessPureMethodCall',
+                        multithreading: 'AvoidThreadGroup DontCallThreadRun DoubleCheckedLocking',
+                        performance: 'BigIntegerInstantiation',
+                    ].collectMany { file, rules -> rules.split(' ').collect { "category/java/${file}.xml/${it}".toString() } }
+                }
+            }
+            //@ end
+            //@ spotbugs
+            add(p, 'spotbugs', 'com.github.spotbugs', 'com.github.spotbugs.snom.SpotBugsPlugin') {
+                def reports = p.layout.buildDirectory.dir('reports/spotbugs')
+                def show = p.tasks.register('gitHooksSpotbugsProblems') {
+                    it.doLast { reports.get().asFileTree.matching { it.include '*.txt' }.each { println it.text } }
+                }
+                p.tasks.withType(loader.loadClass('com.github.spotbugs.snom.SpotBugsTask')).configureEach {
+                    it.reports.create('text') { it.required = true }
+                    it.finalizedBy show
+                }
+            }
+            //@ end
+            //@ detekt
+            // The detekt plugin needs the project's Kotlin plugin, which a script cannot see.
+            if (kotlin && 'detekt' in tools && !p.plugins.hasPlugin('io.gitlab.arturbosch.detekt')) {
+                def cli = p.configurations.create('gitHooksDetekt')
+                p.dependencies.add(cli.name, 'io.gitlab.arturbosch.detekt:detekt-cli:1.23.8')
+                def rules = p.resources.text.fromString('''
+    empty-blocks: {active: true, EmptyCatchBlock: {active: true}}
+    exceptions: {active: true, PrintStackTrace: {active: true}}
+    style: {active: true, UnusedPrivateMember: {active: true}, UnusedPrivateProperty: {active: true}}
+    ''')
+                p.tasks.register('detekt', JavaExec) {
+                    it.classpath = cli
+                    it.mainClass = 'io.gitlab.arturbosch.detekt.cli.Main'
+                    it.args '--input', p.file('src'), '--config', rules.asFile()
+                }
+            }
+            //@ end
+            //@ jacoco
+            add(p, 'jacoco', 'jacoco', 'jacoco') {
+                p.tasks.named('jacocoTestReport') { it.reports.xml.required = true }
+            }
+            //@ end
+        }
+    }
+  # A profile in pom.xml. It turns off the profiles that are active by default, so
+  # no hook that runs the tests may use it.
+  maven: |
+    <profile>
+      <id>git-hooks</id>
+      <activation>
+        <property>
+          <name>gitHooks</name>
+        </property>
+      </activation>
+      <build>
+        <plugins>
+          <!--@ spotless-->
+          <plugin>
+            <groupId>com.diffplug.spotless</groupId>
+            <artifactId>spotless-maven-plugin</artifactId>
+            <version>3.12.0</version>
+            <configuration>
+              <java>
+                <googleJavaFormat/>
+              </java>
+              <kotlin>
+                <includes>
+                  <include>src/**/*.kt</include>
+                </includes>
+                <ktlint/>
+              </kotlin>
+            </configuration>
+          </plugin>
+          <!--@ end-->
+        </plugins>
+      </build>
+    </profile>
+
 # Facts about any exported hook, by alias, or by id without one:
 #   summary  short text shown to users; the upstream description otherwise
 #   stages   where the hook does its job; without it, the stage is fixed
 #   needs    preselect only if one of these exists in the project's folder
 #   unless   do not preselect if one exists there or in a parent folder
+#   setup    the tool it needs in the build of the project:
+#     tool, detect      its name, and the words that reveal it in a build file
+#     build, part, arg  what to add when it is not there, for a hook with that
+#                       argument, which activates the part
+#     optional          preselect only if the tool is already there
+#     drop              arguments to leave out if it is already there
 #
 # A hook that passes without checking anything is worse than none, so approve a
 # stage only after seeing the hook fail there. Most hooks receive the changed
@@ -188,21 +324,52 @@ hooks:
     stages: [pre-push]
 
   # --------------------------------------------------- maven, gradle, .net
+  # Formatting and PMD work on push too, but there nobody can stage the fix.
   format-maven:
-    summary: Checks the formatting with Spotless
+    summary: Formats the changed Java and Kotlin files
     stages: [pre-commit, pre-push]
+    setup: {tool: Spotless, detect: [spotless-maven-plugin], build: maven, part: spotless, arg: -DgitHooks}
+  lint-pmd-maven:
+    summary: Finds problems in the whole Java project with PMD
+    stages: [pre-commit, pre-push]
+    setup: {tool: PMD, detect: [maven-pmd-plugin], optional: true}
+  lint-spotbugs-maven:
+    summary: Finds bugs in the whole compiled project with SpotBugs
+    stages: [pre-commit, pre-push]
+    setup: {tool: SpotBugs, detect: [spotbugs-maven-plugin], optional: true}
   tests-maven:
     summary: Runs the project's build and tests
     stages: [pre-commit, pre-push]
+    setup:
+      tool: JaCoCo
+      detect: [jacoco-maven-plugin]
+      # Twice in the same build, its agent would measure nothing right.
+      drop:
+        - org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent
+        - org.jacoco:jacoco-maven-plugin:0.8.16:report
   diff-coverage-maven:
     summary: Requires tests for the changed lines
     stages: [pre-push]
   format-gradle:
-    summary: Checks the formatting with Spotless
+    summary: Formats the changed Java and Kotlin files
     stages: [pre-commit, pre-push]
+    setup: {tool: Spotless, detect: [com.diffplug.spotless, com.diffplug.gradle.spotless], build: gradle, part: spotless, arg: -PgitHooks=spotless}
+  lint-pmd-gradle:
+    summary: Finds problems in the whole Java project with PMD
+    stages: [pre-commit, pre-push]
+    setup: {tool: PMD, detect: [pmd], optional: true, build: gradle, part: pmd, arg: -PgitHooks=pmd}
+  lint-spotbugs-gradle:
+    summary: Finds bugs in the whole compiled project with SpotBugs
+    stages: [pre-commit, pre-push]
+    setup: {tool: SpotBugs, detect: [com.github.spotbugs], optional: true, build: gradle, part: spotbugs, arg: -PgitHooks=spotbugs}
+  lint-detekt-gradle:
+    summary: Finds problems in the whole Kotlin project with detekt
+    stages: [pre-commit, pre-push]
+    setup: {tool: detekt, detect: [io.gitlab.arturbosch.detekt, dev.detekt], optional: true, build: gradle, part: detekt, arg: -PgitHooks=detekt}
   tests-gradle:
     summary: Runs the project's checks and tests
     stages: [pre-commit, pre-push]
+    setup: {tool: JaCoCo, detect: [jacoco], build: gradle, part: jacoco, arg: -PgitHooks=jacoco}
   diff-coverage-gradle:
     summary: Requires tests for the changed lines
     stages: [pre-push]
@@ -409,32 +576,46 @@ profiles:
   maven:
     detect: [pom.xml]
     ask:
-      light:
-        - Does the build declare spotless-maven-plugin (google-java-format or ktlint)? If not, add it or drop format-maven.
       default:
-        - Are the linters (PMD, detekt, SpotBugs) bound to the verify phase? Only then does tests-maven run them.
+        - Does a parent POM from outside this repository bring Spotless, PMD, SpotBugs or JaCoCo? It is not found here, so check what the review adds.
+        - Linters check the whole project. Is the existing code ready for the ones you select?
       strict:
-        - Are JaCoCo's report and check goals in the build? The total minimum coverage lives there.
-        - Is it multi-module? If so, point diff-coverage at the aggregated report and list each module in --src-roots.
+        - Does the project require a total minimum coverage? It lives in JaCoCo's check goal, in the build.
+        - Is it multi-module? If so, list the jacoco.xml of each module in diff-coverage and its folders in --src-roots.
     coverage:
       file: pom.xml
       args:
         diff-coverage-maven: --fail-under={}
     light:
       catalog:
-        # Fix with `./mvnw spotless:apply`.
         - id: task-run
           alias: format-maven
           files: \.(java|kt)$
           stages: [pre-commit]
-          args: [--cwd, ., --, ./mvnw, -B, -ntp, -q, "spotless:check"]
+          pass_filenames: true
+          require_serial: true
+          args: ["--files-as=-DspotlessFiles={regex}", --, ./mvnw, -B, -ntp, -q, -DgitHooks, "spotless:apply", --]
     default:
       catalog:
+        # test-compile lets a module find the others. Without -q, which hides the
+        # problems.
+        - id: task-run
+          alias: lint-pmd-maven
+          files: \.java$
+          stages: [pre-commit]
+          args: [--cwd, ., --, ./mvnw, -B, -ntp, -Dpmd.printFailingErrors=true, test-compile, "org.apache.maven.plugins:maven-pmd-plugin:3.28.0:check"]
+        - id: task-run
+          alias: lint-spotbugs-maven
+          files: \.(java|kt)$
+          args: [--cwd, ., --, ./mvnw, -B, -ntp, -q, test-compile, "com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:check"]
         - id: task-run
           alias: tests-maven
           args: [--cwd, ., --, ./mvnw, -B, -ntp, -q, verify]
     strict:
       catalog:
+        - id: task-run
+          alias: tests-maven
+          args: [--cwd, ., --, ./mvnw, -B, -ntp, -q, "org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent", verify, "org.jacoco:jacoco-maven-plugin:0.8.16:report"]
         - id: diff-coverage
           alias: diff-coverage-maven
           args: [target/site/jacoco/jacoco.xml, --fail-under=80, --src-roots, src/main/java, src/main/kotlin]
@@ -442,13 +623,12 @@ profiles:
   gradle:
     detect: [build.gradle, build.gradle.kts, settings.gradle, settings.gradle.kts]
     ask:
-      light:
-        - Does the build apply the Spotless plugin (google-java-format or ktlint)? If not, add it or drop format-gradle.
       default:
-        - Which linters does the build apply (PMD, SpotBugs, detekt for Kotlin)? `check` runs the ones it finds.
+        - Linters check the whole project. Is the existing code ready for the ones you select?
       strict:
-        - Does it use JaCoCo with the XML report enabled? With Kover, adapt the tasks and the report path. The total minimum coverage lives in the build.
-        - Is it multi-module? If so, point diff-coverage at the aggregated report and list each module in --src-roots.
+        - If the build already uses JaCoCo, is its XML report enabled? With Kover, adapt the tasks and the report path.
+        - Does the project require a total minimum coverage? It lives in the build, attached to check.
+        - Is it multi-module? If so, list the report of each module in diff-coverage and its folders in --src-roots.
         - Is dependency locking on? Without gradle.lockfile or gradle/verification-metadata.xml, osv-scanner sees no dependencies.
     coverage:
       file: build.gradle(.kts)
@@ -456,14 +636,29 @@ profiles:
         diff-coverage-gradle: --fail-under={}
     light:
       catalog:
-        # Fix with `./gradlew spotlessApply`.
         - id: task-run
           alias: format-gradle
-          files: \.(java|kts?)$
+          files: \.(java|kt)$
           stages: [pre-commit]
-          args: [--cwd, ., --, ./gradlew, --console=plain, -q, spotlessCheck]
+          pass_filenames: true
+          require_serial: true
+          args: ["--files-as=-PspotlessIdeHook={}", --, ./gradlew, --console=plain, -q, -PgitHooks=spotless, spotlessApply, --]
     default:
       catalog:
+        - id: task-run
+          alias: lint-pmd-gradle
+          files: \.java$
+          stages: [pre-commit]
+          args: [--cwd, ., --, ./gradlew, --console=plain, -q, -PgitHooks=pmd, pmdMain]
+        - id: task-run
+          alias: lint-detekt-gradle
+          files: \.kt$
+          stages: [pre-commit]
+          args: [--cwd, ., --, ./gradlew, --console=plain, -q, -PgitHooks=detekt, detekt]
+        - id: task-run
+          alias: lint-spotbugs-gradle
+          files: \.(java|kt)$
+          args: [--cwd, ., --, ./gradlew, --console=plain, -q, -PgitHooks=spotbugs, spotbugsMain]
         - id: task-run
           alias: tests-gradle
           args: [--cwd, ., --, ./gradlew, --console=plain, -q, check]
@@ -471,7 +666,7 @@ profiles:
       catalog:
         - id: task-run
           alias: tests-gradle
-          args: [--cwd, ., --, ./gradlew, --console=plain, -q, check, jacocoTestReport, jacocoTestCoverageVerification]
+          args: [--cwd, ., --, ./gradlew, --console=plain, -q, -PgitHooks=jacoco, check, jacocoTestReport]
         - id: diff-coverage
           alias: diff-coverage-gradle
           args: [build/reports/jacoco/test/jacocoTestReport.xml, --fail-under=80, --src-roots, src/main/java, src/main/kotlin]

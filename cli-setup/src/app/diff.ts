@@ -9,7 +9,7 @@ export interface DiffLine {
 const CONTEXT = 2;
 
 /** What changes in one file, with a little context. */
-export function diffOf({before = '', after}: Change): DiffLine[] {
+export function diffOf({before = '', after = ''}: Change): DiffLine[] {
   const split = (text: string) => (text === '' ? [] : text.replace(/\r?\n$/, '').split(/\r?\n/));
   const [a, b] = [split(before), split(after)];
   // Longest common subsequence; configurations are short.

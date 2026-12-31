@@ -12,8 +12,24 @@ import {parseYaml, type YamlNode} from '../infra/yaml/parse.ts';
 
 export const RECOMMENDATIONS_FILE = 'config/recommendations.yaml';
 export const LEVELS = ['light', 'default', 'strict'] as const;
+/** The builds that consumer tools know how to change. */
+export const BUILD_TOOLS = ['gradle', 'maven'] as const;
+export type BuildTool = (typeof BUILD_TOOLS)[number];
 export type Level = (typeof LEVELS)[number];
 const STAGES = ['pre-commit', 'pre-merge-commit', 'commit-msg', 'prepare-commit-msg', 'pre-push', 'pre-rebase', 'post-checkout', 'post-commit', 'post-merge', 'post-rewrite'];
+
+/** The tool a hook needs in the project's build. */
+export interface BuildSetup {
+  tool: string;
+  /** Words that reveal the tool in a build file. */
+  detect: string[];
+  /** Preselect only when the tool is in the build. */
+  optional: boolean;
+  /** Arguments to leave out when the tool is in the build. */
+  drop: string[];
+  /** What to add when it is not, for a hook that has the argument. */
+  adds?: {build: BuildTool; part: string; arg: string};
+}
 
 /** What a person decided about one hook. */
 export interface Facts {
@@ -24,6 +40,7 @@ export interface Facts {
   needs: string[];
   /** Do not preselect when one of these exists in the project or above it. */
   unless: string[];
+  setup?: BuildSetup;
 }
 
 /** One recommended hook; `hook` is the entry to copy into a configuration. */
@@ -55,6 +72,8 @@ export interface Recommendations {
   minimumPrekVersion: string;
   /** File patterns by category. */
   categories: Map<string, string[]>;
+  /** Text to add per build, one part per tool between `@ <part>` and `@ end` comments. */
+  builds: Map<BuildTool, string>;
   facts: Map<string, Facts>;
   profiles: Profile[];
 }
@@ -68,13 +87,14 @@ const texts = (node: YamlNode | undefined): string[] => node?.list().map(item =>
 
 function parseRecommendations(text: string): Recommendations {
   return parseYaml(text, root => {
-    const fields = root.fields(['minimum_prek_version', 'categories', 'hooks', 'profiles']);
+    const fields = root.fields(['minimum_prek_version', 'categories', 'builds', 'hooks', 'profiles']);
     const version = fields.get('minimum_prek_version') ?? root.fail('missing field `minimum_prek_version`');
     if (!/^\d+\.\d+\.\d+$/.test(version.text())) version.fail('expected a version such as 0.6.1');
     const profiles = fields.get('profiles') ?? root.fail('missing field `profiles`');
     return {
       minimumPrekVersion: version.text(),
       categories: new Map([...(fields.get('categories')?.entries() ?? [])].map(([name, node]) => [name, texts(node)])),
+      builds: new Map([...(fields.get('builds')?.fields([...BUILD_TOOLS]) ?? [])].map(([name, node]) => [name as BuildTool, node.text()])),
       facts: new Map([...(fields.get('hooks')?.entries() ?? [])].map(([key, node]) => [key, parseFacts(node)])),
       profiles: [...profiles.entries()].map(([name, node]) => parseProfile(name, node)),
     };
@@ -82,7 +102,7 @@ function parseRecommendations(text: string): Recommendations {
 }
 
 function parseFacts(node: YamlNode): Facts {
-  const fields = node.fields(['summary', 'stages', 'needs', 'unless']);
+  const fields = node.fields(['summary', 'stages', 'needs', 'unless', 'setup']);
   return {
     summary: fields.get('summary')?.text(),
     stages: fields.get('stages')?.list().map(item => {
@@ -91,8 +111,28 @@ function parseFacts(node: YamlNode): Facts {
     }),
     needs: texts(fields.get('needs')),
     unless: texts(fields.get('unless')),
+    setup: fields.has('setup') ? parseSetup(fields.get('setup') as YamlNode) : undefined,
   };
 }
+
+function parseSetup(node: YamlNode): BuildSetup {
+  const fields = node.fields(['tool', 'detect', 'optional', 'drop', 'build', 'part', 'arg']);
+  const field = (key: string) => fields.get(key) ?? node.fail(`missing field \`${key}\``);
+  const detect = texts(field('detect'));
+  if (detect.length === 0) node.fail('`detect` is empty, so the tool could never be found');
+  const build = fields.get('build')?.text();
+  if (build !== undefined && !BUILD_TOOLS.includes(build as BuildTool)) node.fail(`unknown build tool \`${build}\``);
+  return {
+    tool: field('tool').text(),
+    detect,
+    optional: fields.get('optional')?.boolean() ?? false,
+    drop: texts(fields.get('drop')),
+    adds: build === undefined ? undefined : {build: build as BuildTool, part: field('part').text(), arg: field('arg').text()},
+  };
+}
+
+/** The names of the parts in the text of a build. */
+export const partsOf = (text: string): string[] => [...text.matchAll(/^\s*(?:\/\/|<!--)@ (\w+)/gm)].map(([, name]) => name).filter(name => name !== 'end');
 
 function parseProfile(name: string, node: YamlNode): Profile {
   const fields = node.fields(['detect', 'ask', 'coverage', ...LEVELS]);
@@ -160,7 +200,7 @@ export function checkRecommendations(
   }
 
   const hooks = new Map(exported.hooks.flat().map(hook => [hook.id as string, hook]));
-  const {categories, facts, profiles} = recommendations;
+  const {categories, builds, facts, profiles} = recommendations;
   const known = new Set(catalog.sources.map(source => source.category));
   for (const name of categories.keys()) {
     if (!known.has(name)) report(`categories: the catalog has no category \`${name}\``);
@@ -169,6 +209,17 @@ export function checkRecommendations(
   const keys = new Set([...hooks.keys(), ...profiles.flatMap(profile => profile.hooks.map(({key}) => key))]);
   for (const key of facts.keys()) {
     if (!keys.has(key)) report(`hooks: the catalog exports no hook \`${key}\``);
+  }
+  for (const [key, {setup}] of facts) {
+    if (!setup) continue;
+    const {adds, drop} = setup;
+    if (adds && !partsOf(builds.get(adds.build) ?? '').includes(adds.part)) {
+      report(`hooks: \`${key}\` adds \`${adds.part}\`, which \`builds: ${adds.build}\` does not have`);
+    }
+    const args = profiles.flatMap(profile => profile.hooks.filter(item => item.key === key).flatMap(({hook}) => listOf(hook.args)));
+    for (const arg of [...drop, ...(adds ? [adds.arg] : [])]) {
+      if (!args.includes(arg)) report(`hooks: no recommendation of \`${key}\` has the argument \`${arg}\``);
+    }
   }
   for (const [id, hook] of hooks) {
     if (descriptionOf(hook).trim() !== '' || facts.get(id)?.summary !== undefined) continue;
